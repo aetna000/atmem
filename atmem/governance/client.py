@@ -42,7 +42,7 @@ class GovernanceClient:
             headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json"})
         try:
             with build_opener(NoRedirect).open(request, timeout=15) as response:
-                raw = response.read(131073)
+                raw = response.read(262145)
         except HTTPError as error:
             if error.code in {401,403}:
                 raise PermissionError("governance access denied; verify the key, scope and revocation status") from None
@@ -51,8 +51,8 @@ class GovernanceClient:
             if error.code == 429:
                 raise RuntimeError("governance request limit reached; review your account or retry later") from None
             raise RuntimeError("governance service could not complete the request") from None
-        if len(raw) > 131072:
-            raise ValueError("governance response exceeds 128 KiB")
+        if len(raw) > 262144:
+            raise ValueError("governance response exceeds 256 KiB")
         value = json.loads(raw)
         if value.get("format") != "atmem-governance-v1" or not isinstance(value.get("result"), (dict,list)):
             raise ValueError("unsupported governance response")

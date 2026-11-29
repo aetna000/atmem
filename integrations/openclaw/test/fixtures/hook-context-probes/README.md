@@ -80,3 +80,16 @@ The declaration gate passed locally. Native authorization is unchanged.
 ## OpenClaw 2026.11.11 declaration review
 
 The locally fetched npm archive matched [CI run 46141632301](https://github.com/aetna000/atmem/actions/runs/46141632301) at `sha512-WtdcNM9j4J65Uv/+0qoy44ydBLno1M2BN5S93kOZ1YYHGBJG9VsHT2TPmx1K1HnzjBbfMfEzL5RjTlRXN3TqTA==`. Both probes produced the same snapshot, SHA-256 `93cf9113ab55bcab70b5a9b9c4427d976a382fc81f91929570186c46333b2963`. The hook bindings, fields and optionality match 2026.11.10. The version field is the only difference. The compatibility test passed with the existing native permission allowlist.
+
+## OpenClaw 2026.11.12 declaration review — 2026-11-30
+
+The independently fetched npm archive matches the registry/diagnostic from
+[CI run 46268508586](https://github.com/aetna000/atmem/actions/runs/46268508586) at
+`sha512-YI/DYLQ3t59tMQoWcePggR0X56QUu7odOQf1wj4uNUURjPqdMuUktnxr+E/JKD3zM9NVlgOZwXNubyzGqv+3Hg==`.
+Only package metadata and 446 declaration files were extracted; no upstream
+application code or lifecycle script was executed. The independent declaration
+probe matches the CI snapshot, SHA-256 `a6a6cfba944b8322b6744c0896f05086627792a3f729c1d107ef255ba7481cdf`.
+Compared with 2026.11.11, the version is the only change: hook bindings, fields
+and optionality are identical. The declaration-only compatibility test passes.
+Native permission/version allowlists are unchanged; this does not establish
+new native takeover authorization or a live host outcome.

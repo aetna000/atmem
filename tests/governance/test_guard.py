@@ -77,3 +77,6 @@ def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_a
     withheld = call('memory_list', {})
     assert withheld['isError'] is True
     assert 'sensitive' not in withheld['content'][0]['text']
+    # Wire-visible escaped/pretty JSON must fit, not just its compact UTF-8 value.
+    memory.list.return_value = {'records': ['界' * 50]}
+    assert call('memory_list', {})['isError'] is True

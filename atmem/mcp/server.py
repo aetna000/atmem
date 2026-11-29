@@ -162,8 +162,9 @@ class MCPServer:
             if self.governance_guard is not None and name != "memory_capabilities":
                 context_budget = self.governance_guard.check(self._subject(arguments))
             outcome = handler(arguments)
+            serialized = json.dumps(outcome, indent=2, sort_keys=True)
             context_tools = {"memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
-            if context_budget is not None and name in context_tools and len(json.dumps(outcome, ensure_ascii=False).encode("utf-8")) > context_budget:
+            if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
             return _result(
@@ -179,7 +180,7 @@ class MCPServer:
                 "content": [
                     {
                         "type": "text",
-                        "text": json.dumps(outcome, indent=2, sort_keys=True),
+                        "text": serialized,
                     }
                 ],
                 "isError": False,
