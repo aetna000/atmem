@@ -1,0 +1,114 @@
+"""Scoped governance client; all model and memory processing stays local."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import tempfile
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from atmem.home.layout import compatible_home_path
+from atmem.private_paths import private_path, protect_private_path
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def connection_path() -> Path:
+    return compatible_home_path("config/governance/connection.json", "governance/connection.json")
+
+
+def endpoint(value: str) -> str:
+    parsed = urlsplit(value)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("governance endpoint must be HTTPS without credentials, query or fragment")
+    return value.rstrip("/")
+
+
+class GovernanceClient:
+    def __init__(self, api_base: str, token: str):
+        self.api_base = endpoint(api_base)
+        if not token.startswith("atm_") or len(token) > 256 or any(c.isspace() for c in token):
+            raise ValueError("enter a scoped AtMem API key")
+        self.token = token
+
+    def request(self, path: str, *, method: str = "GET", body: dict | None = None):
+        request = Request(self.api_base + path, method=method,
+            data=json.dumps(body).encode() if body is not None else None,
+            headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json"})
+        try:
+            with build_opener(NoRedirect).open(request, timeout=15) as response:
+                raw = response.read(131073)
+        except HTTPError as error:
+            if error.code in {401,403}:
+                raise PermissionError("governance access denied; verify the key, scope and revocation status") from None
+            if error.code == 402:
+                raise PermissionError("governance trial expired or prepaid credit is insufficient; review your AtMem.ai account") from None
+            if error.code == 429:
+                raise RuntimeError("governance request limit reached; review your account or retry later") from None
+            raise RuntimeError("governance service could not complete the request") from None
+        if len(raw) > 131072:
+            raise ValueError("governance response exceeds 128 KiB")
+        value = json.loads(raw)
+        if value.get("format") != "atmem-governance-v1" or not isinstance(value.get("result"), (dict,list)):
+            raise ValueError("unsupported governance response")
+        return value["result"]
+
+    def identity(self) -> dict:
+        value = self.request("/v1/identity")
+        if value.get("kind") != "agent" or not value.get("agentId") or not value.get("workspaceId"):
+            raise ValueError("a scoped agent API key is required")
+        # Never use a server-supplied identifier as an arbitrary path component.
+        from re import fullmatch
+        if not fullmatch(r"[a-f0-9]{32}", value["workspaceId"]):
+            raise ValueError("invalid workspace binding")
+        return value
+
+    def policy(self, identity: dict) -> dict:
+        return self.request("/v1/workspaces/" + identity["workspaceId"] + "/policy")
+
+
+def save_connection(client: GovernanceClient, identity: dict, path: Path | None = None, *, enforce: bool = False, registration: dict | None = None) -> dict:
+    target = path or connection_path()
+    if target.is_symlink():
+        raise ValueError("governance connection cannot be a symlink")
+    if target.parent.is_symlink():
+        raise ValueError("governance credential directory cannot be a symlink")
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    protect_private_path(target.parent)
+    value = {"format": "atmem-governance-connection-v1", "api_base": client.api_base,
+             "api_key": client.token, "enforce": enforce, "agent_id": identity["agentId"], "workspace_id": identity["workspaceId"]}
+    if registration is not None:
+        value["registration"] = registration
+    fd, name = tempfile.mkstemp(prefix=".connection-", dir=target.parent)
+    try:
+        if os.name != "nt":
+            os.fchmod(fd, 0o600)
+        protect_private_path(Path(name))
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(value, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(name, target)
+    finally:
+        Path(name).unlink(missing_ok=True)
+    return {key: value[key] for key in ("format", "api_base", "agent_id", "workspace_id")}
+
+
+def load_connection(path: Path | None = None) -> tuple[GovernanceClient, dict]:
+    target = path or connection_path()
+    if target.is_symlink() or not target.is_file():
+        raise ValueError("no governance login; run atmem login")
+    if not private_path(target):
+        raise ValueError("governance credential permissions must be owner-only")
+    if hasattr(os, "getuid") and target.stat().st_uid != os.getuid():
+        raise ValueError("governance credential must belong to the current OS user")
+    value = json.loads(target.read_text())
+    if value.get("format") != "atmem-governance-connection-v1":
+        raise ValueError("unsupported governance connection")
+    client = GovernanceClient(value["api_base"], value["api_key"])
+    return client, {"agentId": value["agent_id"], "workspaceId": value["workspace_id"], "enforce": value.get("enforce", False)}

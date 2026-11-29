@@ -44,7 +44,7 @@ def test_init_repairs_old_dashboard_and_starts_shared_flows(monkeypatch, capsys)
     monkeypatch.setattr(atflows_service, "ensure_started", lambda url: (
         passed_urls.append(url) or {"running": True, "dashboard_url": "http://127.0.0.1:1337/", "proxy_url": "http://127.0.0.1:8080/"}
     ))
-    cli._run_identity_init(Namespace(state=None, json=True, no_open=True, port=8766, flavour="code"))
+    cli._run_identity_init(Namespace(state=None, json=True, no_open=True, port=8766, flavour="code", with_atflows=True))
     report = json.loads(capsys.readouterr().out)
     assert actions == ["status", "restart"]
     assert passed_urls == ["http://127.0.0.1:8768/"]
@@ -77,7 +77,7 @@ def test_init_refuses_port_drift_and_does_not_start_companion(monkeypatch, capsy
     ))
     started: list[str] = []
     monkeypatch.setattr(atflows_service, "ensure_started", lambda url: started.append(url))
-    cli._run_identity_init(Namespace(state=None, json=False, no_open=True, port=8768))
+    cli._run_identity_init(Namespace(state=None, json=False, no_open=True, port=8768, with_atflows=True))
     output = capsys.readouterr().out
     assert "AtMem dashboard port 8768 is occupied" in output
     assert "AtFlows was not started because AtMem sign-in is unavailable" in output
@@ -92,7 +92,7 @@ def test_dashboard_port_selection_fails_closed_when_occupied() -> None:
             cli._available_loopback_port(occupied_port)
 
 
-def test_fresh_init_starts_both_dashboards_without_extra_account(monkeypatch, capsys) -> None:
+def test_fresh_init_excludes_atflows_unless_explicitly_requested(monkeypatch, capsys) -> None:
     from atmem import dashboard_daemon
     from atmem.control import atbot_service
 
@@ -105,14 +105,11 @@ def test_fresh_init_starts_both_dashboards_without_extra_account(monkeypatch, ca
         actions.append(action)
         return {"running": False} if action == "status" else {"running": True, "port": kwargs["port"], "url": "http://127.0.0.1:8766/"}
     monkeypatch.setattr(dashboard_daemon, "manage_dashboard_daemon", daemon)
-    monkeypatch.setattr(atflows_service, "ensure_started", lambda url: {
-        "running": True, "dashboard_url": "http://127.0.0.1:1337/", "proxy_url": "http://127.0.0.1:8080/", "auth_mode": "atmem", "authority": url,
-    })
+    monkeypatch.setattr(atflows_service, "ensure_started", lambda url: pytest.fail("Default onboarding must not start AtFlows"))
     cli._run_identity_init(Namespace(state=None, json=True, no_open=True, port=8766))
     report = json.loads(capsys.readouterr().out)
     assert actions == ["status", "start"]
-    assert report["atflows"]["authority"] == report["dashboard"]["url"]
-    assert report["atflows"]["auth_mode"] == "atmem"
+    assert report["atflows"] == {"running": False, "requested": False}
     assert report["errors"] == []
 
 

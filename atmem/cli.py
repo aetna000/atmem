@@ -306,6 +306,57 @@ def _run_onboarding(args: argparse.Namespace) -> None:
     print(json.dumps(value,indent=2,sort_keys=True) if args.json else f"Onboarding {value['phase']}: {len(value['checks'])} checks, {len(value['receipts'])} receipts")
 
 
+def _run_governance_cli(args: argparse.Namespace) -> None:
+    try:
+        from atmem.governance.client import GovernanceClient, connection_path, load_connection, save_connection
+        if args.command == "login":
+            token = sys.stdin.readline(257).strip() if args.token_stdin else getpass.getpass("Scoped AtMem API key: ").strip()
+            client = GovernanceClient(args.api_base, token)
+            identity = client.identity()
+            client.policy(identity)
+            result = save_connection(client, identity)
+        elif args.command == "logout":
+            path = connection_path()
+            if path.is_symlink():
+                raise ValueError("refusing a symlinked governance credential")
+            path.unlink(missing_ok=True)
+            result = {"connected": False, "server_key_revoked": False}
+        else:
+            client, binding = load_connection()
+            if args.operation == "deactivate":
+                result = save_connection(client, binding, enforce=False)
+                result["restart_mcp_required"] = True
+                print(json.dumps(result, indent=2, sort_keys=True))
+                return
+            identity = client.identity()
+            if identity["agentId"] != binding["agentId"] or identity["workspaceId"] != binding["workspaceId"]:
+                raise PermissionError("governance credential binding changed; log in again")
+            result = {"connected": True, "agent_id": binding["agentId"], "workspace_id": binding["workspaceId"]}
+            policy = client.policy(identity) if args.operation in {"sync", "activate"} else None
+            if args.operation in {"activate", "deactivate"}:
+                result.update(save_connection(client, identity, enforce=args.operation == "activate"))
+                result["restart_mcp_required"] = True
+            if args.operation in {"sync", "activate"}:
+                result["policy"] = policy
+                result["enforcement"] = "activated_for_new_mcp_servers" if args.operation == "activate" else "fetched_only; runtime activation is explicit"
+        print(json.dumps(result, indent=2, sort_keys=True) if args.json else json.dumps(result, sort_keys=True))
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(2) from None
+
+
+def _run_workspace_cli(args: argparse.Namespace) -> None:
+    from atmem.governance.workspace import workspace_operation
+    try:
+        result = workspace_operation(args.operation, file=args.file, agent=args.agent,
+            scopes=args.scope, permissions=args.permission, expires_days=args.expires_days,
+            out=args.out, key_id=args.key_id)
+        print(json.dumps(result, indent=2, sort_keys=True))
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(2) from None
+
+
 def main() -> None:
     # The new opt-in path requires an explicit existing evidence store and never
     # opens the ordinary memory database as a side effect of discovery.
@@ -450,6 +501,7 @@ Run `atmem COMMAND --help` for command-specific examples.""",
         help="Select the next onboarding path; Code remains disabled until explicitly configured and enabled",
     )
     init_parser.add_argument("--port", type=int, default=None)
+    init_parser.add_argument("--with-atflows", action="store_true", help="Explicitly start the optional installed AtFlows companion; excluded from agent-first memory setup")
     init_parser.add_argument(
         "--no-open",
         action="store_true",
@@ -628,6 +680,8 @@ AtMem stores the variable name, never the key.""",
                 default=None,
                 help="Environment-variable name containing the API key; never the key itself",
             )
+            command_parser.add_argument("--command-json", default=None, help="Trusted CLI wrapper argv as a JSON array")
+            command_parser.add_argument("--command-egress", choices=("local", "remote"), default="remote")
             command_parser.add_argument("--provider-kind", default=None, help=argparse.SUPPRESS)
             command_parser.add_argument(
                 "--remote-egress-allowed",
@@ -700,6 +754,26 @@ wants AtMem to resume native context preparation when the provider fails.""",
         command_parser = delegated_commands.add_parser(name, help=help_text)
         command_parser.add_argument("--json", action="store_true")
 
+    login_parser = subparsers.add_parser("login", help="Connect a scoped agent key from the AtMem.ai governance dashboard")
+    login_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
+    login_parser.add_argument("--token-stdin", action="store_true", help="Read the key from stdin rather than a password prompt")
+    login_parser.add_argument("--json", action="store_true")
+    logout_parser = subparsers.add_parser("logout", help="Remove this local governance credential; does not revoke the server key")
+    logout_parser.add_argument("--json", action="store_true")
+    governance_parser = subparsers.add_parser("governance", help="Inspect the connected agent identity and current remote policy")
+    governance_parser.add_argument("operation", choices=("status", "sync", "activate", "deactivate"))
+    governance_parser.add_argument("--json", action="store_true")
+    workspace_parser = subparsers.add_parser("workspace", help="Inspect policy or administer a workspace through explicitly delegated agent permissions")
+    workspace_parser.add_argument("operation", choices=("policy", "keys", "create-key", "revoke-key"))
+    workspace_parser.add_argument("--file", help="Policy JSON including expectedRevision; omit to inspect current policy")
+    workspace_parser.add_argument("--agent")
+    workspace_parser.add_argument("--scope", action="append", default=[])
+    workspace_parser.add_argument("--permission", action="append", choices=("policy:write", "keys:manage"), default=[])
+    workspace_parser.add_argument("--expires-days", type=int, default=30)
+    workspace_parser.add_argument("--out", help="Private credential output file; reuse the path to retry an uncertain key registration")
+    workspace_parser.add_argument("--key-id")
+    workspace_parser.add_argument("--json", action="store_true")
+
     provider_parser = subparsers.add_parser(
         "provider",
         help="Run an optional Mem0, LangGraph, or Pydantic AI context authority",
@@ -726,6 +800,10 @@ The init result prints the separate `atmem delegated register` command. Run its
 matching `atmem delegated enable` command only after reviewing the exact scopes.""",
     )
     provider_commands = provider_parser.add_subparsers(dest="provider_command")
+    provider_capabilities = provider_commands.add_parser(
+        "capabilities", help="Describe context implementations without contacting providers"
+    )
+    provider_capabilities.add_argument("--json", action="store_true")
     provider_init = provider_commands.add_parser("init", help="Create private keys and secret-free configuration")
     provider_init.add_argument("instance")
     provider_init.add_argument("--kind", required=True, choices=("mem0", "langgraph", "pydantic-ai"))
@@ -1911,9 +1989,28 @@ or input errors.""",
         _run_delegated(args)
         return
 
+    if args.command == "workspace":
+        _run_workspace_cli(args)
+        return
+    if args.command in {"login", "logout", "governance"}:
+        _run_governance_cli(args)
+        return
+
     if args.command == "provider":
         if args.provider_command is None:
             provider_parser.print_help()
+            return
+        if args.provider_command == "capabilities":
+            from atmem.contracts.context_capabilities import context_capabilities
+
+            manifest = context_capabilities()
+            if args.json:
+                print(json.dumps(manifest, indent=2, sort_keys=True))
+            else:
+                print("AtMem context implementations (configuration and health not checked)")
+                for item in manifest["implementations"]:
+                    print(f"  {item['id']}: {', '.join(item['operations'])}")
+                print("Use --json for storage backends, configuration and authority boundaries.")
             return
         _run_provider(args)
         return
@@ -4441,6 +4538,8 @@ def _run_atbot(args: argparse.Namespace) -> None:
                 model=args.model,
                 endpoint=args.endpoint,
                 provider_kind=args.provider_kind,
+                command=json.loads(args.command_json) if args.command_json is not None else None,
+                command_egress=args.command_egress,
                 api_key_env=args.api_key_env,
                 remote_egress_allowed=(True if args.remote_egress_allowed else None),
                 force=bool(args.force),
@@ -4766,7 +4865,6 @@ def _run_household(args: argparse.Namespace) -> None:
 
 
 def _run_identity_init(args: argparse.Namespace) -> None:
-    from atmem.atflows_service import ensure_started as start_flows
     from atmem.control.atbot_service import AtBotServiceManager
     from atmem.dashboard_daemon import _open_default_browser, manage_dashboard_daemon
 
@@ -4787,13 +4885,14 @@ def _run_identity_init(args: argparse.Namespace) -> None:
     except (OSError, ValueError) as exc:
         service_errors.append(f"AtMem dashboard: {exc}")
         daemon = {"running": False}
-    flows: dict[str, Any] = {"running": False}
-    if daemon.get("running"):
+    flows: dict[str, Any] = {"running": False, "requested": bool(getattr(args, "with_atflows", False))}
+    if flows["requested"] and daemon.get("running"):
         try:
+            from atmem.atflows_service import ensure_started as start_flows
             flows = start_flows(str(daemon["url"]))
         except (OSError, RuntimeError, ValueError) as exc:
             service_errors.append(f"AtFlows: {exc}")
-    else:
+    elif flows["requested"]:
         service_errors.append("AtFlows was not started because AtMem sign-in is unavailable.")
     try:
         bot = AtBotServiceManager().ensure_running()

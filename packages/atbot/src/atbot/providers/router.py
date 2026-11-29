@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from atbot.config import AtBotConfig
 from atbot.providers.base import ModelProvider
+from atbot.providers.command import CommandProvider
 from atbot.providers.anthropic import AnthropicProvider
 from atbot.providers.local import DeterministicLocalProvider
 from atbot.providers.openai_compatible import OpenAICompatibleProvider
@@ -24,6 +25,11 @@ class ModelRouter:
                         egress_class=row.egress_class,
                     )
                 )
+            elif row.kind == "command":
+                self._providers.append(CommandProvider(
+                    name=row.name, model=row.model, command=row.command,
+                    egress_class=row.egress_class, timeout_seconds=row.timeout_seconds,
+                ))
             elif row.kind == "anthropic":
                 self._providers.append(
                     AnthropicProvider(

@@ -28,6 +28,14 @@ ATBOT_PROTOCOL_VERSION = "1"
 DEFAULT_ROOT = compatible_home_path("config/atbot", "atbot")
 
 PROVIDER_PROFILES: dict[str, dict[str, Any]] = {
+    "user-cli": {
+        "label": "User-powered CLI wrapper",
+        "kind": "command",
+        "model": "user-selected-model",
+        "endpoint": "",
+        "api_key_env": None,
+        "egress_class": "remote",
+    },
     "local-ollama": {
         "label": "Local Ollama",
         "kind": "ollama",
@@ -152,6 +160,8 @@ class AtBotServiceManager:
         api_key_env: str | None = None,
         remote_egress_allowed: bool | None = None,
         force: bool = False,
+        command: list[str] | None = None,
+        command_egress: str = "remote",
     ) -> dict[str, Any]:
         if self.config_path.exists() and not force:
             raise ValueError(f"AtBot configuration already exists: {self.config_path} (use --force)")
@@ -164,23 +174,37 @@ class AtBotServiceManager:
         selected_key_env = api_key_env if api_key_env is not None else selected["api_key_env"]
         if not selected_model:
             raise ValueError("model is required for this provider profile")
-        if not selected_endpoint:
+        if not selected_endpoint and selected_kind != "command":
             raise ValueError("endpoint is required for this provider profile")
-        if selected_kind not in {"ollama", "openai-compatible", "anthropic"}:
-            raise ValueError("provider kind must be ollama, openai-compatible, or anthropic")
+        if selected_kind not in {"ollama", "openai-compatible", "anthropic", "command"}:
+            raise ValueError("provider kind must be ollama, openai-compatible, anthropic, or command")
         if selected_key_env and not re.fullmatch(r"[A-Z][A-Z0-9_]{1,127}", str(selected_key_env)):
             raise ValueError("API key environment variable must be an uppercase identifier")
-        parsed = urlparse(selected_endpoint)
-        local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
-        allow_remote = bool(
-            selected["egress_class"] == "remote"
-            if remote_egress_allowed is None
-            else remote_egress_allowed
-        )
-        if not allow_remote and not local:
-            raise ValueError("a non-loopback model endpoint requires --remote-egress-allowed")
-        if not local and parsed.scheme != "https":
-            raise ValueError("remote model endpoints must use HTTPS")
+        if selected_kind == "command":
+            if not isinstance(command, list) or not command or len(command) > 64:
+                raise ValueError("a CLI provider requires a nonempty command argv array")
+            if any(not isinstance(arg, str) or not arg or len(arg) > 4096 or "\0" in arg for arg in command):
+                raise ValueError("invalid CLI command argv")
+            if command_egress not in {"local", "remote"}:
+                raise ValueError("command egress must be local or remote")
+            local = command_egress == "local"
+            allow_remote = not local if remote_egress_allowed is None else remote_egress_allowed
+            if not local and not allow_remote:
+                raise ValueError("a remote CLI provider requires remote egress authorization")
+        else:
+            if command is not None:
+                raise ValueError("command argv is only supported for the user-cli profile")
+            parsed = urlparse(selected_endpoint)
+            local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+            allow_remote = bool(
+                selected["egress_class"] == "remote"
+                if remote_egress_allowed is None
+                else remote_egress_allowed
+            )
+            if not allow_remote and not local:
+                raise ValueError("a non-loopback model endpoint requires --remote-egress-allowed")
+            if not local and parsed.scheme != "https":
+                raise ValueError("remote model endpoints must use HTTPS")
         value = {
             "format": "atbot-config-v1",
             "profile": "memory-companion",
@@ -198,6 +222,9 @@ class AtBotServiceManager:
                 }
             ],
         }
+        if selected_kind == "command":
+            value["providers"][0]["command"] = list(command)
+            value["providers"][0]["timeout_seconds"] = 60
         _write_private_json(self.config_path, value)
         self.preference_path.unlink(missing_ok=True)
         actions = []

@@ -32,10 +32,13 @@ def capabilities() -> dict[str, Any]:
         session_binding_adapters,
     )
 
+    from atmem.contracts.context_capabilities import context_capabilities
+
     enforcement = guard_enforcement_available()
     return {
         "format": "atmem-capabilities-v1",
         "protocol_versions": [PROTOCOL_VERSION],
+        "context_interface": context_capabilities(),
         "features": {
             "source_capture": True,
             "proposal_admission": True,

@@ -28,7 +28,6 @@ classifiers = [
 ]
 dependencies = [
   "atmem-atbot==0.1.1",
-  "atflows==0.1.8",
   "cryptography>=42,<49",
 ]
 
@@ -46,7 +45,7 @@ code = [
   "pqcrypto>=1,<2",
 ]
 atflows = [
-  # Compatibility extra for existing atmem[atflows] install commands.
+  "atflows==0.1.8",
 ]
 dev = [
   "pytest>=8.0.0",

@@ -35,6 +35,8 @@ class ProviderConfig:
     endpoint: str = "http://127.0.0.1:11434"
     api_key_env: str | None = None
     egress_class: str = "local"
+    command: list[str] = field(default_factory=list)
+    timeout_seconds: float = 60
 
 
 @dataclass(slots=True)

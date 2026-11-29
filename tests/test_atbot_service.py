@@ -141,3 +141,15 @@ def test_status_never_exposes_csrf_and_fallback_disables_available_state(
     assert status["fallback_selected"] is True
     assert "csrf_token" not in status["health"]
     assert "private-companion-secret" not in json.dumps(status)
+
+
+def test_user_cli_profile_configures_private_argv_and_explicit_egress(tmp_path):
+    manager = AtBotServiceManager(tmp_path / "atbot")
+    result = manager.configure(profile="user-cli", command=["trusted-wrapper"], command_egress="local")
+    assert result["config"]["providers"][0]["command"] == ["trusted-wrapper"]
+    assert result["config"]["providers"][0]["egress_class"] == "local"
+    assert result["config"]["remote_egress_allowed"] is False
+    assert not manager.config_path.stat().st_mode & 0o077
+    with pytest.raises(ValueError, match="argv"):
+        manager.configure(profile="user-cli", command="echo {}", force=True)
+    assert json.loads(manager.config_path.read_text())["providers"][0]["command"] == ["trusted-wrapper"]
