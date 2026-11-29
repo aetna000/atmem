@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -52,7 +53,7 @@ def test_endpoint_rejects_credential_leaks_and_plain_http():
 
 
 def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_actor(monkeypatch):
-    guard = Mock(binding={'agentId':'bound-agent'})
+    guard = Mock(binding={'agentId':'bound-agent','workspaceId':'c'*32})
     guard.check.return_value = 256
     monkeypatch.setattr(GovernanceGuard, 'configured', lambda: guard)
     memory = Mock()
@@ -63,8 +64,15 @@ def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_a
         return server.handle({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':name,'arguments':args}})['result']
     assert call('memory_verify', {})['isError'] is False
     assert memory.verify.call_args.args[0] == 'project:shared'
+    assert call('memory_verify', {'checkpoints_path':'/outside/private.json'})['isError'] is True
     assert call('memory_remember', {'message':'Shared deployment decision', 'actor':'spoofed-agent'})['isError'] is False
     assert memory.remember.call_args.kwargs['actor'] == 'agent:bound-agent'
+    memory.form_episode.return_value = {'created': True}
+    part={'part_id':'part-0','ordinal':0,'kind':'text','source_type':'user_message','content':'Shared decision',
+          'content_sha256':'sha256:'+hashlib.sha256(b'Shared decision').hexdigest()}
+    assert call('memory_form_episode', {'episode_id':'shared-episode','idempotency_key':'once','agent_id':'spoofed','workspace_id':'other','parts':[part]})['isError'] is False
+    assert memory.form_episode.call_args.args[0].scope.agent_id == 'bound-agent'
+    assert memory.form_episode.call_args.args[0].scope.workspace_id == 'c'*32
     memory.list.return_value = {'records': ['sensitive' * 200]}
     withheld = call('memory_list', {})
     assert withheld['isError'] is True

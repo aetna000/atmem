@@ -27,7 +27,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.3.16"
+    SERVER_VERSION = "2.3.17"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -332,8 +332,8 @@ class MCPServer:
         subject = self._subject(arguments)
         scope = AuthorityScope(
             subject_id=subject,
-            agent_id=str(arguments.get("agent_id") or "mcp"),
-            workspace_id=str(arguments.get("workspace_id") or f"mcp:{subject}"),
+            agent_id=self.governance_guard.binding["agentId"] if self.governance_guard is not None else str(arguments.get("agent_id") or "mcp"),
+            workspace_id=self.governance_guard.binding["workspaceId"] if self.governance_guard is not None else str(arguments.get("workspace_id") or f"mcp:{subject}"),
         )
         request = RecallRequest(
             request_id=f"mcp_{uuid.uuid4().hex}",
@@ -395,8 +395,8 @@ class MCPServer:
         subject = self._subject(arguments)
         scope = AuthorityScope(
             subject_id=subject,
-            agent_id=str(arguments.get("agent_id") or "mcp"),
-            workspace_id=str(arguments.get("workspace_id") or f"mcp:{subject}"),
+            agent_id=self.governance_guard.binding["agentId"] if self.governance_guard is not None else str(arguments.get("agent_id") or "mcp"),
+            workspace_id=self.governance_guard.binding["workspaceId"] if self.governance_guard is not None else str(arguments.get("workspace_id") or f"mcp:{subject}"),
         )
         parts = tuple(
             EpisodePart(
@@ -556,6 +556,7 @@ class MCPServer:
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
             tool_name=arguments.get("tool_name"),
+            actor=self._actor("user") if self.governance_guard is not None else None,
         )
 
     def _tool_list(self, arguments: dict[str, Any]) -> Any:
@@ -571,6 +572,7 @@ class MCPServer:
             utterance=arguments.get("utterance"),
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
+            actor=self._actor("user"),
         )
 
     def _tool_forget_artifact(self, arguments: dict[str, Any]) -> Any:
@@ -588,12 +590,15 @@ class MCPServer:
             self._subject(arguments),
             arguments["record_id"],
             session_id=arguments.get("session_id"),
+            actor=self._actor("user"),
         )
 
     def _tool_audit(self, arguments: dict[str, Any]) -> Any:
         return self.memory.audit(self._subject(arguments))
 
     def _tool_verify(self, arguments: dict[str, Any]) -> Any:
+        if self.governance_guard is not None and arguments.get("checkpoints_path") not in {None, self.checkpoints_path}:
+            raise PermissionError("governed verification uses the server-configured checkpoint path")
         return self.memory.verify(
             self._subject(arguments) if self.governance_guard is not None else arguments.get("subject_id"),
             checkpoints_path=arguments.get("checkpoints_path", self.checkpoints_path),
@@ -622,6 +627,7 @@ class MCPServer:
             arguments.get("payload") or {},
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
+            actor=self._actor("agent"),
         )
         return {"event_id": event_id}
 

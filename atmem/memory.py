@@ -4408,6 +4408,7 @@ class Memory:
         session_id: str | None = None,
         turn_id: str | int | None = None,
         tool_name: str | None = None,
+        actor: str | None = None,
     ) -> dict[str, Any]:
         """Host-adapter entry point for automatic conversation capture.
 
@@ -4418,7 +4419,7 @@ class Memory:
         """
         if role == "user":
             result = self.remember(
-                subject_id, content, session_id=session_id, turn_id=turn_id
+                subject_id, content, session_id=session_id, turn_id=turn_id, actor=actor or "user"
             )
             return {"kind": "remembered", **result}
         if role == "assistant":
@@ -4428,6 +4429,7 @@ class Memory:
                 {"response_sha256": _sha256(content), "chars": len(content)},
                 session_id=session_id,
                 turn_id=turn_id,
+                actor=actor or "agent",
             )
             return {"kind": "logged", "event_id": event_id}
         if role == "tool_call":
@@ -4437,6 +4439,7 @@ class Memory:
                 {"tool": tool_name, "args_sha256": _sha256(content)},
                 session_id=session_id,
                 turn_id=turn_id,
+                actor=actor or "agent",
             )
             return {"kind": "logged", "event_id": event_id}
         if role == "tool_result":
@@ -4450,6 +4453,7 @@ class Memory:
                 },
                 session_id=session_id,
                 turn_id=turn_id,
+                actor=actor or "agent",
             )
             return {"kind": "logged", "event_id": event_id}
         raise ValueError(f"unknown capture role: {role}")

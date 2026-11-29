@@ -6,7 +6,7 @@ Detailed child logs stay private; the receipt contains no account credentials.
 """
 import argparse
 from hashlib import sha256
-from importlib.metadata import metadata, version
+from importlib.metadata import metadata, version, PackageNotFoundError
 import json
 import os
 from pathlib import Path
@@ -17,7 +17,7 @@ import sys
 import time
 import urllib.request
 
-EXPECTED = "2.3.16"
+EXPECTED = "2.3.17"
 
 
 def main():
@@ -75,7 +75,13 @@ def main():
         digest = sha256(args.wheel.read_bytes()).hexdigest()
         assert digest == args.wheel_sha256
         receipt["wheel_sha256"] = digest
-        assert version("atmem-atbot") == "0.1.1" and version("atflows") == "0.1.8"
+        assert version("atmem-atbot") == "0.1.2"
+        try:
+            version("atflows")
+        except PackageNotFoundError:
+            pass
+        else:
+            raise AssertionError("Fresh core installation must not pull in optional AtFlows")
         command("dependencies", [sys.executable, "-m", "pip", "check"])
         assert EXPECTED in cli("version", "--version")
         study = Path(sys.executable).with_name("atmem-memory-study.exe" if os.name == "nt" else "atmem-memory-study")
@@ -87,18 +93,17 @@ def main():
             port = listener.getsockname()[1]
         init = cli("initialize", "init", "--no-open", "--json", "--port", str(port), as_json=True, timeout=240)
         assert init["dashboard"]["running"]
-        assert init["atflows"]["running"] and init["atflows"]["managed_by_atmem"]
+        assert not init["atflows"]["running"] and not init["atflows"]["requested"]
         assert init["atbot"]["running"] or init["atbot"]["fallback_selected"]
         passed("initialize_local_services", atbot_running=init["atbot"]["running"],
                deterministic_fallback=init["atbot"]["fallback_selected"])
         status = cli("status", "status", "--json", as_json=True)
-        assert status["dashboard"]["running"] and status["atflows"]["running"]
-        for label, url in [("dashboard", init["dashboard"]["url"]), ("atflows", init["atflows"]["dashboard_url"])]:
+        assert status["dashboard"]["running"] and not status["atflows"]["running"]
+        for label, url in [("dashboard", init["dashboard"]["url"])]:
             assert url.startswith("http://127.0.0.1:")
             with urllib.request.urlopen(url, timeout=20) as response:
                 assert response.status == 200 and response.read(1024)
-        passed("loopback_dashboard_and_atflows_http", bun_version=status["atflows"]["bun_version"],
-               bun_managed=status["atflows"]["bun_managed_by_atmem"])
+        passed("loopback_dashboard_http_and_atflows_exclusion")
         database = root / "encrypted memory.db"
         cli("encrypted_household", "household", "init", str(database), "--encrypted", "--backend", "file")
         protection = cli("encrypted_status", "household", "status", str(database), "--json", as_json=True)

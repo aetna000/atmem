@@ -1,5 +1,11 @@
 # AtMem
 
+**Source candidate 2.3.17 (unreleased):** agent-first context discovery, optional
+governance CLI/MCP and user-powered AtBot 0.1.2. AtFlows becomes an optional extra
+and requires `atmem init --with-atflows` to start. Published stable installation
+instructions below remain pinned to 2.3.16 until release verification.
+See [candidate release notes](docs/releases/v2.3.17.md).
+
 [![Version 2.3.16](https://img.shields.io/badge/version-2.3.16-blue)](./docs/releases/v2.3.16.md)
 
 **AtMem 2.3.16 adds cross-agent memory handoffs and source-linked test results.** OpenClaw can hand a question to Hermes. Hermes checks its own access and the current memory revision before using the evidence. In the dashboard, open **Sessions → Agent handoffs → Recorded examples** to see the original answer fail a test and the corrected answer pass it.
