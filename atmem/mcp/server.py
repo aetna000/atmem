@@ -159,7 +159,7 @@ class MCPServer:
             return _error(request_id, -32602, f"unknown tool: {name}")
         try:
             context_budget = None
-            if self.governance_guard is not None and name != "memory_capabilities":
+            if self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}:
                 context_budget = self.governance_guard.check(self._subject(arguments))
             outcome = handler(arguments)
             serialized = json.dumps(outcome, indent=2, sort_keys=True)
@@ -196,7 +196,7 @@ class MCPServer:
 
     def _tool_governance_workspace(self, arguments: dict[str, Any]) -> Any:
         from atmem.governance.workspace import workspace_operation
-        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id"}
+        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy"}
         if set(arguments) - allowed:
             raise ValueError("unexpected governance administration arguments")
         return workspace_operation(**arguments)
@@ -638,7 +638,7 @@ class MCPServer:
                 "governance_workspace",
                 "Inspect or administer the connected workspace using explicitly delegated key permissions. Cannot manage payments or sign-in accounts. New keys are saved to owner-only files, never returned as raw secrets.",
                 {"operation":{"type":"string","enum":["policy","keys","create-key","revoke-key"]},
-                 "file":{"type":"string"},"agent":{"type":"string"},
+                 "file":{"type":"string"},"policy":{"type":"object","description":"Full policy JSON including expectedRevision; omit to inspect. Mutually exclusive with file."},"agent":{"type":"string"},
                  "scopes":{"type":"array","items":{"type":"string"}},
                  "permissions":{"type":"array","items":{"type":"string","enum":["policy:write","keys:manage"]}},
                  "expires_days":{"type":"integer","minimum":1,"maximum":90},

@@ -12,15 +12,18 @@ from .client import GovernanceClient, connection_path, load_connection, save_con
 
 def workspace_operation(operation: str, *, file: str | None = None, agent: str | None = None,
                         scopes: list[str] | None = None, permissions: list[str] | None = None,
-                        expires_days: int = 30, out: str | None = None, key_id: str | None = None):
+                        expires_days: int = 30, out: str | None = None, key_id: str | None = None,
+                        policy: dict | None = None):
     client, binding = load_connection()
     identity = client.identity()
     if identity['workspaceId'] != binding['workspaceId'] or identity['agentId'] != binding['agentId']:
         raise PermissionError('governance credential binding changed; log in again')
     path = '/v1/workspaces/' + identity['workspaceId']
     if operation == 'policy':
-        if file:
-            value = json.loads(Path(file).read_text())
+        if file and policy is not None:
+            raise ValueError('provide policy JSON or a policy file, not both')
+        if file or policy is not None:
+            value = json.loads(Path(file).read_text()) if file else policy
             if not isinstance(value, dict):
                 raise ValueError('policy file must contain a JSON object including expectedRevision')
             return client.request(path + '/policy', method='PUT', body=value)

@@ -45,6 +45,9 @@ Owner-created keys may explicitly grant `policy:write` and/or `keys:manage`.
 Ordinary keys cannot manage other agents. Even administrative keys cannot manage
 billing or sign-in accounts, cross workspaces, widen their scopes or delegate a
 longer expiry. Policy updates require the current `expectedRevision`.
+Administrative permissions are checked separately from the memory allow list;
+revoke the key to remove administrative authority. Parent-key revocation also
+disables its delegated descendants, with at most four delegation hops.
 
 ```sh
 atmem workspace policy --json
@@ -63,7 +66,8 @@ by policy before receiving memory.
 
 The same operations are available through the `governance_workspace` MCP tool
 with `operation`, `file`, `agent`, `scopes`, `permissions`, `expires_days`, `out`
-and `key_id`. Native memory discovery remains secret-free through
+and `key_id`. MCP callers can provide a structured `policy` object directly
+instead of a local file, including its `expectedRevision`. Native memory discovery remains secret-free through
 `memory_capabilities`. Administration is subject to explicit key permissions.
 
 ## Cost and recovery

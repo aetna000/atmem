@@ -33,6 +33,24 @@ def test_policy_update_preserves_cas_and_key_revocation_rejects_path_injection(t
     policy=tmp_path/'policy.json';policy.write_text(json.dumps({'expectedRevision':7,'sharedScopes':['project:shared']}))
     workspace_operation('policy',file=str(policy))
     assert client.request.call_args.kwargs['body']['expectedRevision']==7
+    workspace_operation('policy',policy={'expectedRevision':8,'sharedScopes':['project:shared']})
+    assert client.request.call_args.kwargs['body']['expectedRevision']==8
+    with pytest.raises(ValueError,match='not both'):
+        workspace_operation('policy',file=str(policy),policy={'expectedRevision':8})
     with pytest.raises(ValueError):workspace_operation('revoke-key',key_id='../other')
     workspace_operation('revoke-key',key_id='a'*32)
     assert client.request.call_args.kwargs['method']=='DELETE'
+
+
+def test_mcp_administration_uses_server_permissions_independently_of_memory_grants(monkeypatch):
+    from atmem.mcp import MCPServer
+    from atmem.governance.guard import GovernanceGuard
+    guard=Mock();guard.check.side_effect=PermissionError('memory not granted')
+    monkeypatch.setattr(GovernanceGuard,'configured',lambda:guard)
+    operation=Mock(return_value={'revision':1})
+    monkeypatch.setattr('atmem.governance.workspace.workspace_operation',operation)
+    server=MCPServer(Mock())
+    result=server.handle({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'governance_workspace','arguments':{'operation':'policy','policy':{'expectedRevision':0}}}})
+    assert result['result']['isError'] is False
+    guard.check.assert_not_called()
+    assert operation.call_args.kwargs['policy']=={'expectedRevision':0}

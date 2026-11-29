@@ -45,7 +45,9 @@ class GovernanceClient:
                 raw = response.read(262145)
         except HTTPError as error:
             if error.code in {401,403}:
-                raise PermissionError("governance access denied; verify the key, scope and revocation status") from None
+                raise PermissionError("governance access denied; verify the key, scopes, delegated permissions and revocation status") from None
+            if error.code == 409:
+                raise RuntimeError("governance configuration conflict; inspect the current policy or key before retrying") from None
             if error.code == 402:
                 raise PermissionError("governance trial expired or prepaid credit is insufficient; review your AtMem.ai account") from None
             if error.code == 429:
