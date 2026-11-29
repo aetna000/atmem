@@ -294,6 +294,10 @@ jobs:
         with:
           name: distributions
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: atbot-distributions
+          path: atbot-dist
       - name: Create persisted state with the published source version
         run: |
           python -m venv "$RUNNER_TEMP/upgrade-env"
@@ -302,7 +306,7 @@ jobs:
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" create "$RUNNER_TEMP/upgrade-data"
       - name: Upgrade and verify retained memory and encrypted control evidence
         run: |
-          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade dist/*.whl
+          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade atbot-dist/*.whl dist/*.whl
           "$RUNNER_TEMP/upgrade-env/bin/python" -m pip check
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" verify "$RUNNER_TEMP/upgrade-data"
