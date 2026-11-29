@@ -42,3 +42,10 @@ Failure cases: revoked key, expired trial, exhausted credit, missing provider,
 policy conflict, wrong workspace, oversized context, malformed/expired local
 credentials, unavailable service, uncertain key registration, command timeout,
 unexpected output and unsupported protocol. Fail closed and preserve recovery.
+
+Signed delegated-context qualification: the activated policy also checks exact
+agent/workspace/user-scope/provider bindings, requires explicit provider-query
+consent, and caps signed context before acceptance. Managed provider failure
+does not fall back outside the governed entry point. A real signed fixture
+passes canonical acceptance without storing query/context bodies. The combined
+governance/MCP/delegated/provider regression set passed 133 cases.

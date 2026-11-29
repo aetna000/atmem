@@ -36,8 +36,30 @@ revision contracts; a shared key is not separate agent attribution.
 The native MCP guard caches policy for at most 30 seconds while tools are used.
 Expired/revoked credentials or failed refreshes withhold memory access. Bounded
 read responses are withheld if they exceed the policy byte budget. Existing raw
-SDK, delegated host and other MCP profiles do not automatically become governed
+SDK and other MCP profiles do not automatically become governed
 by this optional connection. User-controlled software can change local settings.
+
+## Govern signed delegated context
+
+The same activated connection also governs `DelegatedContextService.prepare`,
+the existing signed context path used by Mem0, LangGraph, Pydantic AI and custom
+providers. Keep their authenticated local registration and explicit activation;
+the cloud policy does not replace signature verification or local trust.
+
+Use the exact enrolled agent/workspace IDs in the delegated binding, and grant
+its `user_id` as a shared scope. Add the registration's exact `provider_id` to
+`providerKinds` and explicitly allow delegated queries with
+`remoteContextAllowed: true`. This consent is required even for a loopback
+adapter, because it can consult a remote database or model. Its own configured
+network access remains under your control.
+
+Before a query reaches the provider, the entry point verifies the binding,
+scope, provider and current policy. It narrows the provider's byte budget to
+the governed maximum. The returned envelope must still pass real signature,
+binding and digest checks before canonical acceptance/delivery. A managed
+delegated failure withholds context and does not silently use native fallback;
+unenrolled local configurations retain their explicit existing fallback policy.
+Restart the selected host process after activation or deactivation.
 
 ## Delegate administration to agents
 

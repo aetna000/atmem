@@ -20,3 +20,10 @@ Twine validates both wheels and sdists. Private backend Node 22 suite: 15 passed
 Installed TLS journey passes enrollment, activation, CLI/MCP administration,
 native memory sharing and private denial. These checks do not establish a live
 production service, other operating-system coverage or external provider mutation.
+
+Signed delegated-context qualification: the activated policy also checks exact
+agent/workspace/user-scope/provider bindings, requires explicit provider-query
+consent, and caps signed context before acceptance. Managed provider failure
+does not fall back outside the governed entry point. A real signed fixture
+passes canonical acceptance without storing query/context bodies. The combined
+governance/MCP/delegated/provider regression set passed 133 cases.
