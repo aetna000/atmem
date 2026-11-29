@@ -190,5 +190,6 @@
     "enforcement_boundary": "registered_owned_proxy_only",
     "external_host_tools": "advisory",
     "full_installed_host_conformance": "pending"
-  }
+  },
+  "published_version": "2.3.16"
 }

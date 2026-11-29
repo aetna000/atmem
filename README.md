@@ -6,6 +6,7 @@ and requires `atmem init --with-atflows` to start. Published stable installation
 instructions below remain pinned to 2.3.16 until release verification.
 See [candidate release notes](docs/releases/v2.3.17.md).
 
+[![Version 2.3.17 source candidate](https://img.shields.io/badge/version-2.3.17-orange)](./docs/releases/v2.3.17.md)
 [![Version 2.3.16](https://img.shields.io/badge/version-2.3.16-blue)](./docs/releases/v2.3.16.md)
 
 **AtMem 2.3.16 adds cross-agent memory handoffs and source-linked test results.** OpenClaw can hand a question to Hermes. Hermes checks its own access and the current memory revision before using the evidence. In the dashboard, open **Sessions → Agent handoffs → Recorded examples** to see the original answer fail a test and the corrected answer pass it.
@@ -653,7 +654,7 @@ Or run the model-agnostic memory MCP server:
 atmem mcp --db ~/.atmem/memories.db --subject user-1
 ```
 
-MCP tools: `memory_remember`, `memory_observe`, `memory_recall`,
+MCP tools: `memory_capabilities`, `governance_workspace`, `memory_remember`, `memory_observe`, `memory_recall`,
 `memory_recall_decision`, `memory_form_episode`,
 `memory_get_record`, `memory_get_source`, `memory_recall_block`,
 `memory_persona`, `memory_context_pack`, `memory_capture`, `memory_list`,

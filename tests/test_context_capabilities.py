@@ -41,3 +41,19 @@ def test_discovery_rejects_arguments_instead_of_acting_as_an_operation():
     result = MCPServer(Mock()).handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                                       "params": {"name": "memory_capabilities", "arguments": {"subject_id": "other"}}})
     assert result["result"]["isError"] is True
+
+
+def test_capability_contract_rejects_false_managed_service_and_invalid_provider():
+    import pytest
+    from jsonschema_mini import SchemaError, load, validate
+    from atmem.contracts import capabilities
+
+    response = capabilities()
+    validate(response, load("capabilities.json"))
+    response["context_interface"]["managed_service"]["enrollment"] = True
+    with pytest.raises(SchemaError):
+        validate(response, load("capabilities.json"))
+    response = capabilities()
+    del response["context_interface"]["implementations"][0]["operations"]
+    with pytest.raises(SchemaError):
+        validate(response, load("capabilities.json"))
