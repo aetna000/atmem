@@ -47,7 +47,20 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
         for name,value in entries.items():
             selected=name
             existing=servers.get(selected)
-            managed_same_home=isinstance(existing,dict) and existing.get('env',{}).get('ATMEM_HOME')==value.get('env',{}).get('ATMEM_HOME') and existing.get('args',[])[:3]==value.get('args',[])[:3] and value.get('args',[])[:2]==['-m','atmem.cli'] and (value.get('args',[])[2:3]!=['workspace'] or existing.get('args',[])[3:4]==value.get('args',[])[3:4]==['mcp'])
+            existing_env=existing.get('env') if isinstance(existing,dict) else None
+            expected_env=value.get('env')
+            existing_args=existing.get('args') if isinstance(existing,dict) else None
+            expected_args=value.get('args')
+            managed_same_home=(
+                isinstance(existing_env,dict) and isinstance(expected_env,dict)
+                and bool(expected_env.get('ATMEM_HOME'))
+                and existing_env.get('ATMEM_HOME')==expected_env['ATMEM_HOME']
+                and isinstance(existing_args,list) and isinstance(expected_args,list)
+                and expected_args[:2]==['-m','atmem.cli']
+                and existing_args[:3]==expected_args[:3]
+                and (expected_args[2:3]==['mcp'] or
+                     existing_args[2:4]==expected_args[2:4]==['workspace','mcp'])
+            )
             if selected in servers and servers[selected]!=value and not managed_same_home:
                 selected=name+'-'+hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()[:8]
                 if selected in servers and servers[selected]!=value:

@@ -71,3 +71,14 @@ def test_memory_mcp_administration_cannot_read_arbitrary_policy_files(tmp_path: 
         reply=server.handle({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'governance_workspace','arguments':{'operation':'policy','file':str(tmp_path/'provider-credentials.json')}}})
         assert reply['result']['isError'] is True and invoked==[]
     finally:memory.close()
+
+
+@pytest.mark.parametrize('existing',[{'env':None,'args':[]},{'env':[],'args':None}])
+def test_host_merge_preserves_unrelated_entries_with_nonobject_environment(tmp_path: Path,existing):
+    target=tmp_path/'host.json'
+    target.write_text(json.dumps({'mcpServers':{'atmem':existing}}))
+    expected={'command':'python','args':['-m','atmem.cli','mcp'],'env':{'ATMEM_HOME':str(tmp_path/'home')}}
+    published=_publish_config(target,{'atmem':expected},tmp_path/'locks')
+    saved=json.loads(target.read_text())['mcpServers']
+    assert saved['atmem']==existing
+    assert saved[published['server_names'][0]]==expected
