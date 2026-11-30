@@ -86,13 +86,13 @@ def status() -> dict[str, Any]:
             f"{len(servers)} independent AtFlows servers are running; AtMem cannot choose one safely."
         )
     elif selected and not owned:
-        result["warning"] = "An independently started AtFlows server is running; its sign-in mode is unknown. Stop that server, then run `atmem init` to enable shared sign-in."
+        result["warning"] = "An independently started AtFlows server is running; its sign-in mode is unknown. To use AtMem-managed sign-in, stop that server yourself, then explicitly run `atmem init --with-atflows`."
     elif selected and (not result["dashboard_url"] or not result["proxy_url"]):
         result["warning"] = "AtFlows is only partially healthy; inspect its log or restart it."
     elif result["restart_required"]:
         result["warning"] = "AtFlows is running an older version than the installed package."
     elif installed_version and not result["running"] and not result["bun_available"]:
-        result["warning"] = "Bun 1.1+ is missing. Run `atmem init`; AtMem will download and verify its private Bun runtime automatically."
+        result["warning"] = "Bun 1.1+ is missing. Optional AtFlows setup requires `atmem init --with-atflows`; it downloads and verifies a private Bun runtime."
     return result
 
 

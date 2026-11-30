@@ -27,6 +27,8 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 
 | Tool | Purpose |
 | --- | --- |
+| `memory_capabilities` | Discover implemented context providers and storage boundaries without opening stores or checking instance health. |
+| `governance_workspace` | Inspect or administer workspace policies/keys when explicitly enrolled and granted server-side permission; never payments or sign-in accounts. |
 | `memory_remember` | Admit authenticated text through policy and provenance checks. |
 | `memory_observe` | Admit a typed, quarantined text observation of host-controlled media. |
 | `memory_recall` | Legacy diagnostic search; its ranking does not authorize prompt injection. |

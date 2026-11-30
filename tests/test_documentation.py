@@ -42,7 +42,7 @@ def test_documented_mcp_catalog_matches_runtime() -> None:
     }
     guide = (ROOT / "docs" / "integration-guide.md").read_text()
     documented_names = set(
-        re.findall(r"^\| `(memory_[a-z_]+)` \|", guide, flags=re.MULTILINE)
+        re.findall(r"^\| `((?:memory|governance)_[a-z_]+)` \|", guide, flags=re.MULTILINE)
     )
     assert documented_names == runtime_names
     readme = (ROOT / "README.md").read_text()
@@ -63,6 +63,11 @@ def test_integration_json_files_parse() -> None:
 def test_readme_puts_supported_quick_starts_front_and_center() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     version = re.search(r'^version = "([^"]+)"$', (ROOT / 'pyproject.toml').read_text(), re.MULTILINE).group(1)
+    status = json.loads((ROOT / "docs/capabilities.json").read_text())
+    if status["release_status"] == "candidate":
+        assert f"Source candidate {version} (unreleased)" in readme
+        version = status["published_version"]
+        assert (ROOT / f"docs/releases/v{version}.md").is_file()
     quick_start = readme.index("## Start here")
     details = readme.index("## Installation details")
     opening = readme[quick_start:details]
@@ -134,9 +139,14 @@ def test_development_docs_match_companion_packaging() -> None:
     assert companion["canonical_storage"] is False
     package_version = re.search(r'^version = "([^"]+)"$', root_metadata, flags=re.MULTILINE).group(1)
     assert capabilities["version"] == package_version
-    assert capabilities["release_status"] == (
-        "prerelease" if re.search(r"(?:a|b|rc)\d+$", package_version) else "stable"
-    )
+    note = (ROOT / f"docs/releases/v{package_version}.md").read_text()
+    if "Unreleased source candidate" in note:
+        assert capabilities["release_status"] == "candidate"
+        assert capabilities["published_version"] != package_version
+    else:
+        assert capabilities["release_status"] == (
+            "prerelease" if re.search(r"(?:a|b|rc)\d+$", package_version) else "stable"
+        )
 
     active_guides = (
         ROOT / "README.md",

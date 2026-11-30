@@ -59,4 +59,4 @@ atmem atflows review RUN_ID --session-id SESSION_ID \
   --base-url http://127.0.0.1:1337
 ```
 
-This is an explicit read-only investigation. AtMem requires authorized evidence access and checks an exact session link in the selected run. A delegated AtFlows dashboard uses the same AtMem account credentials; standalone AtFlows uses its Administrator password. The report contains bounded trace-error leads, not raw trace bodies or a causal claim. The [2.3.9 release note](../releases/v2.3.9.md) describes automatic Bun setup, compatibility and limits. AtFlows 0.1.5 publication requires its separate telemetry-redaction and clean-install release gates.
+This is an explicit read-only investigation. AtMem requires authorized evidence access and checks an exact session link in the selected run. A delegated AtFlows dashboard uses the same AtMem account credentials; standalone AtFlows uses its Administrator password. The report contains bounded trace-error leads, not raw trace bodies or a causal claim. The [2.3.9 release note](../releases/v2.3.9.md) describes automatic Bun setup, compatibility and limits.

@@ -17,6 +17,6 @@ def one(pattern: str) -> Path:
 atbot = one("atbot-dist/atmem_atbot-*.whl")
 atmem = one("dist/atmem-*.whl")
 subprocess.run(
-    [sys.executable, "-m", "pip", "install", str(atbot), f"{atmem}[atflows]"],
+    [sys.executable, "-m", "pip", "install", str(atbot), str(atmem)],
     check=True,
 )

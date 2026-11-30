@@ -84,11 +84,21 @@
       "type": "object",
       "additionalProperties": {
         "type": "object",
-        "required": ["integration", "exact_injection", "tool_lifecycle"],
+        "required": [
+          "integration",
+          "exact_injection",
+          "tool_lifecycle"
+        ],
         "properties": {
-          "integration": {"type": "string"},
-          "exact_injection": {"type": "boolean"},
-          "tool_lifecycle": {"type": "boolean"}
+          "integration": {
+            "type": "string"
+          },
+          "exact_injection": {
+            "type": "boolean"
+          },
+          "tool_lifecycle": {
+            "type": "boolean"
+          }
         },
         "additionalProperties": false
       },
@@ -108,17 +118,195 @@
           "protected_storage"
         ],
         "properties": {
-          "profile": {"type": "string"},
-          "durable_spool": {"type": "boolean"},
-          "producer_sequence": {"type": "boolean"},
-          "explicit_parent_retry_links": {"type": "boolean"},
-          "default_enabled": {"type": "boolean"}
-          ,"data_capture_default": {"type": "string", "enum": ["full", "metadata", "off"]}
-          ,"protected_storage": {"type": "string"}
+          "profile": {
+            "type": "string"
+          },
+          "durable_spool": {
+            "type": "boolean"
+          },
+          "producer_sequence": {
+            "type": "boolean"
+          },
+          "explicit_parent_retry_links": {
+            "type": "boolean"
+          },
+          "default_enabled": {
+            "type": "boolean"
+          },
+          "data_capture_default": {
+            "type": "string",
+            "enum": [
+              "full",
+              "metadata",
+              "off"
+            ]
+          },
+          "protected_storage": {
+            "type": "string"
+          }
         },
         "additionalProperties": false
       },
       "description": "Per-adapter M0 execution-evidence coverage. A declared adapter profile is not proof of a real-host run."
+    },
+    "context_interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "package_version",
+        "profile",
+        "instance_health",
+        "authorization",
+        "implementations",
+        "storage_backends",
+        "boundaries",
+        "managed_service"
+      ],
+      "properties": {
+        "format": {
+          "const": "atmem-context-capabilities-v1"
+        },
+        "package_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "const": "local"
+        },
+        "instance_health": {
+          "const": "not_checked"
+        },
+        "authorization": {
+          "type": "string"
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "implementations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "operations",
+              "configuration"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "canonical_memory",
+                  "context_source",
+                  "delegated_context"
+                ]
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "configuration": {
+                "type": "string"
+              },
+              "tools": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "modes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "install_extra": {
+                "type": "string"
+              },
+              "limitations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "storage_backends": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "role"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "canonical",
+                  "derived_retrieval"
+                ]
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "install_extra": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "managed_service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "enrollment",
+            "regions",
+            "billing",
+            "api_base",
+            "data_plane"
+          ],
+          "properties": {
+            "status": {
+              "const": "external_control_plane"
+            },
+            "enrollment": {
+              "const": true
+            },
+            "regions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "billing": {
+              "const": false
+            },
+            "api_base": {
+              "const": "https://atmem.ai/api/governance"
+            },
+            "data_plane": {
+              "const": "user_infrastructure"
+            }
+          }
+        }
+      }
     }
   },
   "additionalProperties": false,

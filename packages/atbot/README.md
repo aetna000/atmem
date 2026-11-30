@@ -1,5 +1,10 @@
 # AtBot
 
+**Unreleased 0.1.2 source candidate:** adds the user-owned JSON command provider.
+Compute and provider credentials stay on user infrastructure; command execution
+and remote egress require explicit configuration. AtMem 2.3.17 targets this
+companion. The published 0.1.1 install command below remains valid until release.
+
 AtBot is the local-first intelligence companion for AtMem.
 
 The PyPI distribution is named `atmem-atbot` to keep its ownership explicit.
@@ -22,7 +27,7 @@ AtBot provides model-backed memory inference, entity and relationship
 proposals, query expansion, reranking, and bounded memory maintenance. It is
 not an independent customer-facing agent and does not own canonical memory.
 
-The supported product interface is the unified AtMem dashboard. Host agents
+The primary product interfaces are the AtMem CLI and MCP; the dashboard is optional. Host agents
 such as OpenClaw, Hermes, and other runtimes integrate through agent-specific
 adapters into the same AtMem authority contracts.
 

@@ -1,34 +1,20 @@
-# Verified memory feedback — implementation status
+# Verified memory feedback
 
-Spec: `specs/050-verified-memory-feedback/spec.md`.
-The implemented surfaces ship as explicit opt-ins in stable `2.3.15`.
-They do not establish production-qualified learning or universal enforcement. Importing `atmem.feedback` enables nothing. Existing recall, stores,
-adapters and native authority remain the defaults. The opt-in evidence format
-upgrade and new explicit authority boundaries are documented below.
+The optional feedback tools let you inspect source-linked outcomes and review
+proposed changes. They run separately from ordinary memory, retrieval and
+workspace access rules.
 
-## Current development surfaces
+## Supported operations
 
-Host-neutral local stdio MCP and CLI, scoped document retrieval, retained context
-and per-action outcomes, independent readback, exact metric denominators,
-source-grounded review, bounded profiles and typed rules are implemented. The
-local dashboard supports authenticated inspection, review, shadow, qualification
-selection, rollback and recipient-encrypted export controls. Owner SDKs provide
-registered-copy deletion and restore quarantine. Stable package publication covers the implemented guarded surfaces; production
-policy qualification and complete installed-host conformance remain outside acceptance.
+- Retrieve and inspect documents under explicit source and identity grants.
+- Retain per-action outcomes and independently checked results.
+- Review proposed feedback and inspect the source evidence.
+- Export approved examples with recipient encryption.
+- Delete registered copies and reconcile permissions after restoring a backup.
 
-See [governed RAG and MCP](governed-rag-and-mcp.md) for executable setup, exact
-tools, privacy, format-4 downgrade restrictions and remaining limitations. Readback
-of correct state alone never certifies an action; operation-bound evidence is
-required. Registered independent checkers now support bounded operational failure
-classifications with retained original proofs, exact source/effect linkage and
-append-only disputes/human resolution. A diagnosis proposal or trace alone cannot
-certify a source absence or a retrieval failure. No internal mental causality or
-policy qualification is claimed by these classifications. The offline qualifier
-always returns inconclusive. No production
-activation, learning or DolphinBench improvement is established by synthetic
-tests. The live Hermes installation is unchanged. The new opt-in Hermes service
-bridge has been tested against the separate pinned candidate; it is not installed
-on the owner's runtime or production-qualified.
+Automatic learned-policy activation is a research feature. The diagnostic
+evaluator does not enable it. See the [governed RAG and MCP guide](governed-rag-and-mcp.md)
+for setup, exact tools and access requirements.
 
 ## Implemented foundation
 
@@ -47,12 +33,8 @@ The host package metadata declares `hermes-agent` version `0.0.0`; that version
 alone does not identify a supported runtime, so the source commit is required.
 No installed-host conformance or activation capability is certified.
 
-The two source-contract blockers below are now fixed in the separate candidate
-commit `1088e06e448bef2af736122a5d424082a57bf548`, based on that reviewed source.
-The owner installation remains unchanged. The reproducible patch and manifest
-are in `integrations/hermes/patches/`; that directory's README records the exact
-test coverage and limits. This resolves the design prerequisite for T002; full
-installed-host/rule-service qualification remains T016 and is not complete.
+The Hermes feedback bridge uses a separate reviewed host adapter. Its required
+hook and dispatch boundaries are listed below.
 
 | Boundary | Source contract result | Consequence |
 |---|---|---|
@@ -72,7 +54,7 @@ instrumented direct, agent, connector and batch boundaries.
 
 | Platform | Pure preflight | Installed Hermes enforcing boundary |
 |---|---|---|
-| macOS / Python 3.10–3.13 (AtMem CI), 3.14.7 (Hermes candidate) | AtMem feature matrix passed at `7fd7cfa` | Eleven real AtMem/Hermes candidate dispatch cases passed locally; production qualification pending |
+| macOS / Python 3.10–3.13 (AtMem CI), 3.14.7 (Hermes candidate) | AtMem feature matrix passed at `7fd7cfa` | Hermes feedback adapter dispatch checks |
 | Linux / Python 3.10–3.13 | AtMem feature matrix passed at `7fd7cfa` | Hermes not qualified |
 | Windows / Python 3.10–3.13 | AtMem feature matrix passed at `7fd7cfa` | Hermes not qualified |
 

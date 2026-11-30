@@ -1,10 +1,16 @@
 # Governed documents and host-neutral MCP
 
-The implemented Spec 050 document/MCP surfaces are explicit opt-ins in stable
-AtMem `2.3.15`. Production qualification remains incomplete. The broader
-qualification/host-enforcement roadmap remains incomplete. Existing memory recall, MCP server and DolphinBench routing stay intact.
-The document service is opt-in. It is not a bundled law corpus or a legal-advice
-system and does not claim current-law completeness.
+Connect existing document sources through scoped search and inspection tools.
+The document service is an explicit opt-in and runs separately from ordinary
+native memory recall.
+
+| Surface | Support |
+| --- | --- |
+| Scoped document search and inspection | Supported |
+| Per-action checks and retained evidence | Supported |
+| Automatic learned-policy activation | Research only; diagnostic evaluation cannot grant activation |
+
+Choose your own document corpus and verify its sources and update policy.
 
 ## Connect an existing retriever
 

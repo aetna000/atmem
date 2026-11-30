@@ -2,7 +2,8 @@
 
 This npm package is the host bridge for AtMem. It is not a standalone memory engine and should not be installed directly.
 
-AtMem 2.3.16 installs bridge 2.3.16 from the stable npm channel.
+This unreleased source candidate targets AtMem 2.3.17 and bridge 2.3.17.
+The installation command below remains the published stable 2.3.16 until qualification and release.
 
 Use the Python-owned installer:
 

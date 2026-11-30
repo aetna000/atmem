@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import http.client
 import socket
+from dataclasses import replace
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -27,6 +28,8 @@ class DelegatedContextService:
     ) -> None:
         self.config = config or DelegatedConfigStore()
         self.transport = transport
+        self._governance_loaded = False
+        self._governance_guard = None
 
     def prepare(
         self,
@@ -86,7 +89,24 @@ class DelegatedContextService:
             }
         if registration is None:
             return None
+        native_fallback = False
         try:
+            if not self._governance_loaded:
+                from atmem.governance.guard import GovernanceGuard
+                self._governance_guard = GovernanceGuard.configured()
+                self._governance_loaded = True
+            guard = self._governance_guard
+            if guard is None:
+                native_fallback = registration.native_fallback_on_failure
+            else:
+                maximum = guard.check(binding.user_id, provider=registration.provider_id)
+                if binding.agent_id != guard.binding['agentId'] or binding.workspace_id != guard.binding['workspaceId']:
+                    raise PermissionError('delegated identity does not match the enrolled agent and workspace')
+                # Even a loopback adapter can contact a remote database/model.
+                # Do not send it a query without explicit delegated egress consent.
+                if guard.policy.get('remoteContextAllowed') is not True:
+                    raise PermissionError('delegated context-provider egress is not allowed by governance policy')
+                registration = replace(registration, max_context_bytes=min(registration.max_context_bytes, maximum))
             raw = self.transport(registration, binding=binding, query=query)
             verified = parse_and_verify_envelope(
                 raw,
@@ -99,7 +119,7 @@ class DelegatedContextService:
             reservation = store.reserve_delegated_failure(
                 migration_id,
                 binding,
-                native_fallback=registration.native_fallback_on_failure,
+                native_fallback=native_fallback,
             )
             failure = {
                 "format": "atmem-delegated-context-authorization-v1",
@@ -130,7 +150,7 @@ class DelegatedContextService:
                 **DelegatedContextDecision(
                     authority=(
                         "atmem_fallback"
-                        if registration.native_fallback_on_failure
+                        if native_fallback
                         else "delegated"
                     ),
                     decision="provider_failure",
@@ -138,7 +158,7 @@ class DelegatedContextService:
                     context="",
                     context_sha256=None,
                     context_byte_length=0,
-                    native_fallback=registration.native_fallback_on_failure,
+                    native_fallback=native_fallback,
                 ).to_dict(),
                 "authorization_event_id": str(event["id"]),
                 "failure_code": type(exc).__name__,

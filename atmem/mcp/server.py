@@ -27,7 +27,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.3.16"
+    SERVER_VERSION = "2.3.17"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -52,6 +52,9 @@ class MCPServer:
         self.memory = memory
         self.default_subject = default_subject
         self.checkpoints_path = checkpoints_path
+        from atmem.governance.guard import GovernanceGuard
+
+        self.governance_guard = GovernanceGuard.configured()
 
     # ------------------------------------------------------------- transport
 
@@ -125,6 +128,8 @@ class MCPServer:
         self, request_id: Any, name: str, arguments: dict[str, Any]
     ) -> dict[str, Any]:
         handlers: dict[str, Callable[[dict[str, Any]], Any]] = {
+            "governance_workspace": self._tool_governance_workspace,
+            "memory_capabilities": self._tool_capabilities,
             "memory_remember": self._tool_remember,
             "memory_stage_user_message": self._tool_stage_user_message,
             "memory_clear_user_message": self._tool_clear_user_message,
@@ -153,7 +158,14 @@ class MCPServer:
         if handler is None:
             return _error(request_id, -32602, f"unknown tool: {name}")
         try:
+            context_budget = None
+            if self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}:
+                context_budget = self.governance_guard.check(self._subject(arguments))
             outcome = handler(arguments)
+            serialized = json.dumps(outcome, indent=2, sort_keys=True)
+            context_tools = {"memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
+            if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
+                raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
             return _result(
                 request_id,
@@ -168,15 +180,34 @@ class MCPServer:
                 "content": [
                     {
                         "type": "text",
-                        "text": json.dumps(outcome, indent=2, sort_keys=True),
+                        "text": serialized,
                     }
                 ],
                 "isError": False,
             },
         )
 
+    def _tool_capabilities(self, arguments: dict[str, Any]) -> Any:
+        if arguments:
+            raise ValueError("memory_capabilities takes no arguments")
+        from atmem.contracts.context_capabilities import context_capabilities
+
+        return context_capabilities()
+
+    def _tool_governance_workspace(self, arguments: dict[str, Any]) -> Any:
+        from atmem.governance.workspace import workspace_operation
+        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy", "activate_memory"}
+        if set(arguments) - allowed:
+            raise ValueError("unexpected governance administration arguments")
+        return workspace_operation(**arguments)
+
     def _subject(self, arguments: dict[str, Any]) -> str:
         return str(arguments.get("subject_id") or self.default_subject)
+
+    def _actor(self, fallback: str) -> str:
+        if self.governance_guard is not None:
+            return "agent:" + self.governance_guard.binding["agentId"]
+        return fallback
 
     @staticmethod
     def _source_aliases(arguments: dict[str, Any]) -> list[str]:
@@ -214,7 +245,7 @@ class MCPServer:
             source_type=arguments.get("source_type"),
             interpreted_fact=arguments.get("interpreted_fact"),
             interpreted_fact_key=arguments.get("interpreted_fact_key"),
-            actor=(
+            actor=self._actor(
                 "host-agent-semantic"
                 if arguments.get("interpreted_fact") is not None
                 else "user"
@@ -276,7 +307,7 @@ class MCPServer:
             envelope,
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
-            actor="mcp-caller",
+            actor=self._actor("mcp-caller"),
             forced_assurance="caller_asserted",
         )
 
@@ -302,8 +333,8 @@ class MCPServer:
         subject = self._subject(arguments)
         scope = AuthorityScope(
             subject_id=subject,
-            agent_id=str(arguments.get("agent_id") or "mcp"),
-            workspace_id=str(arguments.get("workspace_id") or f"mcp:{subject}"),
+            agent_id=self.governance_guard.binding["agentId"] if self.governance_guard is not None else str(arguments.get("agent_id") or "mcp"),
+            workspace_id=self.governance_guard.binding["workspaceId"] if self.governance_guard is not None else str(arguments.get("workspace_id") or f"mcp:{subject}"),
         )
         request = RecallRequest(
             request_id=f"mcp_{uuid.uuid4().hex}",
@@ -365,8 +396,8 @@ class MCPServer:
         subject = self._subject(arguments)
         scope = AuthorityScope(
             subject_id=subject,
-            agent_id=str(arguments.get("agent_id") or "mcp"),
-            workspace_id=str(arguments.get("workspace_id") or f"mcp:{subject}"),
+            agent_id=self.governance_guard.binding["agentId"] if self.governance_guard is not None else str(arguments.get("agent_id") or "mcp"),
+            workspace_id=self.governance_guard.binding["workspaceId"] if self.governance_guard is not None else str(arguments.get("workspace_id") or f"mcp:{subject}"),
         )
         parts = tuple(
             EpisodePart(
@@ -415,7 +446,7 @@ class MCPServer:
         self.memory.store.append_audit_event(
             subject_id=subject,
             event_type="memory.record_read",
-            actor="mcp-caller",
+            actor=self._actor("mcp-caller"),
             session_id=arguments.get("session_id"),
             record_id=record_id,
             payload={
@@ -470,7 +501,7 @@ class MCPServer:
         self.memory.store.append_audit_event(
             subject_id=subject,
             event_type="memory.source_read",
-            actor="mcp-caller",
+            actor=self._actor("mcp-caller"),
             session_id=arguments.get("session_id"),
             payload={
                 "relative_path": relative_path,
@@ -526,6 +557,7 @@ class MCPServer:
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
             tool_name=arguments.get("tool_name"),
+            actor=self._actor("user") if self.governance_guard is not None else None,
         )
 
     def _tool_list(self, arguments: dict[str, Any]) -> Any:
@@ -541,6 +573,7 @@ class MCPServer:
             utterance=arguments.get("utterance"),
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
+            actor=self._actor("user"),
         )
 
     def _tool_forget_artifact(self, arguments: dict[str, Any]) -> Any:
@@ -550,7 +583,7 @@ class MCPServer:
             artifact_id=arguments.get("artifact_id"),
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
-            actor="mcp-caller",
+            actor=self._actor("mcp-caller"),
         )
 
     def _tool_promote(self, arguments: dict[str, Any]) -> Any:
@@ -558,14 +591,17 @@ class MCPServer:
             self._subject(arguments),
             arguments["record_id"],
             session_id=arguments.get("session_id"),
+            actor=self._actor("user"),
         )
 
     def _tool_audit(self, arguments: dict[str, Any]) -> Any:
         return self.memory.audit(self._subject(arguments))
 
     def _tool_verify(self, arguments: dict[str, Any]) -> Any:
+        if self.governance_guard is not None and arguments.get("checkpoints_path") not in {None, self.checkpoints_path}:
+            raise PermissionError("governed verification uses the server-configured checkpoint path")
         return self.memory.verify(
-            arguments.get("subject_id"),
+            self._subject(arguments) if self.governance_guard is not None else arguments.get("subject_id"),
             checkpoints_path=arguments.get("checkpoints_path", self.checkpoints_path),
             incremental=bool(arguments.get("incremental", False)),
         )
@@ -592,11 +628,30 @@ class MCPServer:
             arguments.get("payload") or {},
             session_id=arguments.get("session_id"),
             turn_id=arguments.get("turn_id"),
+            actor=self._actor("agent"),
         )
         return {"event_id": event_id}
 
     def _tool_definitions(self) -> list[dict[str, Any]]:
         tools = [
+            _tool(
+                "governance_workspace",
+                "Inspect or administer the connected workspace using explicitly delegated key permissions. Cannot manage payments or sign-in accounts. New keys are saved to owner-only files, never returned as raw secrets.",
+                {"operation":{"type":"string","enum":["policy","keys","create-key","revoke-key"]},
+                 "file":{"type":"string"},"policy":{"type":"object","description":"Full policy JSON including expectedRevision; omit to inspect. Mutually exclusive with file."},"agent":{"type":"string"},
+                 "scopes":{"type":"array","items":{"type":"string"}},
+                 "permissions":{"type":"array","items":{"type":"string","enum":["policy:write","keys:manage"]}},
+                 "expires_days":{"type":"integer","minimum":1,"maximum":90},
+                 "activate_memory":{"type":"boolean","description":"Explicitly enable native memory within existing permitted scopes; requires policy:write."},
+                 "out":{"type":"string"},"key_id":{"type":"string"}},
+                required=["operation"],
+            ),
+            _tool(
+                "memory_capabilities",
+                "Discover local context implementations, supported operations and storage backends. "
+                "Does not contact providers, inspect private configuration, grant access or prove health.",
+                {},
+            ),
             _tool(
                 "memory_remember",
                 "Store a message in auditable memory. Trusted user statements "

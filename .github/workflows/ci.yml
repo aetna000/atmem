@@ -294,6 +294,10 @@ jobs:
         with:
           name: distributions
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: atbot-distributions
+          path: atbot-dist
       - name: Create persisted state with the published source version
         run: |
           python -m venv "$RUNNER_TEMP/upgrade-env"
@@ -302,7 +306,7 @@ jobs:
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" create "$RUNNER_TEMP/upgrade-data"
       - name: Upgrade and verify retained memory and encrypted control evidence
         run: |
-          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade dist/*.whl
+          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade atbot-dist/*.whl dist/*.whl
           "$RUNNER_TEMP/upgrade-env/bin/python" -m pip check
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" verify "$RUNNER_TEMP/upgrade-data"
@@ -336,7 +340,7 @@ jobs:
       - name: Exercise installed artifact outside checkout
         working-directory: ${{ runner.temp }}
         run: |
-          python -c "import importlib.util; from importlib.metadata import version; assert importlib.util.find_spec('mem0') is None; assert importlib.util.find_spec('langgraph') is None; assert importlib.util.find_spec('pydantic_ai') is None; assert version('atflows') == '0.1.8'"
+          python -c "import importlib.util; from importlib.metadata import version; assert importlib.util.find_spec('mem0') is None; assert importlib.util.find_spec('langgraph') is None; assert importlib.util.find_spec('pydantic_ai') is None; assert importlib.util.find_spec('atflows') is None"
           python "${{ github.workspace }}/tools/smoke_installed_package.py"
           python "${{ github.workspace }}/tools/smoke_delegated_package.py"
           python "${{ github.workspace }}/tools/smoke_delegated_transport.py"
@@ -406,9 +410,10 @@ jobs:
         with:
           name: atbot-distributions
           path: atbot-dist
-      - name: Exercise opt-in AtFlows handoff from default installation
+      - name: Exercise opt-in AtFlows handoff from explicit optional installation
         run: |
-          python -m pip install atbot-dist/*.whl dist/*.whl
+          python -m pip install atbot-dist/*.whl dist/*.whl atflows==0.1.8
+          python -c "from importlib.metadata import version; assert version('atflows') == '0.1.8'"
           python -m pip check
           cd "$RUNNER_TEMP"
           python "$GITHUB_WORKSPACE/tools/smoke_atflows_handoff.py"
@@ -436,11 +441,11 @@ jobs:
         run: |
           $wheel = Get-ChildItem dist\atmem-*.whl | Select-Object -First 1
           $atbot = Get-ChildItem atbot-dist\atmem_atbot-*.whl | Select-Object -First 1
-          python -m pip install $atbot.FullName $wheel.FullName
+          python -m pip install $atbot.FullName $wheel.FullName atflows==0.1.8
           python -m pip check
           $env:ATMEM_HOME = Join-Path $env:RUNNER_TEMP "atmem-windows-home"
           $env:Path = (($env:Path -split ';') | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'bun.exe')) }) -join ';'
-          atmem init --no-open
+          atmem init --with-atflows --no-open
           if ($LASTEXITCODE -ne 0) { throw "atmem init failed" }
           $status = atmem status --json | ConvertFrom-Json
           if (-not $status.dashboard.running) { throw "AtMem dashboard did not start" }
@@ -493,10 +498,10 @@ jobs:
           fi
           python3 -m venv /tmp/atmem-wheel-env
           . /tmp/atmem-wheel-env/bin/activate
-          python -m pip install atbot-dist/atmem_atbot-*.whl dist/atmem-*.whl
+          python -m pip install atbot-dist/atmem_atbot-*.whl dist/atmem-*.whl atflows==0.1.8
           python -m pip check
           export ATMEM_HOME=/tmp/atmem-home
-          atmem init --json --no-open >/tmp/atmem-init.json
+          atmem init --with-atflows --json --no-open >/tmp/atmem-init.json
           atmem status --json >/tmp/atmem-status.json
           python - <<'PY'
           import json

@@ -26,9 +26,9 @@ def check(text):
     for boundary in ("local stdio", "outside this server", "not automatically admitted", "Owner", "unknown"):
         if boundary not in text:
             errors.append("missing documented boundary: "+boundary)
-    status = "not a released" in text or "Production qualification remains incomplete" in text
-    if not status or "remaining" not in text and "remain" not in text:
-        errors.append("missing qualification/remaining-work status")
+    status = "| Automatic learned-policy activation | Research only; diagnostic evaluation cannot grant activation |" in text
+    if not status:
+        errors.append("missing automatic-policy support boundary")
     return errors
 
 

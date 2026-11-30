@@ -1,0 +1,51 @@
+"""Explicitly activated remote policy checks for a locally running MCP host."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from .client import connection_path, load_connection
+
+
+class GovernanceGuard:
+    def __init__(self, path: Path, *, ttl_seconds: float = 300):
+        self.path = path
+        self.ttl = ttl_seconds
+        self.expires = 0.0
+        self.policy: dict[str, Any] = {}
+        self.binding: dict[str, Any] = {}
+
+    @classmethod
+    def configured(cls):
+        path = connection_path()
+        if not path.exists():
+            return None
+        _, binding = load_connection(path)
+        return cls(path) if binding.get("enforce") else None
+
+    def check(self, scope: str, *, provider: str = "atmem") -> int:
+        if time.monotonic() >= self.expires:
+            client, binding = load_connection(self.path)
+            if not binding.get("enforce"):
+                raise PermissionError("governance activation changed; restart the MCP server")
+            policy = client.policy(binding)
+            for key in ("allowedAgentIds", "sharedScopes", "blockedScopes", "providerKinds"):
+                if not isinstance(policy.get(key), list) or any(not isinstance(value, str) for value in policy[key]):
+                    raise ValueError("invalid governance policy")
+            budget = policy.get("maxContextBytes")
+            if type(budget) is not int or not 256 <= budget <= 65536:
+                raise ValueError("invalid governance context budget")
+            self.binding, self.policy = binding, policy
+            self.expires = time.monotonic() + self.ttl
+        expiry=self.binding.get("expiresAt")
+        if expiry is not None and (type(expiry) is not int or expiry <= int(time.time()*1000)):
+            raise PermissionError("agent key expired; sign in with a new key")
+        if self.binding["agentId"] not in self.policy["allowedAgentIds"]:
+            raise PermissionError("agent is not allowed by governance policy")
+        if scope in self.policy["blockedScopes"] or scope not in self.policy["sharedScopes"]:
+            raise PermissionError("memory scope is not allowed by governance policy")
+        if provider not in self.policy["providerKinds"]:
+            raise PermissionError("provider is not allowed by governance policy")
+        return self.policy["maxContextBytes"]

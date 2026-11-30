@@ -142,9 +142,9 @@ Three rules govern that block.
 and models, and any of it may look like a command. The serializer strips control
 characters, defangs fence-like sequences, flattens newlines so one item cannot
 forge a field, and wraps everything in a fence the content cannot emit. The
-preamble labels it explicitly. Framing does not guarantee a model obeys it — no
-honest product claims that — but a delimiter the content cannot forge is the
-part that *can* be guaranteed, and the tests prove it.
+preamble labels it explicitly. The delimiter and field checks prevent task text
+from forging the serialized structure. The host controls how the model receives
+and uses that content.
 
 **It is byte-stable.** Identical scope, revision, profile version, policy
 generation, and serializer version produce identical bytes and digest. Cache

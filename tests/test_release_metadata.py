@@ -56,10 +56,11 @@ def test_repository_release_constants_and_notes_are_aligned():
     assert f'atmem-atbot=={companion}' in project
     assert f'PINNED_ATBOT_VERSION = "{companion}"' in (root / 'atmem/control/atbot_service.py').read_text()
     metadata = tomllib.loads(project)['project']
-    assert 'atflows==0.1.8' in metadata['dependencies']
+    assert not any(dependency.startswith('atflows') for dependency in metadata['dependencies'])
+    assert metadata['optional-dependencies']['atflows'] == ['atflows==0.1.8']
     atflows_version = next(
         dependency.removeprefix('atflows==')
-        for dependency in metadata['dependencies']
+        for dependency in metadata['optional-dependencies']['atflows']
         if dependency.startswith('atflows==')
     )
     for workflow in ('ci.yml', 'publish.yml'):
@@ -68,7 +69,6 @@ def test_repository_release_constants_and_notes_are_aligned():
     handoff = (root / 'tools/smoke_atflows_handoff.py').read_text()
     assert f'version("atflows") != "{atflows_version}"' in handoff
     assert f'atflows_version != "atflows {atflows_version}"' in handoff
-    assert metadata['optional-dependencies']['atflows'] == []  # legacy extra
     note = root / f'docs/releases/v{version}.md'
     assert note.is_file()
     assert f'atmem=={version}' in note.read_text()
