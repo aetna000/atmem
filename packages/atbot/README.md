@@ -1,9 +1,8 @@
 # AtBot
 
-**Unreleased 0.1.2 source candidate:** adds the user-owned JSON command provider.
-Compute and provider credentials stay on user infrastructure; command execution
-and remote egress require explicit configuration. AtMem 2.3.18 targets this
-companion. The published 0.1.1 install command below remains valid until release.
+AtBot 0.1.3 is the local intelligence companion paired with AtMem 2.3.18.
+Its providers run on your infrastructure. Command execution and remote egress
+require explicit configuration; AtMem retains authorization and memory ownership.
 
 AtBot is the local-first intelligence companion for AtMem.
 
@@ -11,17 +10,17 @@ The PyPI distribution is named `atmem-atbot` to keep its ownership explicit.
 It intentionally installs the shorter `atbot` Python package and CLI command:
 
 ```bash
-python -m pip install atmem-atbot==0.1.1
+python -m pip install atmem-atbot==0.1.3
 atbot --version
 ```
 
 > AtBot proposes and ranks; AtMem authorizes and stores.
 
-The 0.1.1 candidate adds bounded action-review, quoted source dossiers and
-memory-state assessment interfaces for explicitly configured hosts. Existing
-proposal/ranking endpoints remain compatible. Providers and remote egress
-remain opt-in; these interpretations never authorize canonical mutations.
-AtMem 2.3.10b1 pins this version; stable AtMem 2.3.9 keeps its own 0.1.0 pin.
+AtBot supports bounded action review, quoted source dossiers, memory-state
+assessment and a user-owned JSON command provider. Existing proposal and ranking
+interfaces remain compatible. Provider interpretations do not authorize canonical
+memory changes. Version 0.1.3 updates the release identity and installation guidance;
+provider behavior is compatible with 0.1.2.
 
 AtBot provides model-backed memory inference, entity and relationship
 proposals, query expansion, reranking, and bounded memory maintenance. It is

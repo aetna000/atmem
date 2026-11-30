@@ -778,7 +778,7 @@ npm run smoke
 ```
 
 This release is **2.3.18**, with OpenClaw bridge **2.3.18**,
-AtBot companion **0.1.2**, and optional AtFlows **0.1.8**.
+AtBot companion **0.1.3**, and optional AtFlows **0.1.8**.
 Use the [release note](docs/releases/v2.3.18.md) for install/upgrade commands,
 compatibility, research opt-ins and limits.
 The final [self-tested DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)

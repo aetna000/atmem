@@ -75,7 +75,7 @@ def main():
         digest = sha256(args.wheel.read_bytes()).hexdigest()
         assert digest == args.wheel_sha256
         receipt["wheel_sha256"] = digest
-        assert version("atmem-atbot") == "0.1.2"
+        assert version("atmem-atbot") == "0.1.3"
         try:
             version("atflows")
         except PackageNotFoundError:
