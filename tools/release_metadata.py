@@ -42,6 +42,16 @@ def main() -> int:
         project = tomllib.loads((args.root / "pyproject.toml").read_text())["project"]
         bridge = json.loads((args.root / "integrations/openclaw/package.json").read_text())
         result = release_metadata(project["version"], bridge["version"], args.tag)
+        registry = json.loads((args.root / "server.json").read_text())
+        if registry.get("name") != "io.github.aetna000/atmem":
+            raise ValueError("unexpected MCP Registry namespace")
+        if registry.get("version") != project["version"]:
+            raise ValueError("MCP Registry version must match AtMem")
+        packages = registry.get("packages", [])
+        if len(packages) != 1 or packages[0].get("identifier") != "atmem" or packages[0].get("version") != project["version"] or packages[0].get("registryType") != "pypi":
+            raise ValueError("MCP Registry must reference the exact AtMem PyPI release")
+        if "<!-- mcp-name: io.github.aetna000/atmem -->" not in (args.root / "README.md").read_text():
+            raise ValueError("PyPI README must carry the MCP Registry ownership marker")
     except (ValueError, OSError, KeyError) as error:
         print(str(error), file=sys.stderr)
         return 1

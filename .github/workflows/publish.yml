@@ -146,6 +146,10 @@ jobs:
           else
             python tools/release_metadata.py
           fi
+      - name: Validate public MCP Registry manifest
+        run: |
+          python tools/install_mcp_publisher.py "$RUNNER_TEMP/mcp-publisher"
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate server.json
       - name: Build distributions
         run: |
           python -m build
@@ -406,6 +410,34 @@ jobs:
         with:
           skip-existing: true
 
+  mcp-registry:
+    name: Publish and verify official MCP Registry listing
+    if: github.ref_type == 'tag'
+    needs: [pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install checksum-pinned official publisher
+        run: python tools/install_mcp_publisher.py "$RUNNER_TEMP/mcp-publisher"
+      - name: Validate registry metadata and published package ownership
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate server.json'
+      - name: Check for an identical existing immutable registry version
+        id: registry-existing
+        run: python tools/verify_mcp_registry.py --check-existing >> "$GITHUB_OUTPUT"
+      - name: Authenticate with GitHub OIDC and publish exact release
+        if: steps.registry-existing.outputs.exists != 'true'
+        run: |
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish server.json
+      - name: Verify exact registry version and launch configuration
+        run: python tools/verify_mcp_registry.py
+
   npm:
     name: Publish OpenClaw plugin to npm
     if: github.ref_type == 'tag'
@@ -450,7 +482,7 @@ jobs:
   release:
     name: Create GitHub release
     if: github.ref_type == 'tag'
-    needs: [pypi, npm]
+    needs: [pypi, npm, mcp-registry]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -485,5 +517,6 @@ jobs:
           body_path: docs/releases/${{ github.ref_name }}.md
           prerelease: ${{ steps.release-metadata.outputs.prerelease == 'true' }}
           files: |
+            server.json
             dist/*
             docs/showcases/openclaw-memory-control-plane/atmem-openclaw-memory-control-plane.mp4

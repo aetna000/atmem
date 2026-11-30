@@ -1,5 +1,7 @@
 # AtMem
 
+<!-- mcp-name: io.github.aetna000/atmem -->
+
 [![Version 2.3.18](https://img.shields.io/badge/version-2.3.18-blue)](./docs/releases/v2.3.18.md)
 
 **AtMem 2.3.18 adds key-to-agent setup through CLI/API/MCP and preserves UTF-8 MCP messages on Windows.** Sign in once and issue a management-only setup key; your coding agent configures project memory and its permitted tools. Models, memory and context providers run on your infrastructure.

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aetna000/atmem",
+  "title": "AtMem",
+  "description": "Shared agent memory, context and governance on your infrastructure.",
+  "websiteUrl": "https://atmem.ai",
+  "repository": {
+    "url": "https://github.com/aetna000/atmem",
+    "source": "github"
+  },
+  "version": "2.3.18",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "atmem",
+      "version": "2.3.18",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--db",
+          "description": "SQLite memory database on your infrastructure",
+          "default": "./atmem.db",
+          "format": "filepath"
+        },
+        {
+          "type": "named",
+          "name": "--subject",
+          "description": "Default memory scope; use a permitted project scope for governed memory",
+          "default": "default"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "ATMEM_HOME",
+          "description": "Private AtMem Home. For cloud governance, run atmem setup first and use the returned agent_home.",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}
