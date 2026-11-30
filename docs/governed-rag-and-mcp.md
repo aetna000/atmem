@@ -385,10 +385,11 @@ intervals. Fewer than two observed clusters or a zero denominator is
 inconclusive. These intervals do not establish adequate statistical power,
 production qualification or a measured quality improvement.
 
-Remaining acceptance work includes independent production qualification, complete
-quality/resource qualification gates, production Hermes conformance, recovery
-coverage outside the supported Home workflow and final cross-platform CI results. No existing
-DolphinBench score is changed or relabelled by these development features.
+Use the documented Home workflow for backup and recovery. Installed host
+integrations require their conformance checks before feedback activation;
+automatic learned-rule activation remains research-only. Historical DolphinBench
+scores describe their recorded configurations.
+
 
 An offline diagnostic can measure the pure interpreter with 1,000 applicable
 synthetic rules; it opens no memory store, dispatches no effect and calls no model:

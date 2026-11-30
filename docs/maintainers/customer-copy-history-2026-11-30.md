@@ -75,3 +75,53 @@ bridge has been tested against the separate pinned candidate; it is not installe
 on the owner's runtime or production-qualified.
 
 
+
+
+# Publication bookkeeping removed from customer guides
+
+## docs/releases/v2.3.11.md
+
+Website source review, owner merge and production deployment are separate
+publication states. Historical beta releases remain available for reproducibility;
+2.3.11 is the current stable installation target.
+
+
+## docs/releases/v2.3.11b1.md
+
+Website source-pin refresh, owner review and deployment are separate from package
+publication; live website documentation is pending independent verification.
+
+
+## docs/releases/v2.3.12.md
+
+Website source review, owner merge and production deployment are separate
+publication states. Historical beta releases remain available for reproducibility;
+2.3.12 is the current stable installation target.
+
+
+## docs/releases/v2.3.13.md
+
+Website source review, owner merge and production
+deployment are separate publication states. 2.3.13 is the current stable
+installation target.
+
+
+## docs/releases/v2.3.15b1.md
+
+Website documentation publication is separate: the source-pin update requires
+an owner-reviewed website PR, followed by an explicitly authorized deployment.
+A package publication alone does not update the live website.
+
+
+## docs/releases/v2.3.15b2.md
+
+Website source review, owner merge and production deployment are separate states.
+A private source-pin refresh PR is prepared for the owner; it is not self-merged
+or deployed as part of this package release.
+
+## docs/governed-rag-and-mcp.md
+
+Remaining acceptance work includes independent production qualification, complete
+quality/resource qualification gates, production Hermes conformance, recovery
+coverage outside the supported Home workflow and final cross-platform CI results. No existing
+DolphinBench score is changed or relabelled by these development features.
