@@ -44,15 +44,25 @@ class GovernanceClient:
             with build_opener(NoRedirect).open(request, timeout=15) as response:
                 raw = response.read(262145)
         except HTTPError as error:
+            from re import fullmatch
+            code='governance_request_failed'
+            try:
+                details=json.loads(error.read(4097));candidate=details.get('error','')
+                if isinstance(candidate,str) and fullmatch(r'[a-z][a-z0-9_]{0,95}',candidate):code=candidate
+            except (ValueError,OSError,AttributeError):pass
             if error.code in {401,403}:
-                raise PermissionError("governance access denied; verify the key, scopes, delegated permissions and revocation status") from None
-            if error.code == 409:
-                raise RuntimeError("governance configuration conflict; inspect the current policy or key before retrying") from None
-            if error.code == 402:
-                raise PermissionError("your AtMem plan needs attention; review billing at https://atmem.ai/account/") from None
-            if error.code == 429:
-                raise RuntimeError("governance request limit reached; review your account or retry later") from None
-            raise RuntimeError("governance service could not complete the request") from None
+                failure=PermissionError("governance access denied; verify key expiry, scopes and delegated permissions")
+            elif error.code==409:
+                failure=RuntimeError("governance configuration conflict; inspect current policy or key and retry")
+            elif error.code==402:
+                failure=PermissionError("a subscription decision requires the account owner")
+            elif error.code==429:
+                failure=RuntimeError("governance allowance reached; wait for reset or ask the owner to change the subscription")
+            else:
+                failure=RuntimeError("governance service could not complete the request")
+            failure.code=code
+            failure.status=error.code
+            raise failure from None
         if len(raw) > 262144:
             raise ValueError("governance response exceeds 256 KiB")
         value = json.loads(raw)
@@ -62,7 +72,7 @@ class GovernanceClient:
 
     def identity(self) -> dict:
         value = self.request("/v1/identity")
-        if value.get("kind") != "agent" or not value.get("agentId") or not value.get("workspaceId"):
+        if not isinstance(value,dict) or value.get("kind") != "agent" or not value.get("agentId") or not value.get("workspaceId"):
             raise ValueError("a scoped agent API key is required")
         # Never use a server-supplied identifier as an arbitrary path component.
         from re import fullmatch

@@ -13,7 +13,7 @@
   "pages": [
     {
       "slug": "releases/2.3.18",
-      "title": "AtMem 2.3.18 \u2014 UTF-8 MCP transport on Windows",
+      "title": "AtMem 2.3.18 \u2014 Agent-first setup and Windows MCP",
       "source": "docs/releases/v2.3.18.md"
     },
     {

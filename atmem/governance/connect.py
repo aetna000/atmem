@@ -24,6 +24,8 @@ def connect(*, scope: str, token: str | None = None, api_base: str = 'https://at
             raise ValueError('provide an agent key through the private prompt or stdin')
         client=GovernanceClient(api_base,token)
     identity=client.identity()
+    if 'workspaces:manage' in identity.get('permissions',[]):
+        raise ValueError('account setup keys are management-only; use atmem setup to enroll scoped memory credentials')
     policy=client.policy(identity)
     if identity['agentId'] not in policy.get('allowedAgentIds',[]) or scope not in policy.get('sharedScopes',[]) or scope in policy.get('blockedScopes',[]) or 'atmem' not in policy.get('providerKinds',[]):
         raise PermissionError('this key cannot use the selected native memory scope; ask the workspace owner to grant it')

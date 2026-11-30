@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import secrets
 import time
+import re
+from urllib.parse import urlencode
 
 from .client import GovernanceClient, connection_path, load_connection, save_connection
 
@@ -13,14 +15,31 @@ from .client import GovernanceClient, connection_path, load_connection, save_con
 def workspace_operation(operation: str, *, file: str | None = None, agent: str | None = None,
                         scopes: list[str] | None = None, permissions: list[str] | None = None,
                         expires_days: int = 30, out: str | None = None, key_id: str | None = None,
-                        policy: dict | None = None, activate_memory: bool = False):
+                        policy: dict | None = None, activate_memory: bool = False,
+                        workspace_id: str | None = None, credential_file: str | None = None,
+                        name: str | None = None, request_id: str | None = None, after: str | None = None):
     if type(activate_memory) is not bool:
         raise ValueError("activate_memory must be a boolean")
-    client, binding = load_connection()
+    client, binding = load_connection(Path(credential_file).expanduser()) if credential_file else load_connection()
     identity = client.identity()
     if identity['workspaceId'] != binding['workspaceId'] or identity['agentId'] != binding['agentId']:
         raise PermissionError('governance credential binding changed; log in again')
-    path = '/v1/workspaces/' + identity['workspaceId']
+    if operation == 'activity':
+        return client.request('/v1/activity'+('?' + urlencode({'after':after}) if after else ''))
+    if operation == 'entitlements':
+        return client.request('/v1/entitlements')
+    if operation == 'workspaces':
+        return client.request('/v1/workspaces')
+    if operation == 'create-workspace':
+        if not name or not request_id:
+            raise ValueError('create-workspace requires --name and --request-id; retain the request ID for retries')
+        return client.request('/v1/workspaces', method='POST', body={'requestId':request_id,'name':name})
+    selected = workspace_id or identity['workspaceId']
+    if not re.fullmatch(r'[a-f0-9]{32}', selected):
+        raise ValueError('workspace ID must be 32 hexadecimal characters')
+    path = '/v1/workspaces/' + selected
+    if operation == 'set-primary':
+        return client.request(path + '/primary', method='PUT', body={})
     if operation == 'policy':
         if file and policy is not None:
             raise ValueError('provide policy JSON or a policy file, not both')
@@ -29,7 +48,7 @@ def workspace_operation(operation: str, *, file: str | None = None, agent: str |
             if not isinstance(value, dict):
                 raise ValueError('policy file must contain a JSON object including expectedRevision')
             return client.request(path + '/policy', method='PUT', body=value)
-        return client.policy(identity)
+        return client.request(path + '/policy' + ('?view=administration' if 'workspaces:manage' in identity.get('permissions',[]) else ''))
     if operation == 'keys':
         return client.request(path + '/keys')
     if operation == 'revoke-key':
@@ -47,7 +66,7 @@ def workspace_operation(operation: str, *, file: str | None = None, agent: str |
     if target.exists():
         candidate, saved = load_connection(target)
         registration = json.loads(target.read_text()).get('registration')
-        if (candidate.api_base != client.api_base or saved['workspaceId'] != identity['workspaceId'] or
+        if (candidate.api_base != client.api_base or saved['workspaceId'] != selected or
             saved['agentId'] != agent or not isinstance(registration, dict) or
             bool(registration.get('activateMemory', False)) != activate_memory or
             registration.get('allowedScopes') != wanted_scopes or registration.get('permissions') != wanted_permissions):
@@ -63,7 +82,7 @@ def workspace_operation(operation: str, *, file: str | None = None, agent: str |
             registration['activateMemory'] = True
         # Save before the network call. An uncertain response can be retried with
         # the same key/digest instead of losing a newly created server credential.
-        save_connection(candidate, {'agentId':agent,'workspaceId':identity['workspaceId']}, target, registration=registration)
+        save_connection(candidate, {'agentId':agent,'workspaceId':selected}, target, registration=registration)
     result = client.request(path + '/keys', method='POST', body=registration)
     return {'registered':True, 'credential_file':str(target), 'key':result,
             'next_command': 'atmem connect --credential-file ' + str(target) + ' --scope <permitted-scope>'}

@@ -110,7 +110,7 @@ class MCPServer:
                         ),
                         "capabilities": {"tools": {}},
                         "serverInfo": {
-                            "name": "atmem",
+                            "name": getattr(self,"SERVER_NAME","atmem"),
                             "version": SERVER_VERSION,
                         },
                     },
@@ -176,13 +176,10 @@ class MCPServer:
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
-            return _result(
-                request_id,
-                {
-                    "content": [{"type": "text", "text": f"error: {exc}"}],
-                    "isError": True,
-                },
-            )
+            failure={"content":[{"type":"text","text":f"error: {exc}"}],"isError":True}
+            if hasattr(exc,'code') and hasattr(exc,'status'):
+                failure['structuredContent']={'error':{'code':exc.code,'status':exc.status,'message':str(exc)}}
+            return _result(request_id,failure)
         return _result(
             request_id,
             {
@@ -205,7 +202,7 @@ class MCPServer:
 
     def _tool_governance_workspace(self, arguments: dict[str, Any]) -> Any:
         from atmem.governance.workspace import workspace_operation
-        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy", "activate_memory"}
+        allowed = {"operation", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy", "activate_memory", "workspace_id", "name", "request_id", "after"}
         if set(arguments) - allowed:
             raise ValueError("unexpected governance administration arguments")
         return workspace_operation(**arguments)
@@ -646,8 +643,8 @@ class MCPServer:
             _tool(
                 "governance_workspace",
                 "Inspect or administer the connected workspace using explicitly delegated key permissions. Cannot manage payments or sign-in accounts. New keys are saved to owner-only files, never returned as raw secrets.",
-                {"operation":{"type":"string","enum":["policy","keys","create-key","revoke-key"]},
-                 "file":{"type":"string"},"policy":{"type":"object","description":"Full policy JSON including expectedRevision; omit to inspect. Mutually exclusive with file."},"agent":{"type":"string"},
+                {"operation":{"type":"string","enum":["activity","entitlements","workspaces","create-workspace","set-primary","policy","keys","create-key","revoke-key"]},
+                 "workspace_id":{"type":"string","pattern":"^[a-f0-9]{32}$"},"name":{"type":"string","maxLength":100},"request_id":{"type":"string"},"after":{"type":"string"},"policy":{"type":"object","description":"Full policy JSON including expectedRevision; omit to inspect."},"agent":{"type":"string"},
                  "scopes":{"type":"array","items":{"type":"string"}},
                  "permissions":{"type":"array","items":{"type":"string","enum":["policy:write","keys:manage"]}},
                  "expires_days":{"type":"integer","minimum":1,"maximum":90},

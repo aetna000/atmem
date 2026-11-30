@@ -2,7 +2,30 @@
 
 [![Version 2.3.18](https://img.shields.io/badge/version-2.3.18-blue)](./docs/releases/v2.3.18.md)
 
-**AtMem 2.3.18 preserves UTF-8 MCP messages on Windows, including non-English memory content.** Context discovery and workspace CLI/MCP administration connect agents to shared memory and their permitted context providers. Give each agent a scoped key, share project memory, and connect your own context providers. AtBot can use a user-owned command provider. AtFlows is an explicit opt-in. [Setup](docs/governance-workspace.md) · [Release notes](docs/releases/v2.3.18.md)
+**AtMem 2.3.18 adds key-to-agent setup through CLI/API/MCP and preserves UTF-8 MCP messages on Windows.** Sign in once and issue a management-only setup key; your coding agent configures project memory and its permitted tools. Models, memory and context providers run on your infrastructure.
+
+## Give the key to your coding agent
+
+Create a setup key at [AtMem.ai](https://atmem.ai/account/), then give the key and
+its handoff instructions to your agent. No workspace or policy forms are required.
+The web dashboard remains an alternative for management and subscription decisions.
+
+```sh
+python -m pip install --upgrade atmem==2.3.18
+atmem setup --token-stdin --agent my-coding-agent --json
+```
+
+Supply the key through private stdin, `ATMEM_API_KEY`, a protected credential file
+or the interactive private prompt. Keep the raw key out of command arguments.
+The agent receives a scoped memory identity and secret-free MCP configuration.
+An optional `--host-config` merges a JSON `mcpServers` file while preserving other
+servers. For other host formats, the agent loads the generated entries with its
+host's tooling; CLI/API remain usable while a host waits for an MCP reload.
+
+The separate administration MCP profile can manage workspaces, policies and agent
+keys. It cannot change billing or delete the owner account. Normal memory agents
+use separate constrained keys. See [the complete flow](docs/governance-workspace.md).
+
 
 AtMem also supports cross-agent memory handoffs and source-linked test results. OpenClaw can hand a question to Hermes. Hermes checks its own access and the current memory revision before using the evidence. In the dashboard, open **Sessions → Agent handoffs → Recorded examples** to see the original answer fail a test and the corrected answer pass it.
 
