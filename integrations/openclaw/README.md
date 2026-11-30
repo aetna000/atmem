@@ -2,13 +2,12 @@
 
 This npm package is the host bridge for AtMem. It is not a standalone memory engine and should not be installed directly.
 
-This unreleased source candidate targets AtMem 2.3.17 and bridge 2.3.17.
-The installation command below remains the published stable 2.3.16 until qualification and release.
+AtMem 2.3.18 pairs with bridge 2.3.18.
 
 Use the Python-owned installer:
 
 ```bash
-python -m pip install --upgrade atmem==2.3.16
+python -m pip install --upgrade atmem==2.3.18
 atmem openclaw install
 ```
 

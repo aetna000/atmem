@@ -432,3 +432,43 @@ def test_stdio_transport_end_to_end(tmp_path: Path) -> None:
     finally:
         process.stdin.close()
         process.wait(timeout=10)
+
+
+def test_stdio_preserves_utf8_under_a_windows_legacy_code_page(tmp_path: Path) -> None:
+    # Reproduce the actual Windows failure even when this regression runs on POSIX.
+    # The wire bytes are UTF-8 while the interpreter's stdio wrappers use cp1252.
+    db = tmp_path / "unicode.db"
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+            "name": "memory_remember", "arguments": {"message": "My preferred editor is Vím."}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+            "name": "memory_recall", "arguments": {"query": "preferred editor"}}},
+    ]
+    wire = ("\r\n".join(json.dumps(value, ensure_ascii=False) for value in requests) + "\r\n").encode("utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "atmem.cli", "mcp", "--db", str(db), "--subject", "unicode-user"],
+        input=wire, capture_output=True, timeout=30,
+        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"},
+    )
+    assert result.returncode == 0, result.stderr
+    responses = [json.loads(line) for line in result.stdout.decode("utf-8").splitlines()]
+    assert len(responses) == 3
+    recalled = json.loads(responses[2]["result"]["content"][0]["text"])
+    assert any("Vím" in value["content"] for value in recalled)
+    memory = Memory(db)
+    try:
+        assert any("Vím" in value["content"] for value in memory.recall("unicode-user", "preferred editor"))
+    finally:
+        memory.close()
+
+
+def test_stdio_rejects_invalid_utf8_and_recovers() -> None:
+    import io
+    source = io.BytesIO(b'{"jsonrpc":"2.0","id":1,"method":"\xff"}\r\n' +
+                        b'{"jsonrpc":"2.0","id":2,"method":"initialize","params":{}}\r\n')
+    sink = io.StringIO()
+    _server().serve(stdin=source, stdout=sink)
+    replies = [json.loads(line) for line in sink.getvalue().splitlines()]
+    assert replies[0]["error"]["code"] == -32700
+    assert replies[1]["id"] == 2

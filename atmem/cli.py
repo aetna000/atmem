@@ -306,6 +306,36 @@ def _run_onboarding(args: argparse.Namespace) -> None:
     print(json.dumps(value,indent=2,sort_keys=True) if args.json else f"Onboarding {value['phase']}: {len(value['checks'])} checks, {len(value['receipts'])} receipts")
 
 
+def _governance_cli_failure(args: argparse.Namespace, error: Exception, *, setup: bool = False) -> None:
+    message=re.sub(r'atm_[a-f0-9]{32}\.[A-Za-z0-9_-]{43}','[redacted]',str(error))
+    status=getattr(error,'status',None)
+    code=getattr(error,'code',None)
+    if code=='key_limit':next_action='revoke_unused_keys_or_select_another_owned_workspace'
+    elif code=='workspace_limit':next_action='reuse_an_owned_workspace_or_ask_owner_to_upgrade'
+    elif code=='workspace_plan_required':next_action='select_an_active_owned_workspace'
+    elif code=='administration_daily_limit':next_action='wait_for_daily_administration_reset'
+    elif code=='account_setup_permission_required':next_action='use_an_account_setup_key_for_management'
+    elif code=='memory_grant_required':next_action='inspect_and_configure_permitted_memory_grants'
+    elif status in {401,403}:next_action='check_key_and_permissions'
+    elif status in {402,429}:next_action='wait_for_reset_or_owner_subscription_change'
+    elif status==409:next_action='inspect_current_state_and_retry'
+    else:next_action='correct_local_configuration_or_retry_same_command'
+    if getattr(args,'json',False):
+        value={'ok':False,'error':{'code':getattr(error,'code','invalid_input' if isinstance(error,ValueError) else 'governance_failed'),'status':status,'message':message},'next_action':next_action}
+        if setup:
+            value['ready']=False
+            progress=getattr(error,'setup_progress',{})
+            if progress:value['progress']=progress
+            resume_credential=progress.get('management_credential_file') or progress.get('workspace_credential_file')
+            if resume_credential:
+                value['resume_command']=[sys.executable,'-m','atmem.cli','setup','--credential-file',resume_credential,'--home',progress['home'],'--agent',progress['agent'],'--scope',progress['scope'],'--json']
+                if progress.get('workspace_id'):value['resume_command']+=['--workspace',progress['workspace_id']]
+                if progress.get('mcp_config'):value['resume_command']+=['--host-config',progress['mcp_config']]
+                if progress.get('database'):value['resume_command']+=['--db',progress['database']]
+        print(json.dumps(value,sort_keys=True))
+    print('error: '+message,file=sys.stderr)
+
+
 def _run_governance_cli(args: argparse.Namespace) -> None:
     try:
         from atmem.governance.client import GovernanceClient, connection_path, load_connection, save_connection
@@ -347,19 +377,27 @@ def _run_governance_cli(args: argparse.Namespace) -> None:
                 result["enforcement"] = "activated_for_new_mcp_servers" if args.operation == "activate" else "fetched_only; runtime activation is explicit"
         print(json.dumps(result, indent=2, sort_keys=True) if args.json else json.dumps(result, sort_keys=True))
     except (OSError, ValueError, RuntimeError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        _governance_cli_failure(args,error)
         raise SystemExit(2) from None
 
 
 def _run_workspace_cli(args: argparse.Namespace) -> None:
     from atmem.governance.workspace import workspace_operation
     try:
+        if args.operation == 'mcp':
+            from atmem.governance.admin_mcp import AdministrationMCPServer
+            if not args.credential_file:
+                from atmem.governance.client import connection_path
+                args.credential_file=str(connection_path())
+            AdministrationMCPServer(args.credential_file).serve()
+            return
         result = workspace_operation(args.operation, file=args.file, agent=args.agent,
             scopes=args.scope, permissions=args.permission, expires_days=args.expires_days,
-            out=args.out, key_id=args.key_id, activate_memory=args.activate_memory)
+            out=args.out, key_id=args.key_id, activate_memory=args.activate_memory,
+            workspace_id=args.workspace,credential_file=args.credential_file,name=args.name,request_id=args.request_id,after=args.after)
         print(json.dumps(result, indent=2, sort_keys=True))
     except (OSError, ValueError, RuntimeError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        _governance_cli_failure(args,error)
         raise SystemExit(2) from None
 
 
@@ -760,6 +798,19 @@ wants AtMem to resume native context preparation when the provider fails.""",
         command_parser = delegated_commands.add_parser(name, help=help_text)
         command_parser.add_argument("--json", action="store_true")
 
+    setup_parser = subparsers.add_parser("setup", help="Configure and verify an agent from one AtMem key without web forms")
+    setup_parser.add_argument("--token-stdin", action="store_true")
+    setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
+    setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
+    setup_parser.add_argument("--agent", default="coding-agent", help="Distinct identity for this agent")
+    setup_parser.add_argument("--scope", default="project:shared")
+    setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
+    setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
+    setup_parser.add_argument("--new-workspace", help="Create a named project within the plan allowance")
+    setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
+    setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
+    setup_parser.add_argument("--json", action="store_true")
+
     connect_parser = subparsers.add_parser("connect", help="Enroll an agent key, activate access rules and generate MCP configuration")
     connect_parser.add_argument("--scope", required=True, help="Permitted memory scope, such as project:shared")
     connect_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
@@ -779,7 +830,12 @@ wants AtMem to resume native context preparation when the provider fails.""",
     governance_parser.add_argument("operation", choices=("status", "sync", "activate", "deactivate"))
     governance_parser.add_argument("--json", action="store_true")
     workspace_parser = subparsers.add_parser("workspace", help="Inspect policy or administer a workspace through explicitly delegated agent permissions")
-    workspace_parser.add_argument("operation", choices=("policy", "keys", "create-key", "revoke-key"))
+    workspace_parser.add_argument("operation", choices=("policy", "keys", "create-key", "revoke-key", "workspaces", "create-workspace", "set-primary", "entitlements", "activity", "mcp"))
+    workspace_parser.add_argument("--after", help="Activity pagination cursor")
+    workspace_parser.add_argument("--workspace", help="Workspace ID; account setup keys can manage their own account projects")
+    workspace_parser.add_argument("--credential-file", help="Private management credential file")
+    workspace_parser.add_argument("--name", help="New workspace name")
+    workspace_parser.add_argument("--request-id", help="Retained idempotency key for workspace creation")
     workspace_parser.add_argument("--file", help="Policy JSON including expectedRevision; omit to inspect current policy")
     workspace_parser.add_argument("--agent")
     workspace_parser.add_argument("--scope", action="append", default=[])
@@ -2007,6 +2063,21 @@ or input errors.""",
 
     if args.command == "workspace":
         _run_workspace_cli(args)
+        return
+    if args.command == "setup":
+        try:
+            from atmem.governance.setup import setup
+            if args.home:os.environ['ATMEM_HOME']=str(Path(args.home).expanduser().absolute())
+            if args.credential_file:token=None
+            elif args.token_stdin:token=sys.stdin.readline(257).strip()
+            elif os.environ.get('ATMEM_API_KEY'):token=os.environ['ATMEM_API_KEY']
+            elif sys.stdin.isatty():token=getpass.getpass('AtMem setup API key: ').strip()
+            else:raise ValueError('noninteractive setup requires --token-stdin, ATMEM_API_KEY or --credential-file')
+            result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config)
+            print(json.dumps(result,indent=2,sort_keys=True))
+        except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
+            _governance_cli_failure(args,error,setup=True)
+            raise SystemExit(2) from None
         return
     if args.command in {"connect", "login", "logout", "governance"}:
         _run_governance_cli(args)

@@ -1,5 +1,61 @@
 # Agent-first governance connection
 
+## Agent-first setup
+
+The primary interface is CLI/API/MCP. The owner signs in, handles subscription
+choices and issues a setup key. The coding agent completes setup without further
+web forms. The dashboard offers the same workspace/policy/key management as an
+optional alternative.
+
+```sh
+python -m pip install --upgrade atmem==2.3.18
+atmem setup --token-stdin --agent coder --json
+```
+
+Supply the key through private stdin, `ATMEM_API_KEY`, a protected credential file,
+or omit `--token-stdin` to use the private interactive prompt. `--home` selects a
+private root. `--scope` defaults to `project:shared`. `--host-config` merges a JSON
+MCP host configuration without replacing unrelated servers; other host formats
+use the returned generated entries and their host's own configuration tooling.
+
+The setup key has a management-only profile: `workspaces:manage`, `policy:write`
+and `keys:manage`, with no native-memory scopes. Only an authenticated owner can
+issue it. It cannot administer billing, delete the account or mint further account
+setup keys. The CLI creates a separate scoped project credential, activates it and
+verifies the actual MCP processes. Keys never appear in generated MCP configuration.
+
+Each agent gets a separate Home and identity. Agents sharing a workspace use the
+same user-owned database by default under that private root. Separate machines
+need the same user-hosted service or provider; scope names do not synchronize stores.
+
+The generated `atmem-admin` MCP entry exposes only management operations. Native
+memory uses the separate `atmem` entry. Setup can be retried with the same key and
+parameters; local registrations are retained for uncertain network responses.
+A successful result means the CLI checked enrollment and real MCP initialization,
+not that a host has reloaded its configuration or that a model received context.
+
+## Manage from CLI or MCP
+
+```sh
+atmem workspace entitlements --credential-file /private/management/connection.json --json
+atmem workspace workspaces --credential-file /private/management/connection.json --json
+atmem workspace create-workspace --name "Project B" --request-id project-b-v1 --credential-file /private/management/connection.json --json
+atmem workspace policy --workspace WORKSPACE_ID --credential-file /private/management/connection.json --json
+```
+
+Use the management credential path returned by setup. `set-primary` selects the
+active workspace. Creation respects the current plan: Free/Starter one workspace,
+Pro ten. An ordinary project key stays within its own workspace and delegated
+permissions. The administration MCP tool accepts the equivalent operations and
+cannot substitute a different local credential file.
+
+`GET /v1/entitlements` reports limits/reset time without Stripe financial references.
+Account setup operations use the existing bounded administrative allowance;
+ordinary project-agent cloud calls use the plan's agent request allowance.
+Local memory and provider calls do not consume that cloud allowance.
+
+
+
 Connect your local AtMem runtime to the access rules in your AtMem.ai workspace.
 Each agent uses its own scoped key.
 

@@ -73,3 +73,19 @@ def test_repository_release_constants_and_notes_are_aligned():
     assert note.is_file()
     assert f'atmem=={version}' in note.read_text()
     assert f'openclaw-memory-atmem@{bridge}' in note.read_text()
+
+
+def test_registry_version_ownership_and_launch_contract_match_the_package():
+    root=Path(__file__).parents[1]
+    metadata=tomllib.loads((root/'pyproject.toml').read_text())['project']
+    registry=json.loads((root/'server.json').read_text())
+    assert registry['name']=='io.github.aetna000/atmem'
+    assert registry['version']==metadata['version']
+    assert '<!-- mcp-name: '+registry['name']+' -->' in (root/'README.md').read_text()
+    package,=registry['packages']
+    assert package['identifier']=='atmem' and package['version']==metadata['version']
+    assert package['registryType']=='pypi' and package['transport']=={'type':'stdio'}
+    assert package['runtimeHint']=='uvx'
+    assert package['packageArguments'][0]=={'type':'positional','value':'mcp'}
+    assert [arg.get('name') for arg in package['packageArguments'][1:]]==['--db','--subject']
+    assert 'remotes' not in registry

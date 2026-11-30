@@ -27,7 +27,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.3.17"
+    SERVER_VERSION = "2.3.18"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -58,14 +58,23 @@ class MCPServer:
 
     # ------------------------------------------------------------- transport
 
-    def serve(self, stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
-        for line in stdin:
-            line = line.strip()
-            if not line:
-                continue
+    def serve(self, stdin: TextIO | None = None, stdout: TextIO | None = None) -> None:
+        # MCP is UTF-8 regardless of the Windows console or pipe code page.
+        # Read process stdin as bytes so an already-configured TextIOWrapper
+        # cannot corrupt the JSON before it reaches the protocol decoder.
+        source = stdin if stdin is not None else getattr(sys.stdin, "buffer", sys.stdin)
+        if stdout is None:
+            stdout = sys.stdout
+            if hasattr(stdout, "reconfigure"):
+                stdout.reconfigure(encoding="utf-8", errors="strict", newline="\n")
+        for raw in source:
             try:
+                line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+                line = line.strip()
+                if not line:
+                    continue
                 message = json.loads(line)
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, UnicodeError):
                 self._write(stdout, _error(None, -32700, "parse error"))
                 continue
             response = self.handle(message)
@@ -101,7 +110,7 @@ class MCPServer:
                         ),
                         "capabilities": {"tools": {}},
                         "serverInfo": {
-                            "name": "atmem",
+                            "name": getattr(self,"SERVER_NAME","atmem"),
                             "version": SERVER_VERSION,
                         },
                     },
@@ -167,13 +176,10 @@ class MCPServer:
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
-            return _result(
-                request_id,
-                {
-                    "content": [{"type": "text", "text": f"error: {exc}"}],
-                    "isError": True,
-                },
-            )
+            failure={"content":[{"type":"text","text":f"error: {exc}"}],"isError":True}
+            if hasattr(exc,'code') and hasattr(exc,'status'):
+                failure['structuredContent']={'error':{'code':exc.code,'status':exc.status,'message':str(exc)}}
+            return _result(request_id,failure)
         return _result(
             request_id,
             {
@@ -196,7 +202,7 @@ class MCPServer:
 
     def _tool_governance_workspace(self, arguments: dict[str, Any]) -> Any:
         from atmem.governance.workspace import workspace_operation
-        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy", "activate_memory"}
+        allowed = {"operation", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy", "activate_memory", "workspace_id", "name", "request_id", "after"}
         if set(arguments) - allowed:
             raise ValueError("unexpected governance administration arguments")
         return workspace_operation(**arguments)
@@ -637,8 +643,8 @@ class MCPServer:
             _tool(
                 "governance_workspace",
                 "Inspect or administer the connected workspace using explicitly delegated key permissions. Cannot manage payments or sign-in accounts. New keys are saved to owner-only files, never returned as raw secrets.",
-                {"operation":{"type":"string","enum":["policy","keys","create-key","revoke-key"]},
-                 "file":{"type":"string"},"policy":{"type":"object","description":"Full policy JSON including expectedRevision; omit to inspect. Mutually exclusive with file."},"agent":{"type":"string"},
+                {"operation":{"type":"string","enum":["activity","entitlements","workspaces","create-workspace","set-primary","policy","keys","create-key","revoke-key"]},
+                 "workspace_id":{"type":"string","pattern":"^[a-f0-9]{32}$"},"name":{"type":"string","maxLength":100},"request_id":{"type":"string"},"after":{"type":"string"},"policy":{"type":"object","description":"Full policy JSON including expectedRevision; omit to inspect."},"agent":{"type":"string"},
                  "scopes":{"type":"array","items":{"type":"string"}},
                  "permissions":{"type":"array","items":{"type":"string","enum":["policy:write","keys:manage"]}},
                  "expires_days":{"type":"integer","minimum":1,"maximum":90},

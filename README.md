@@ -1,8 +1,33 @@
 # AtMem
 
-[![Version 2.3.17](https://img.shields.io/badge/version-2.3.17-blue)](./docs/releases/v2.3.17.md)
+<!-- mcp-name: io.github.aetna000/atmem -->
 
-**AtMem 2.3.17 adds context discovery, workspace CLI/MCP administration and optional cloud access rules.** Give each agent a scoped key, share project memory, and connect your own context providers. AtBot can use a user-owned command provider. AtFlows is an explicit opt-in. [Setup](docs/governance-workspace.md) · [Release notes](docs/releases/v2.3.17.md)
+[![Version 2.3.18](https://img.shields.io/badge/version-2.3.18-blue)](./docs/releases/v2.3.18.md)
+
+**AtMem 2.3.18 adds key-to-agent setup through CLI/API/MCP and preserves UTF-8 MCP messages on Windows.** Sign in once and issue a management-only setup key; your coding agent configures project memory and its permitted tools. Models, memory and context providers run on your infrastructure.
+
+## Give the key to your coding agent
+
+Create a setup key at [AtMem.ai](https://atmem.ai/account/), then give the key and
+its handoff instructions to your agent. No workspace or policy forms are required.
+The web dashboard remains an alternative for management and subscription decisions.
+
+```sh
+python -m pip install --upgrade atmem==2.3.18
+atmem setup --token-stdin --agent my-coding-agent --json
+```
+
+Supply the key through private stdin, `ATMEM_API_KEY`, a protected credential file
+or the interactive private prompt. Keep the raw key out of command arguments.
+The agent receives a scoped memory identity and secret-free MCP configuration.
+An optional `--host-config` merges a JSON `mcpServers` file while preserving other
+servers. For other host formats, the agent loads the generated entries with its
+host's tooling; CLI/API remain usable while a host waits for an MCP reload.
+
+The separate administration MCP profile can manage workspaces, policies and agent
+keys. It cannot change billing or delete the owner account. Normal memory agents
+use separate constrained keys. See [the complete flow](docs/governance-workspace.md).
+
 
 AtMem also supports cross-agent memory handoffs and source-linked test results. OpenClaw can hand a question to Hermes. Hermes checks its own access and the current memory revision before using the evidence. In the dashboard, open **Sessions → Agent handoffs → Recorded examples** to see the original answer fail a test and the corrected answer pass it.
 
@@ -35,15 +60,15 @@ Experimental [measured memory adaptation](docs/measured-memory-adaptation.md) co
 
 ## Start here
 
-These commands install **2.3.17**. Read the
-[release note](docs/releases/v2.3.17.md) for compatibility and opt-ins.
+These commands install **2.3.18**. Read the
+[release note](docs/releases/v2.3.18.md) for compatibility and opt-ins.
 Installation does not automatically enable the new RAG/feedback services or
 qualify a learning policy.
 
 ### 1. Install AtMem and choose memory intelligence
 
 ```bash
-python -m pip install --upgrade atmem==2.3.17
+python -m pip install --upgrade atmem==2.3.18
 atmem atbot setup
 atmem atbot doctor
 atmem init
@@ -104,7 +129,7 @@ package yourself.
 Already using AtMem 2.1 with OpenClaw? Upgrade in place:
 
 ```bash
-python -m pip install --upgrade atmem==2.3.17
+python -m pip install --upgrade atmem==2.3.18
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -127,7 +152,7 @@ selected by `python`, rather than an unrelated `pip` executable on `PATH`.
 #### Pydantic AI — native capability
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]==2.3.17'
+python -m pip install 'atmem[pydantic-ai]==2.3.18'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -152,7 +177,7 @@ agent = Agent("openai:gpt-5-mini", capabilities=[memory])
 #### LangChain/LangGraph — native middleware
 
 ```bash
-python -m pip install 'atmem[langgraph]==2.3.17'
+python -m pip install 'atmem[langgraph]==2.3.18'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -320,7 +345,7 @@ and restores it exactly.
 ## Installation details
 
 ```bash
-python -m pip install atmem==2.3.17
+python -m pip install atmem==2.3.18
 atmem --version
 ```
 
@@ -330,7 +355,7 @@ embedding model, while the semantic extra adds local sentence-transformer
 choices:
 
 ```bash
-python -m pip install 'atmem[semantic]==2.3.17'
+python -m pip install 'atmem[semantic]==2.3.18'
 ```
 
 For repository development, install both workspace packages:
@@ -518,7 +543,7 @@ atmem control restore
 Existing 2.1 installations upgrade without starting a new migration:
 
 ```bash
-python -m pip install --upgrade atmem==2.3.17
+python -m pip install --upgrade atmem==2.3.18
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -752,9 +777,9 @@ npm test
 npm run smoke
 ```
 
-This release is **2.3.17**, with OpenClaw bridge **2.3.17**,
-AtBot companion **0.1.2**, and optional AtFlows **0.1.8**.
-Use the [release note](docs/releases/v2.3.17.md) for install/upgrade commands,
+This release is **2.3.18**, with OpenClaw bridge **2.3.18**,
+AtBot companion **0.1.3**, and optional AtFlows **0.1.8**.
+Use the [release note](docs/releases/v2.3.18.md) for install/upgrade commands,
 compatibility, research opt-ins and limits.
 The final [self-tested DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
 is **479/600 (79.83%)**, against its frozen i3/routed-v4 research artifact and

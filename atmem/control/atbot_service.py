@@ -22,7 +22,7 @@ from atmem.private_paths import protect_private_path
 from urllib.parse import urlparse
 
 
-PINNED_ATBOT_VERSION = "0.1.2"
+PINNED_ATBOT_VERSION = "0.1.3"
 ATBOT_DISTRIBUTION = "atmem-atbot"
 ATBOT_PROTOCOL_VERSION = "1"
 DEFAULT_ROOT = compatible_home_path("config/atbot", "atbot")
