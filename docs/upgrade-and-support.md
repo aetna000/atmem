@@ -1,7 +1,7 @@
 # Upgrade, compatibility and support
 
-This describes the 2.3.17 source candidate. Package publication and managed-service
-activation are separate. No cloud worker or automatic upgrade job is required.
+Upgrade the local packages and restart connected clients. Cloud access rules do
+not change your local package versions or start an automatic upgrade job.
 
 ## Preserve a recoverable installation
 

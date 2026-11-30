@@ -1,7 +1,7 @@
 # Discover context implementations
 
-This is an unreleased implementation candidate. Use the matching source checkout
-or a qualified package release that includes these interfaces.
+Inspect the context interfaces in your installed AtMem package without opening
+your stores or contacting providers.
 
 ```sh
 atmem provider capabilities --json

@@ -143,7 +143,5 @@ embedding provider so download duration is excluded:
 6. Record elapsed time excluding downloads, decision count, smoke-test result,
    and whether undocumented assistance was required.
 
-The release target is at least 90% completion within ten minutes, no more than
-six user decisions, a passing paraphrase, and no undocumented assistance. The
-automated fixture covers the same setup/build/health/smoke path and asserts the
-reported decision count remains bounded.
+Verify provider health and run the paraphrase example after setup. Record
+initialization time separately from any model download.

@@ -80,9 +80,11 @@ def context_capabilities() -> dict[str, Any]:
             "Provider authorization, host delivery and independent external outcomes are distinct evidence.",
         ],
         "managed_service": {
-            "status": "planned",
-            "enrollment": False,
-            "regions": [],
+            "status": "external_control_plane",
+            "enrollment": True,
+            "regions": ["us-central1"],
             "billing": False,
+            "api_base": "https://atmem.ai/api/governance",
+            "data_plane": "user_infrastructure",
         },
     }

@@ -278,24 +278,31 @@
             "status",
             "enrollment",
             "regions",
-            "billing"
+            "billing",
+            "api_base",
+            "data_plane"
           ],
           "properties": {
             "status": {
-              "const": "planned"
+              "const": "external_control_plane"
             },
             "enrollment": {
-              "const": false
+              "const": true
             },
             "regions": {
               "type": "array",
-              "maxItems": 0,
               "items": {
                 "type": "string"
               }
             },
             "billing": {
               "const": false
+            },
+            "api_base": {
+              "const": "https://atmem.ai/api/governance"
+            },
+            "data_plane": {
+              "const": "user_infrastructure"
             }
           }
         }

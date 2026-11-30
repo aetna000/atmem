@@ -2,7 +2,7 @@
   "product": "memory_control_plane",
   "version": "2.3.17",
   "development_target": null,
-  "release_status": "candidate",
+  "release_status": "stable",
   "engine": "model_agnostic",
   "canonical_authority": "atmem_only",
   "intelligence_companion": {
@@ -190,6 +190,5 @@
     "enforcement_boundary": "registered_owned_proxy_only",
     "external_host_tools": "advisory",
     "full_installed_host_conformance": "pending"
-  },
-  "published_version": "2.3.16"
+  }
 }

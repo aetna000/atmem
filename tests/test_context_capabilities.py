@@ -13,8 +13,8 @@ def test_discovery_preserves_provider_boundaries_and_returns_fresh_values():
     providers = {p["id"]: p for p in manifest["implementations"]}
     assert providers["mem0"]["operations"] == ["retrieve"]
     assert manifest["instance_health"] == "not_checked"
-    assert manifest["managed_service"]["regions"] == []
-    assert manifest["managed_service"]["enrollment"] is False
+    assert manifest["managed_service"]["regions"] == ["us-central1"]
+    assert manifest["managed_service"]["enrollment"] is True
     assert {p["id"] for p in manifest["storage_backends"]} == {"sqlite", "postgres", "pgvector", "qdrant"}
     manifest["implementations"].clear()
     assert context_capabilities()["implementations"]
@@ -50,7 +50,7 @@ def test_capability_contract_rejects_false_managed_service_and_invalid_provider(
 
     response = capabilities()
     validate(response, load("capabilities.json"))
-    response["context_interface"]["managed_service"]["enrollment"] = True
+    response["context_interface"]["managed_service"]["enrollment"] = False
     with pytest.raises(SchemaError):
         validate(response, load("capabilities.json"))
     response = capabilities()

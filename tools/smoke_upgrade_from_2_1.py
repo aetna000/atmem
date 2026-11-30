@@ -25,6 +25,13 @@ def _manager(value: object) -> ControlPlaneManager:
     return value[0] if isinstance(value, tuple) else value  # type: ignore[index,return-value]
 
 
+def _optional_version(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
 def create_fixture(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=False)
     database = root / "memory.db"
@@ -60,6 +67,7 @@ def create_fixture(root: Path) -> None:
     candidates = manager.candidates()
     manifest = {
         "source_version": importlib.metadata.version("atmem"),
+        "optional_atflows_version": _optional_version("atflows"),
         "record_id": record_id,
         "record_content": record_content,
         "migration_id": state.migration_id,
@@ -104,11 +112,12 @@ def verify_upgrade(root: Path) -> None:
     manifest = json.loads((root / "fixture.json").read_text(encoding="utf-8"))
     metadata = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
     expected_atmem = re.search(r'^version = "([^"]+)"$', metadata, re.MULTILINE).group(1)
-    expected_atflows = re.search(r'"atflows==([^" ]+)"', metadata).group(1)
     assert importlib.metadata.version("atmem") == expected_atmem
     expected_atbot = re.search(r'"atmem-atbot==([^" ]+)"', metadata).group(1)
     assert importlib.metadata.version("atmem-atbot") == expected_atbot
-    assert importlib.metadata.version("atflows") == expected_atflows
+    # Core upgrades must neither install nor alter an optional AtFlows runtime.
+    # The explicit extra and its pinned version have separate installed gates.
+    assert _optional_version("atflows") == manifest["optional_atflows_version"]
 
     database = root / "memory.db"
     memory = Memory(database)

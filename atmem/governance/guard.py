@@ -10,7 +10,7 @@ from .client import connection_path, load_connection
 
 
 class GovernanceGuard:
-    def __init__(self, path: Path, *, ttl_seconds: float = 30):
+    def __init__(self, path: Path, *, ttl_seconds: float = 300):
         self.path = path
         self.ttl = ttl_seconds
         self.expires = 0.0
@@ -39,6 +39,9 @@ class GovernanceGuard:
                 raise ValueError("invalid governance context budget")
             self.binding, self.policy = binding, policy
             self.expires = time.monotonic() + self.ttl
+        expiry=self.binding.get("expiresAt")
+        if expiry is not None and (type(expiry) is not int or expiry <= int(time.time()*1000)):
+            raise PermissionError("agent key expired; sign in with a new key")
         if self.binding["agentId"] not in self.policy["allowedAgentIds"]:
             raise PermissionError("agent is not allowed by governance policy")
         if scope in self.policy["blockedScopes"] or scope not in self.policy["sharedScopes"]:

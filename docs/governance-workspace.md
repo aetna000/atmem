@@ -1,10 +1,10 @@
 # Agent-first governance connection
 
-Unreleased 2.3.17 source candidate. Requires an independently deployed compatible
-AtMem.ai governance API; the public service is not activated by this package.
+Connect your local AtMem runtime to the access rules in your AtMem.ai workspace.
+Each agent uses its own scoped key.
 
 Agents, models, providers and canonical memory remain on user infrastructure.
-The optional cloud connection synchronizes policy and attributes cloud usage;
+The optional cloud connection synchronizes policy and attributes agent API activity;
 it does not upload local memory or supply model compute.
 
 ## Enroll and activate
@@ -33,7 +33,7 @@ Agents can share the same canonical database and explicitly granted project
 scope. Use supported database concurrency and AtMem's existing provenance and
 revision contracts; a shared key is not separate agent attribution.
 
-The native MCP guard caches policy for at most 30 seconds while tools are used.
+The native MCP guard caches policy for at most five minutes while tools are used.
 Expired/revoked credentials or failed refreshes withhold memory access. Bounded
 read responses are withheld if they exceed the policy byte budget. Existing raw
 SDK and other MCP profiles do not automatically become governed
@@ -96,7 +96,7 @@ instead of a local file, including its `expectedRevision`. Native memory discove
 
 The candidate service charges actual cloud policy requests, not every local
 remember/recall call. Caching reduces cloud requests. Local models/providers are
-funded by the user. Expired trial or insufficient prepaid credit returns an
+funded by the user. Expired trial or insufficient plan allowance returns an
 explicit error and the guard fails closed. Check the governance account to fund
 or resolve access. Administrative limits can temporarily block cloud operations.
 

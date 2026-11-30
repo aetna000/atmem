@@ -13,7 +13,7 @@
   "pages": [
     {
       "slug": "releases/2.3.17",
-      "title": "AtMem 2.3.17 \u2014 Agent-first governance candidate (unreleased)",
+      "title": "AtMem 2.3.17 \u2014 Agent-first context and governance",
       "source": "docs/releases/v2.3.17.md"
     },
     {
@@ -83,8 +83,8 @@
     },
     {
       "slug": "reference/release-qualification",
-      "title": "2.3.10 stable promotion qualification",
-      "source": "docs/releases/v2.3.10-qualification.md"
+      "title": "Compatibility and upgrades",
+      "source": "docs/website/compatibility.md"
     },
     {
       "slug": "integrations/evidence-discovery",

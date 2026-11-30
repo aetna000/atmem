@@ -80,3 +80,18 @@ def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_a
     # Wire-visible escaped/pretty JSON must fit, not just its compact UTF-8 value.
     memory.list.return_value = {'records': ['界' * 50]}
     assert call('memory_list', {})['isError'] is True
+
+
+def test_cached_policy_never_extends_a_key_past_its_expiry(tmp_path, monkeypatch):
+    client = Mock()
+    binding = {'agentId':'main','workspaceId':'c'*32,'enforce':True,'expiresAt':1001000}
+    client.policy.return_value = {'allowedAgentIds':['main'], 'sharedScopes':['shared'],
+        'blockedScopes':[], 'providerKinds':['atmem'], 'maxContextBytes':8192}
+    monkeypatch.setattr('atmem.governance.guard.load_connection',lambda path:(client,binding))
+    monkeypatch.setattr('atmem.governance.guard.time.time',lambda:1000)
+    guard=GovernanceGuard(tmp_path/'connection.json')
+    assert guard.check('shared')==8192
+    monkeypatch.setattr('atmem.governance.guard.time.time',lambda:1002)
+    with pytest.raises(PermissionError,match='expired'):
+        guard.check('shared')
+    assert client.policy.call_count==1

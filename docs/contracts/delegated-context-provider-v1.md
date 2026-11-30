@@ -119,7 +119,7 @@ The v1 upper limit is 262,144 decoded bytes. A deployment may configure a
 smaller limit but must not accept a larger value.
 
 After verification, AtMem decodes once and gives the exact UTF-8 string to the
-host's memory-context slot. The OpenClaw MVP maps that slot to the one
+host's memory-context slot. The OpenClaw v1 adapter maps that slot to the one
 `prependContext` contribution owned by AtMem. At the exposure boundary, AtMem
 hashes the actual inserted segment again. Host-added separators and surrounding
 prompt content belong to the separate model-input hash.
@@ -200,7 +200,7 @@ Acceptance state is atomic:
 Expiration is checked on every attempt. Acceptance is not a delivery event;
 delivery remains pending until confirmed at the host exposure boundary.
 
-## 6. OpenClaw MVP state machine
+## 6. OpenClaw v1 adapter state machine
 
 Recommended processing order:
 

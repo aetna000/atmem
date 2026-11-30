@@ -49,7 +49,7 @@ class GovernanceClient:
             if error.code == 409:
                 raise RuntimeError("governance configuration conflict; inspect the current policy or key before retrying") from None
             if error.code == 402:
-                raise PermissionError("governance trial expired or prepaid credit is insufficient; review your AtMem.ai account") from None
+                raise PermissionError("your AtMem plan needs attention; review billing at https://atmem.ai/account/") from None
             if error.code == 429:
                 raise RuntimeError("governance request limit reached; review your account or retry later") from None
             raise RuntimeError("governance service could not complete the request") from None
@@ -83,7 +83,7 @@ def save_connection(client: GovernanceClient, identity: dict, path: Path | None 
     target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     protect_private_path(target.parent)
     value = {"format": "atmem-governance-connection-v1", "api_base": client.api_base,
-             "api_key": client.token, "enforce": enforce, "agent_id": identity["agentId"], "workspace_id": identity["workspaceId"]}
+             "api_key": client.token, "enforce": enforce, "agent_id": identity["agentId"], "workspace_id": identity["workspaceId"], "expires_at": identity.get("expiresAt")}
     if registration is not None:
         value["registration"] = registration
     fd, name = tempfile.mkstemp(prefix=".connection-", dir=target.parent)
@@ -113,4 +113,4 @@ def load_connection(path: Path | None = None) -> tuple[GovernanceClient, dict]:
     if value.get("format") != "atmem-governance-connection-v1":
         raise ValueError("unsupported governance connection")
     client = GovernanceClient(value["api_base"], value["api_key"])
-    return client, {"agentId": value["agent_id"], "workspaceId": value["workspace_id"], "enforce": value.get("enforce", False)}
+    return client, {"agentId": value["agent_id"], "workspaceId": value["workspace_id"], "enforce": value.get("enforce", False), "expiresAt": value.get("expires_at")}
