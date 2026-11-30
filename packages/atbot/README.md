@@ -2,7 +2,7 @@
 
 **Unreleased 0.1.2 source candidate:** adds the user-owned JSON command provider.
 Compute and provider credentials stay on user infrastructure; command execution
-and remote egress require explicit configuration. AtMem 2.3.17 targets this
+and remote egress require explicit configuration. AtMem 2.3.18 targets this
 companion. The published 0.1.1 install command below remains valid until release.
 
 AtBot is the local-first intelligence companion for AtMem.

@@ -27,7 +27,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.3.17"
+    SERVER_VERSION = "2.3.18"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -58,14 +58,23 @@ class MCPServer:
 
     # ------------------------------------------------------------- transport
 
-    def serve(self, stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
-        for line in stdin:
-            line = line.strip()
-            if not line:
-                continue
+    def serve(self, stdin: TextIO | None = None, stdout: TextIO | None = None) -> None:
+        # MCP is UTF-8 regardless of the Windows console or pipe code page.
+        # Read process stdin as bytes so an already-configured TextIOWrapper
+        # cannot corrupt the JSON before it reaches the protocol decoder.
+        source = stdin if stdin is not None else getattr(sys.stdin, "buffer", sys.stdin)
+        if stdout is None:
+            stdout = sys.stdout
+            if hasattr(stdout, "reconfigure"):
+                stdout.reconfigure(encoding="utf-8", errors="strict", newline="\n")
+        for raw in source:
             try:
+                line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+                line = line.strip()
+                if not line:
+                    continue
                 message = json.loads(line)
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, UnicodeError):
                 self._write(stdout, _error(None, -32700, "parse error"))
                 continue
             response = self.handle(message)

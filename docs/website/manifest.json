@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.3.17",
+  "version": "2.3.18",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.3.18",
+      "title": "AtMem 2.3.18 \u2014 UTF-8 MCP transport on Windows",
+      "source": "docs/releases/v2.3.18.md"
+    },
     {
       "slug": "releases/2.3.17",
       "title": "AtMem 2.3.17 \u2014 Agent-first context and governance",
