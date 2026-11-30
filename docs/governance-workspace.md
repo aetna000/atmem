@@ -7,6 +7,30 @@ Agents, models, providers and canonical memory remain on user infrastructure.
 The optional cloud connection synchronizes policy and attributes agent API activity;
 it does not upload local memory or supply model compute.
 
+## Connect an agent
+
+Create a scoped key in your workspace, then run:
+
+```sh
+atmem connect --scope project:shared --out atmem.mcp.json
+```
+
+Enter the key at the private prompt. This checks the identity and scope, saves the
+credential privately, activates the supported access guard, and writes a secret-free
+MCP configuration. Add its `mcpServers` entry to your agent's MCP configuration.
+
+For two agents using one native memory store, give them different keys and Homes
+and the same explicit database path and permitted scope:
+
+```sh
+atmem connect --home /private/agent-a --db /private/project/memory.db --scope project:shared --out agent-a.mcp.json
+atmem connect --home /private/agent-b --db /private/project/memory.db --scope project:shared --out agent-b.mcp.json
+```
+
+For automation use `--token-stdin`, or `--credential-file` with a private key
+registration produced by `atmem workspace create-key`. Keys never appear in the
+output or generated MCP configuration. A rejected scope does not activate access.
+
 ## Enroll and activate
 
 Sign in with Google or X in the governance dashboard. Create a workspace, policy,
@@ -75,7 +99,7 @@ disables its delegated descendants, with at most four delegation hops.
 atmem workspace policy --json
 atmem workspace policy --file reviewed-policy.json --json
 atmem workspace keys --json
-atmem workspace create-key --agent reviewer --scope project:shared --out /private/reviewer-connection.json
+atmem workspace create-key --agent reviewer --scope project:shared --activate-memory --out /private/reviewer-connection.json
 atmem workspace revoke-key --key-id KEY_ID --json
 ```
 
@@ -86,18 +110,25 @@ secret. The JSON result contains the path and nonsecret metadata. The target
 agent must select that credential in its own runtime configuration and be allowed
 by policy before receiving memory.
 
+`--activate-memory` explicitly permits the new agent to use native memory in
+existing workspace scopes. Delegated agents need `policy:write` as well as
+`keys:manage` for this option. It cannot widen existing scope or provider grants.
+Matching scope names alone do not synchronize databases on separate machines;
+use a shared user-hosted store or configured provider for remote teams.
+
 The same operations are available through the `governance_workspace` MCP tool
-with `operation`, `file`, `agent`, `scopes`, `permissions`, `expires_days`, `out`
+with `operation`, `file`, `agent`, `scopes`, `permissions`, `expires_days`, `activate_memory`, `out`
 and `key_id`. MCP callers can provide a structured `policy` object directly
 instead of a local file, including its `expectedRevision`. Native memory discovery remains secret-free through
 `memory_capabilities`. Administration is subject to explicit key permissions.
 
 ## Cost and recovery
 
-The candidate service charges actual cloud policy requests, not every local
-remember/recall call. Caching reduces cloud requests. Local models/providers are
+Plan allowances count agent cloud API requests, not every local remember/recall
+call. Caching reduces cloud requests. The three-day trial continues on Free
+after expiry; paid plans increase request, workspace and activity-history capacity. Local models/providers are
 funded by the user. Expired trial or insufficient plan allowance returns an
-explicit error and the guard fails closed. Check the governance account to fund
+explicit error and the guard fails closed. Check the governance account to review
 or resolve access. Administrative limits can temporarily block cloud operations.
 
 `atmem governance deactivate` disables the optional guard locally without needing
@@ -116,5 +147,6 @@ package pins and the last compatible backup; never open a migrated database with
 an older package unless the migration contract allows it. No additional schema
 migration is introduced by this optional connection or context discovery.
 
-Published LTS duration remains a separate support commitment; this candidate does
-not promise a term or make unattended package upgrades mandatory.
+Keep upgrades under the user’s control; select and pin a compatible release for
+your host and providers. Published support terms are separate from package
+compatibility.

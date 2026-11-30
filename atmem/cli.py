@@ -309,7 +309,13 @@ def _run_onboarding(args: argparse.Namespace) -> None:
 def _run_governance_cli(args: argparse.Namespace) -> None:
     try:
         from atmem.governance.client import GovernanceClient, connection_path, load_connection, save_connection
-        if args.command == "login":
+        if args.command == "connect":
+            from atmem.governance.connect import connect
+            if args.home:
+                os.environ['ATMEM_HOME']=str(Path(args.home).expanduser().absolute())
+            token=None if args.credential_file else (sys.stdin.readline(257).strip() if args.token_stdin else getpass.getpass("Scoped AtMem API key: ").strip())
+            result=connect(scope=args.scope,token=token,api_base=args.api_base,credential_file=args.credential_file,database=args.db,out=args.out)
+        elif args.command == "login":
             token = sys.stdin.readline(257).strip() if args.token_stdin else getpass.getpass("Scoped AtMem API key: ").strip()
             client = GovernanceClient(args.api_base, token)
             identity = client.identity()
@@ -350,7 +356,7 @@ def _run_workspace_cli(args: argparse.Namespace) -> None:
     try:
         result = workspace_operation(args.operation, file=args.file, agent=args.agent,
             scopes=args.scope, permissions=args.permission, expires_days=args.expires_days,
-            out=args.out, key_id=args.key_id)
+            out=args.out, key_id=args.key_id, activate_memory=args.activate_memory)
         print(json.dumps(result, indent=2, sort_keys=True))
     except (OSError, ValueError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -754,6 +760,15 @@ wants AtMem to resume native context preparation when the provider fails.""",
         command_parser = delegated_commands.add_parser(name, help=help_text)
         command_parser.add_argument("--json", action="store_true")
 
+    connect_parser = subparsers.add_parser("connect", help="Enroll an agent key, activate access rules and generate MCP configuration")
+    connect_parser.add_argument("--scope", required=True, help="Permitted memory scope, such as project:shared")
+    connect_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
+    connect_parser.add_argument("--token-stdin", action="store_true")
+    connect_parser.add_argument("--credential-file", help="Use a private key registration produced by atmem workspace create-key")
+    connect_parser.add_argument("--home", help="Separate AtMem Home for this agent identity")
+    connect_parser.add_argument("--db", help="Shared memory database path; defaults to this agent's AtMem Home")
+    connect_parser.add_argument("--out", help="Write MCP configuration to a new file; existing files are never overwritten")
+    connect_parser.add_argument("--json", action="store_true")
     login_parser = subparsers.add_parser("login", help="Connect a scoped agent key from the AtMem.ai governance dashboard")
     login_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
     login_parser.add_argument("--token-stdin", action="store_true", help="Read the key from stdin rather than a password prompt")
@@ -769,6 +784,7 @@ wants AtMem to resume native context preparation when the provider fails.""",
     workspace_parser.add_argument("--agent")
     workspace_parser.add_argument("--scope", action="append", default=[])
     workspace_parser.add_argument("--permission", action="append", choices=("policy:write", "keys:manage"), default=[])
+    workspace_parser.add_argument("--activate-memory", action="store_true", help="Explicitly enable native memory for this agent within existing permitted scopes; requires policy:write")
     workspace_parser.add_argument("--expires-days", type=int, default=30)
     workspace_parser.add_argument("--out", help="Private credential output file; reuse the path to retry an uncertain key registration")
     workspace_parser.add_argument("--key-id")
@@ -1992,7 +2008,7 @@ or input errors.""",
     if args.command == "workspace":
         _run_workspace_cli(args)
         return
-    if args.command in {"login", "logout", "governance"}:
+    if args.command in {"connect", "login", "logout", "governance"}:
         _run_governance_cli(args)
         return
 

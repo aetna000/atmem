@@ -60,7 +60,7 @@ selection, rollback and recipient-encrypted export controls. Owner SDKs provide
 registered-copy deletion and restore quarantine. Stable package publication covers the implemented guarded surfaces; production
 policy qualification and complete installed-host conformance remain outside acceptance.
 
-See [governed RAG and MCP](governed-rag-and-mcp.md) for executable setup, exact
+See [governed RAG and MCP](../governed-rag-and-mcp.md) for executable setup, exact
 tools, privacy, format-4 downgrade restrictions and remaining limitations. Readback
 of correct state alone never certifies an action; operation-bound evidence is
 required. Registered independent checkers now support bounded operational failure

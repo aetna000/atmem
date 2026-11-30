@@ -6,6 +6,28 @@ The installation examples below use the current stable package; optional feedbac
 
 MCP is a tool transport, not proof that a model received returned content.
 
+## Connect governed project memory
+
+Create a scoped agent key in your AtMem.ai workspace, then run:
+
+```sh
+atmem connect --scope project:shared --out atmem.mcp.json
+```
+
+Enter the key privately, then add the generated `mcpServers.atmem` entry to your
+host. The command checks identity and access, activates the guard and generates
+configuration without including the secret. Use `--token-stdin` for automation.
+
+Give each agent a separate key and Home. For agents on the same infrastructure,
+use `--home /private/agent-a --db /private/project/memory.db` (with a different
+Home for agent B) to share the same store and permitted scope. Separate stores
+are not synchronized by assigning the same scope name.
+
+Discover `memory_capabilities`, then use `memory_remember`, `memory_recall` and
+`memory_list`. `governance_workspace` inspects access rules and administers keys
+only when the enrolled key has the relevant delegated permission. See
+[workspace governance](../governance-workspace.md) for the full contract.
+
 ## Embedded memory server
 ```bash
 atmem mcp --db /path/to/memories.db --subject demo-user

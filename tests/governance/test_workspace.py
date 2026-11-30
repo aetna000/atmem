@@ -54,3 +54,23 @@ def test_mcp_administration_uses_server_permissions_independently_of_memory_gran
     assert result['result']['isError'] is False
     guard.check.assert_not_called()
     assert operation.call_args.kwargs['policy']=={'expectedRevision':0}
+
+
+
+def test_delegated_memory_activation_is_explicit_and_survives_registration_retry(tmp_path, monkeypatch):
+    client=Mock(api_base='https://atmem.ai/api/governance')
+    identity={'agentId':'admin','workspaceId':'c'*32,'expiresAt':4102444800000}
+    client.identity.return_value=identity
+    client.request.side_effect=[RuntimeError('uncertain'),{'keyId':'created','agentId':'worker'}]
+    monkeypatch.setattr('atmem.governance.workspace.load_connection',lambda path=None:(client,identity) if path is None else load_connection(path))
+    target=tmp_path/'worker.json'
+    with pytest.raises(RuntimeError):
+        workspace_operation('create-key',agent='worker',scopes=['project:shared'],out=str(target),activate_memory=True)
+    result=workspace_operation('create-key',agent='worker',scopes=['project:shared'],out=str(target),activate_memory=True)
+    assert result['registered'] is True
+    assert client.request.call_args.kwargs['body']['activateMemory'] is True
+    assert client.request.call_args_list[0].kwargs['body']==client.request.call_args_list[1].kwargs['body']
+    with pytest.raises(ValueError):
+        workspace_operation('create-key',agent='worker',scopes=['project:shared'],out=str(target),activate_memory=False)
+    with pytest.raises(ValueError,match='boolean'):
+        workspace_operation('create-key',agent='worker',activate_memory='yes')

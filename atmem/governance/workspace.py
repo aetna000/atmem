@@ -13,7 +13,9 @@ from .client import GovernanceClient, connection_path, load_connection, save_con
 def workspace_operation(operation: str, *, file: str | None = None, agent: str | None = None,
                         scopes: list[str] | None = None, permissions: list[str] | None = None,
                         expires_days: int = 30, out: str | None = None, key_id: str | None = None,
-                        policy: dict | None = None):
+                        policy: dict | None = None, activate_memory: bool = False):
+    if type(activate_memory) is not bool:
+        raise ValueError("activate_memory must be a boolean")
     client, binding = load_connection()
     identity = client.identity()
     if identity['workspaceId'] != binding['workspaceId'] or identity['agentId'] != binding['agentId']:
@@ -47,6 +49,7 @@ def workspace_operation(operation: str, *, file: str | None = None, agent: str |
         registration = json.loads(target.read_text()).get('registration')
         if (candidate.api_base != client.api_base or saved['workspaceId'] != identity['workspaceId'] or
             saved['agentId'] != agent or not isinstance(registration, dict) or
+            bool(registration.get('activateMemory', False)) != activate_memory or
             registration.get('allowedScopes') != wanted_scopes or registration.get('permissions') != wanted_permissions):
             raise ValueError('output file belongs to a different registration; select a new path')
     else:
@@ -56,9 +59,11 @@ def workspace_operation(operation: str, *, file: str | None = None, agent: str |
         expires = min(int(time.time() * 1000) + expires_days * 86400000, identity.get('expiresAt') or 2**53-1)
         registration = {'keyId':key_id, 'keyDigest':hashlib.sha256(secret.encode()).hexdigest(),
             'agentId':agent, 'allowedScopes':wanted_scopes, 'permissions':wanted_permissions, 'expiresAt':expires}
+        if activate_memory:
+            registration['activateMemory'] = True
         # Save before the network call. An uncertain response can be retried with
         # the same key/digest instead of losing a newly created server credential.
         save_connection(candidate, {'agentId':agent,'workspaceId':identity['workspaceId']}, target, registration=registration)
     result = client.request(path + '/keys', method='POST', body=registration)
     return {'registered':True, 'credential_file':str(target), 'key':result,
-            'enforcement': 'not activated; use this credential in the intended agent runtime'}
+            'next_command': 'atmem connect --credential-file ' + str(target) + ' --scope <permitted-scope>'}

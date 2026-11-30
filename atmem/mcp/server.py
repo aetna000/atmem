@@ -196,7 +196,7 @@ class MCPServer:
 
     def _tool_governance_workspace(self, arguments: dict[str, Any]) -> Any:
         from atmem.governance.workspace import workspace_operation
-        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy"}
+        allowed = {"operation", "file", "agent", "scopes", "permissions", "expires_days", "out", "key_id", "policy", "activate_memory"}
         if set(arguments) - allowed:
             raise ValueError("unexpected governance administration arguments")
         return workspace_operation(**arguments)
@@ -642,6 +642,7 @@ class MCPServer:
                  "scopes":{"type":"array","items":{"type":"string"}},
                  "permissions":{"type":"array","items":{"type":"string","enum":["policy:write","keys:manage"]}},
                  "expires_days":{"type":"integer","minimum":1,"maximum":90},
+                 "activate_memory":{"type":"boolean","description":"Explicitly enable native memory within existing permitted scopes; requires policy:write."},
                  "out":{"type":"string"},"key_id":{"type":"string"}},
                 required=["operation"],
             ),
