@@ -1,7 +1,6 @@
 # User-powered AtBot command provider
 
-Unreleased implementation candidate. The configured command is a trusted,
-owner-supplied wrapper around the user's selected model or CLI. It receives one
+Run AtBot with a trusted, owner-supplied command wrapper around the user's selected model or CLI. It receives one
 JSON request on stdin and must return one JSON object on stdout. This is a generic
 transport; native Codex/Claude command syntax and login have not been qualified.
 

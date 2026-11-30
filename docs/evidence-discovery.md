@@ -18,7 +18,7 @@ Use Python 3.10–3.13. On macOS/Linux:
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade "atmem[encrypted]==2.3.16"
+python -m pip install --upgrade "atmem[encrypted]==2.3.17"
 atmem --version
 ```
 
@@ -27,7 +27,7 @@ On Windows PowerShell:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade "atmem[encrypted]==2.3.16"
+python -m pip install --upgrade "atmem[encrypted]==2.3.17"
 atmem --version
 ```
 
@@ -91,7 +91,7 @@ See the [wire/authority contract](contracts/evidence-discovery-v1.md).
 For the explicitly configured native vector backend, add:
 
 ```sh
-python -m pip install "atmem[encrypted,context-retrieval]==2.3.16"
+python -m pip install "atmem[encrypted,context-retrieval]==2.3.17"
 ```
 
 `context-retrieval` pins `sqlite-vec==0.1.9`; it is not an embedding model.

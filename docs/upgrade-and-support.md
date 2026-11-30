@@ -41,18 +41,16 @@ Unsupported formats fail closed. A service may add optional fields without
 changing existing meanings; incompatible semantics need a new version and a
 documented migration. A read-byte budget or scope denial cannot become permission
 because another host or package version omits a field. Restart hosts after a
-credential/enforcement change; active policy caching is bounded to 30 seconds.
+credential/enforcement change; active policy caching is bounded to five minutes; key expiry still applies inside
+that cache window.
 
-## Long-term support plan
+## Release support
 
-The proposed LTS model is an explicitly labelled release line with a published
-start/end date, a target 24-month security/critical-correctness maintenance window,
-and at least six months' retirement notice. Backports must preserve compatible
-data and API contracts. A major migration needs tested backup, validation,
-rollback and mixed-agent upgrade instructions before promotion.
+AtMem 2.3.17 pairs with AtBot 0.1.2 and the OpenClaw bridge 2.3.17. Persisted-data
+upgrade checks cover 2.3.12 stable and 2.3.11b1. Select a compatible version for
+each host/provider and preserve the supported backup path when updating agents.
 
-This proposal does not designate the current candidate as an LTS release or
-promise staffed support, a response-time SLA or support for every upstream model
-and host version. Adoption and capacity are owner decisions before an LTS label
-is published. Supported host/provider combinations are those qualified for the
-named release; an open-ended dependency range is not evidence of compatibility.
+For installation or commercial support, contact hello@atmem.ai with the AtMem,
+companion and host versions, OS, selected integration and a redacted diagnostic.
+Keep credentials and private memory out of reports. Commercial maintenance terms
+identify their supported versions and dates in the agreement.

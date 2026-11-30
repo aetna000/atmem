@@ -393,17 +393,17 @@
     },
     {
       "slug": "getting-started/governance",
-      "title": "Agent governance workspace (unreleased)",
+      "title": "Agent governance workspace",
       "source": "docs/governance-workspace.md"
     },
     {
       "slug": "reference/context-discovery",
-      "title": "Context capability discovery (unreleased)",
+      "title": "Context capability discovery",
       "source": "docs/context-discovery.md"
     },
     {
       "slug": "integrations/atbot-command",
-      "title": "User-powered AtBot commands (unreleased)",
+      "title": "User-powered AtBot commands",
       "source": "docs/atbot-command-provider.md"
     },
     {
