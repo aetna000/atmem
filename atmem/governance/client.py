@@ -60,6 +60,21 @@ class GovernanceClient:
                 failure=RuntimeError("governance allowance reached; wait for reset or ask the owner to change the subscription")
             else:
                 failure=RuntimeError("governance service could not complete the request")
+            if code=='workspace_limit' and path=='/v1/workspaces' and method=='POST':
+                try:
+                    import re
+                    rows=self.request('/v1/workspaces')
+                    available=[]
+                    for row in rows[:50] if isinstance(rows,list) else []:
+                        if not isinstance(row,dict) or not re.fullmatch(r'[a-f0-9]{32}',str(row.get('id',''))):continue
+                        name=re.sub(r'atm_[a-f0-9]{32}\.[A-Za-z0-9_-]{43}','[redacted]',str(row.get('name','Project')).replace(self.token,'[redacted]'))[:100]
+                        available.append({'id':row['id'],'name':name})
+                    failure.available_workspaces=available
+                    if available:
+                        labels='; '.join(json.dumps(row['name'])+' (--workspace '+row['id']+')' for row in available[:10])
+                        failure=RuntimeError('Workspace limit reached. Reuse an existing project: '+labels)
+                        failure.available_workspaces=available
+                except (OSError,ValueError,RuntimeError,TypeError):pass
             failure.code=code
             failure.status=error.code
             raise failure from None

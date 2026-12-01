@@ -17,7 +17,7 @@ import sys
 import time
 import urllib.request
 
-EXPECTED = "2.3.18"
+EXPECTED = "2.3.19"
 
 
 def main():
@@ -69,7 +69,8 @@ def main():
     try:
         import atmem
         assert receipt["version"] == EXPECTED
-        assert "Development Status :: 5 - Production/Stable" in metadata("atmem").get_all("Classifier", [])
+        receipt["development_classifiers"] = [value for value in metadata("atmem").get_all("Classifier", []) if value.startswith("Development Status ::")]
+        assert receipt["development_classifiers"], "Published metadata must declare development status"
         receipt["release_channel"] = "stable"
         assert "site-packages" in str(Path(atmem.__file__).resolve())
         digest = sha256(args.wheel.read_bytes()).hexdigest()

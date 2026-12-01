@@ -38,7 +38,7 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
         if original is not None and len(original)>1024*1024:
             raise ValueError('existing MCP configuration exceeds 1 MiB')
         document=json.loads(original) if original is not None else {}
-        if isinstance(document,dict) and ('api_key' in document or document.get('format')=='atmem-governance-connection-v1'):
+        if isinstance(document,dict) and ('api_key' in document or str(document.get('format','')).startswith('atmem-')):
             raise ValueError('MCP host configuration cannot be an AtMem credential file')
         if not isinstance(document,dict) or not isinstance(document.get('mcpServers',{}),dict):
             raise ValueError('MCP configuration must contain an object mcpServers')
@@ -100,9 +100,12 @@ def _verify_mcp(entry: dict, tool: str) -> dict:
 
 def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_base: str='https://atmem.ai/api/governance',
           agent: str='coding-agent',scope: str='project:shared',workspace_id: str | None=None,
-          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,_progress: dict | None=None) -> dict:
+          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,_progress: dict | None=None,progress_callback=None) -> dict:
     _progress={} if _progress is None else _progress
-    _progress.update(phase="authenticate",agent=agent,scope=scope)
+    def stage(phase,**fields):
+        _progress.update(phase=phase,**fields)
+        if progress_callback:progress_callback(phase)
+    stage('authenticate',agent=agent,scope=scope)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',agent):raise ValueError('choose a valid agent identity')
     if not scope or len(scope)>128 or any(ord(c)<32 for c in scope):raise ValueError('choose a valid project scope')
     if credential_file:
@@ -125,12 +128,12 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
             old,binding=load_connection(management)
             if old.token!=client.token or binding['workspaceId']!=identity['workspaceId']:raise PermissionError('management credential binding changed')
         save_connection(client,identity,management)
-        _progress.update(phase='select_workspace',management_credential_file=str(management))
+        stage('select_workspace',management_credential_file=str(management),workspace_id=selected)
         if new_workspace:
             request_id=hashlib.sha256(('setup-workspace:'+new_workspace+':'+agent+':'+str(base)).encode()).hexdigest()
             created=workspace_operation('create-workspace',name=new_workspace,request_id=request_id,credential_file=str(management));selected=created['id']
     if not re.fullmatch(r'[a-f0-9]{32}',selected):raise ValueError('invalid workspace ID')
-    _progress.update(phase='configure_policy',workspace_id=selected)
+    stage('configure_policy',workspace_id=selected)
     selected_agent=agent if manager else identity['agentId']
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',selected_agent):raise ValueError('invalid authenticated agent identity')
     agent_component='agent-'+hashlib.sha256(selected_agent.encode()).hexdigest()[:24]
@@ -145,7 +148,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
             updated['expectedRevision']=policy['revision'];updated['sharedScopes']=sorted(set([*updated['sharedScopes'],scope]));updated['providerKinds']=sorted(set([*updated['providerKinds'],'atmem']))
             workspace_operation('policy',workspace_id=selected,credential_file=str(management),policy=updated)
         registration=project_home/'config'/'governance'/('registration-'+key_id+'.json')
-        _progress['phase']='enroll_project_agent'
+        stage('enroll_project_agent')
         workspace_operation('create-key',workspace_id=selected,credential_file=str(management),agent=agent,scopes=[scope],permissions=['policy:write','keys:manage'],activate_memory=True,out=str(registration))
         native_credential=str(registration)
     else:
@@ -158,16 +161,21 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     if management:reserved.append(management)
     if any(target.resolve()==path.resolve() for path in reserved):raise ValueError('MCP configuration must be separate from credentials and memory storage')
     Path(db).parent.mkdir(parents=True,exist_ok=True)
+    stage('connect_memory')
     with _home(project_home):
         result=connect(scope=scope,token=None if native_credential else client.token,api_base=client.api_base,credential_file=native_credential,database=db)
-    _progress.update(phase='verify_mcp',agent_home=str(project_home),mcp_config=str(target),workspace_credential_file=str(project_home/'config'/'governance'/'connection.json'))
+    stage('verify_mcp',agent_home=str(project_home),mcp_config=str(target),workspace_credential_file=str(project_home/'config'/'governance'/'connection.json'))
     entries=result['mcp_config']['mcpServers']
     if management:
         entries['atmem-admin']={'command':sys.executable,'args':['-m','atmem.cli','workspace','mcp','--credential-file',str(management)],'env':{'ATMEM_HOME':str(project_home)}}
+    stage('verify_memory_mcp')
     checks={'memory':_verify_mcp(entries['atmem'],'memory_capabilities')}
-    if management:checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
-    _progress['phase']='publish_host_configuration'
+    if management:
+        stage('verify_administration_mcp')
+        checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
+    stage('publish_host_configuration')
     published=_publish_config(target,entries,base/'locks'/'mcp-configuration')
+    stage('complete')
     return {'ready':True,'workspace_id':selected,'agent_id':agent if manager else identity['agentId'],'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
             'memory_location':'user','database':db,'agent_home':str(project_home),'mcp_config':str(target),

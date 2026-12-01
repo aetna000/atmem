@@ -322,6 +322,7 @@ def _governance_cli_failure(args: argparse.Namespace, error: Exception, *, setup
     else:next_action='correct_local_configuration_or_retry_same_command'
     if getattr(args,'json',False):
         value={'ok':False,'error':{'code':getattr(error,'code','invalid_input' if isinstance(error,ValueError) else 'governance_failed'),'status':status,'message':message},'next_action':next_action}
+        if getattr(error,'available_workspaces',None):value['available_workspaces']=error.available_workspaces
         if setup:
             value['ready']=False
             progress=getattr(error,'setup_progress',{})
@@ -412,6 +413,9 @@ def main() -> None:
         description="Governed memory and agent oversight, with optional AtBot intelligence.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Start here:
+  atmem setup
+      Give your agent a project identity and verified MCP configuration from one key.
+
   atmem status
       Show installed package versions and running local dashboard links.
 
@@ -442,6 +446,21 @@ Run `atmem COMMAND --help` for command-specific examples.""",
         help="Use this AtMem Home (overrides ATMEM_HOME and ~/.atmem)",
     )
     subparsers = parser.add_subparsers(dest="command")
+
+    setup_parser = subparsers.add_parser("setup", help="Configure and verify an agent from one AtMem key without web forms")
+    setup_parser.add_argument("--token-stdin", action="store_true")
+    setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
+    setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
+    setup_parser.add_argument("--agent", default="coding-agent", help="Distinct identity for this agent")
+    setup_parser.add_argument("--scope", default="project:shared")
+    setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
+    setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
+    setup_parser.add_argument("--new-workspace", help="Create a named project within the plan allowance")
+    setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
+    setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
+    setup_parser.add_argument("--json", action="store_true")
+    setup_parser.add_argument("--quiet", action="store_true", help="Suppress human progress on stderr")
+
 
     status_parser = subparsers.add_parser(
         "status", help="Show installed companions, local dashboards and setup steps"
@@ -797,19 +816,6 @@ wants AtMem to resume native context preparation when the provider fails.""",
     ):
         command_parser = delegated_commands.add_parser(name, help=help_text)
         command_parser.add_argument("--json", action="store_true")
-
-    setup_parser = subparsers.add_parser("setup", help="Configure and verify an agent from one AtMem key without web forms")
-    setup_parser.add_argument("--token-stdin", action="store_true")
-    setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
-    setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
-    setup_parser.add_argument("--agent", default="coding-agent", help="Distinct identity for this agent")
-    setup_parser.add_argument("--scope", default="project:shared")
-    setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
-    setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
-    setup_parser.add_argument("--new-workspace", help="Create a named project within the plan allowance")
-    setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
-    setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
-    setup_parser.add_argument("--json", action="store_true")
 
     connect_parser = subparsers.add_parser("connect", help="Enroll an agent key, activate access rules and generate MCP configuration")
     connect_parser.add_argument("--scope", required=True, help="Permitted memory scope, such as project:shared")
@@ -2073,7 +2079,9 @@ or input errors.""",
             elif os.environ.get('ATMEM_API_KEY'):token=os.environ['ATMEM_API_KEY']
             elif sys.stdin.isatty():token=getpass.getpass('AtMem setup API key: ').strip()
             else:raise ValueError('noninteractive setup requires --token-stdin, ATMEM_API_KEY or --credential-file')
-            result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config)
+            from atmem.governance.progress import SetupProgress
+            with SetupProgress(quiet=args.quiet) as progress:
+                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,progress_callback=progress)
             print(json.dumps(result,indent=2,sort_keys=True))
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
             _governance_cli_failure(args,error,setup=True)
@@ -4591,6 +4599,8 @@ def _print_cli_welcome(parser: argparse.ArgumentParser) -> None:
     del parser
     print("AtMem — governed memory and agent oversight\n")
     print("What do you want to do?\n")
+    print("  Start here: atmem setup")
+    print("     Connect your coding agent from one AtMem setup key.\n")
     print("  1. Set up memory intelligence")
     print("     atmem atbot setup\n")
     print("  2. Connect OpenClaw")

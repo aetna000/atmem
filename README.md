@@ -2,9 +2,9 @@
 
 <!-- mcp-name: io.github.aetna000/atmem -->
 
-[![Version 2.3.18](https://img.shields.io/badge/version-2.3.18-blue)](./docs/releases/v2.3.18.md)
+[![Version 2.3.19](https://img.shields.io/badge/version-2.3.19-blue)](./docs/releases/v2.3.19.md)
 
-**AtMem 2.3.18 adds key-to-agent setup through CLI/API/MCP and preserves UTF-8 MCP messages on Windows.** Sign in once and issue a management-only setup key; your coding agent configures project memory and its permitted tools. Models, memory and context providers run on your infrastructure.
+**AtMem 2.3.19 makes setup visible: live progress on stderr, clean JSON on stdout, and clear recovery when a workspace limit is reached.** Sign in once and issue a management-only setup key; your coding agent configures project memory and its permitted tools. Models, memory and context providers run on your infrastructure.
 
 ## Give the key to your coding agent
 
@@ -13,7 +13,7 @@ its handoff instructions to your agent. No workspace or policy forms are require
 The web dashboard remains an alternative for management and subscription decisions.
 
 ```sh
-python -m pip install --upgrade atmem==2.3.18
+python -m pip install --upgrade atmem==2.3.19
 atmem setup --token-stdin --agent my-coding-agent --json
 ```
 
@@ -60,15 +60,15 @@ Experimental [measured memory adaptation](docs/measured-memory-adaptation.md) co
 
 ## Start here
 
-These commands install **2.3.18**. Read the
-[release note](docs/releases/v2.3.18.md) for compatibility and opt-ins.
+These commands install **2.3.19**. Read the
+[release note](docs/releases/v2.3.19.md) for compatibility and opt-ins.
 Installation does not automatically enable the new RAG/feedback services or
 qualify a learning policy.
 
 ### 1. Install AtMem and choose memory intelligence
 
 ```bash
-python -m pip install --upgrade atmem==2.3.18
+python -m pip install --upgrade atmem==2.3.19
 atmem atbot setup
 atmem atbot doctor
 atmem init
@@ -129,7 +129,7 @@ package yourself.
 Already using AtMem 2.1 with OpenClaw? Upgrade in place:
 
 ```bash
-python -m pip install --upgrade atmem==2.3.18
+python -m pip install --upgrade atmem==2.3.19
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -152,7 +152,7 @@ selected by `python`, rather than an unrelated `pip` executable on `PATH`.
 #### Pydantic AI — native capability
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]==2.3.18'
+python -m pip install 'atmem[pydantic-ai]==2.3.19'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -177,7 +177,7 @@ agent = Agent("openai:gpt-5-mini", capabilities=[memory])
 #### LangChain/LangGraph — native middleware
 
 ```bash
-python -m pip install 'atmem[langgraph]==2.3.18'
+python -m pip install 'atmem[langgraph]==2.3.19'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -345,7 +345,7 @@ and restores it exactly.
 ## Installation details
 
 ```bash
-python -m pip install atmem==2.3.18
+python -m pip install atmem==2.3.19
 atmem --version
 ```
 
@@ -355,7 +355,7 @@ embedding model, while the semantic extra adds local sentence-transformer
 choices:
 
 ```bash
-python -m pip install 'atmem[semantic]==2.3.18'
+python -m pip install 'atmem[semantic]==2.3.19'
 ```
 
 For repository development, install both workspace packages:
@@ -543,7 +543,7 @@ atmem control restore
 Existing 2.1 installations upgrade without starting a new migration:
 
 ```bash
-python -m pip install --upgrade atmem==2.3.18
+python -m pip install --upgrade atmem==2.3.19
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -777,9 +777,9 @@ npm test
 npm run smoke
 ```
 
-This release is **2.3.18**, with OpenClaw bridge **2.3.18**,
+This release is **2.3.19**, with OpenClaw bridge **2.3.19**,
 AtBot companion **0.1.3**, and optional AtFlows **0.1.8**.
-Use the [release note](docs/releases/v2.3.18.md) for install/upgrade commands,
+Use the [release note](docs/releases/v2.3.19.md) for install/upgrade commands,
 compatibility, research opt-ins and limits.
 The final [self-tested DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
 is **479/600 (79.83%)**, against its frozen i3/routed-v4 research artifact and
