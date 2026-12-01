@@ -415,6 +415,11 @@
       "slug": "getting-started/upgrades",
       "title": "Upgrade, compatibility and support plan",
       "source": "docs/upgrade-and-support.md"
+    },
+    {
+      "slug": "reference/source-gateway",
+      "title": "Source gateway and per-agent access",
+      "source": "docs/source-gateway.md"
     }
   ],
   "assets": [
