@@ -53,5 +53,3 @@ def test_setup_is_first_cli_command_and_json_output_remains_clean(monkeypatch,ca
     monkeypatch.setattr(sys,'argv',['atmem','setup','--json'])
     cli.main();output=capsys.readouterr()
     assert json.loads(output.out)=={'ready':True} and 'verifying memory MCP' in output.err
-
-
