@@ -87,7 +87,7 @@ def main(argv=None):
                 from atmem.gateway.mcp import GatewayMCPServer
                 GatewayMCPServer(client).serve();return 0
             result=client.list() if args.command=='sources' else client.query(args.source,args.command,args.text)
-        print(json.dumps(result,indent=2,ensure_ascii=False,default=str));return 0
+        print(json.dumps(result,indent=2,ensure_ascii=True,default=str));return 0
     except KeyboardInterrupt:return 130
     except Exception as error:
         # Paths and upstream errors may include secrets. Cloud errors have safe,

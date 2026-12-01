@@ -6,7 +6,7 @@ wheel under the already-published version or move its tag. A coordinated version
 bump/release and owner-merged private website main are required for production.
 
 Local qualification:
-- 69 focused Python tests: gateway API/MCP, A/B/C source matrix, denied calls,
+- 72 focused Python tests: gateway API/MCP, A/B/C source matrix, denied calls,
   cloud failure, private credentials, read-only SQL, fixed provider namespaces,
   remote AtMem protocol, native memory admission, receipt-reporting failure,
   real loopback HTTP provider, setup progress/quiet/JSON, workspace reuse and

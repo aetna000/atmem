@@ -198,3 +198,9 @@ def test_real_http_provider_receives_fixed_namespace_and_private_auth(tmp_path):
         assert result['results'][0]['text']=='Synthetic RAG fact'
         assert seen==[('Bearer provider-private-key',{'format':'atmem-source-request-v1','operation':'read','namespace':'shared-fixed','query':'question'})]
     finally:http.shutdown();http.server_close();thread.join()
+
+
+@pytest.mark.parametrize('namespace',['équipe','team shared','*'])
+def test_supermemory_namespace_matches_provider_ascii_contract(namespace):
+    from atmem.gateway.connectors import validate_connection
+    with pytest.raises(ValueError):validate_connection({'connector':'supermemory','namespace':namespace})

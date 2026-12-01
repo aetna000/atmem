@@ -15,7 +15,7 @@ class RemoteGatewayClient:
         self.endpoint=endpoint.rstrip('/');self.credential_file=credential_file
     def request(self,body):
         client,_=load_connection(self.credential_file)
-        request=Request(self.endpoint+'/query',data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'},method='POST')
+        request=Request(self.endpoint+'/query',data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'},method='POST')
         try:
             with build_opener(NoRedirect).open(request,timeout=20) as response:raw=response.read(262145)
             if len(raw)>262144:raise ValueError('gateway response too large')
@@ -37,7 +37,11 @@ def server(gateway,host='127.0.0.1',port=8766):
         def log_message(self,*args):pass # no query, bearer or content logs
         def send_json(self,status,value):
             raw=json.dumps(value,ensure_ascii=False,default=str).encode('utf-8')
-            self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Length',str(len(raw)));self.send_header('Connection','close');self.end_headers();self.wfile.write(raw);self.close_connection=True
+            self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Length',str(len(raw)));self.send_header('Connection','close');
+            if status==405:self.send_header('Allow','POST')
+            self.end_headers();self.wfile.write(raw);self.close_connection=True
+        def do_GET(self):self.send_json(405 if self.path in {'/mcp','/query'} else 404,{'error':'method_not_allowed'})
+        do_DELETE=do_GET
         def do_POST(self):
             try:
                 if self.headers.get('Origin'):return self.send_json(403,{'error':'browser_origin_not_allowed'})
@@ -71,6 +75,8 @@ def server(gateway,host='127.0.0.1',port=8766):
         def __init__(self,*args,**kwargs):
             import threading
             self.slots=threading.BoundedSemaphore(16);super().__init__(*args,**kwargs)
+        def get_request(self):
+            connection,address=super().get_request();connection.settimeout(15);return connection,address
         def process_request(self,request,address):
             if not self.slots.acquire(False):request.close();return
             try:super().process_request(request,address)

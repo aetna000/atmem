@@ -1,6 +1,7 @@
 """Bounded provider connections. Callers cannot supply URLs, SQL or namespaces."""
 from __future__ import annotations
 import json
+import re
 from pathlib import Path
 import sqlite3
 import time
@@ -19,7 +20,7 @@ def validate_connection(value):
     namespace=value.get('namespace')
     if not isinstance(namespace,str) or not namespace or len(namespace)>128 or any(ord(c)<32 for c in namespace) or namespace=='*':
         raise ValueError('a fixed source namespace is required')
-    if value['connector']=='supermemory' and (len(namespace)>100 or not all(c.isalnum() or c in '-_' for c in namespace)):
+    if value['connector']=='supermemory' and not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',namespace):
         raise ValueError('invalid Supermemory container tag')
     if value['connector'] in {'http','atmem-remote'}:
         parsed=urlsplit(value.get('endpoint',''))
@@ -37,15 +38,27 @@ def validate_connection(value):
 def _credential(config):
     from atmem.gateway.registry import read_private
     value=read_private(config['credential_file']).get('api_key') if config.get('credential_file') else None
-    if value is not None and (not isinstance(value,str) or not value or '\n' in value or '\r' in value):raise ValueError('invalid provider credential')
+    if value is not None and (not isinstance(value,str) or not value or len(value)>4096 or not re.fullmatch(r'[!-~]+',value)):raise ValueError('invalid provider credential')
     return value
 
 
 def http_json(url,body,headers):
-    request=Request(url,data=json.dumps(body).encode('utf-8'),headers={'Content-Type':'application/json',**headers},method='POST')
+    request=Request(url,data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Content-Type':'application/json',**headers},method='POST')
     try:
-        with build_opener(NoRedirect).open(request,timeout=10) as response:raw=response.read(262145)
-        if len(raw)>262144:raise ValueError('provider response exceeds 256 KiB')
+        deadline=time.monotonic()+10
+        with build_opener(NoRedirect).open(request,timeout=10) as response:
+            chunks=[];size=0
+            while True:
+                remaining=deadline-time.monotonic()
+                if remaining<=0:raise TimeoutError('provider deadline')
+                sock=getattr(getattr(getattr(response,'fp',None),'raw',None),'_sock',None)
+                if sock is not None:sock.settimeout(remaining)
+                chunk=response.read1(min(8192,262145-size))
+                if not chunk:break
+                size+=len(chunk)
+                if size>262144:raise ValueError('provider response exceeds 256 KiB')
+                chunks.append(chunk)
+            raw=b''.join(chunks)
         return json.loads(raw)
     except Exception:
         # Provider errors can contain credentials, query content or internal URLs.
