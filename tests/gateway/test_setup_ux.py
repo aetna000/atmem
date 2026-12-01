@@ -66,5 +66,11 @@ def test_gateway_config_merges_without_leaking_or_overwriting_credentials(tmp_pa
     result=json.loads(capsys.readouterr().out)
     assert 'atmem-context' in result['mcpServers'] and key not in json.dumps(result)
     assert json.loads(host.read_text())['mcpServers']['unrelated']['command']=='keep-me'
+    upgraded=[value.replace('http://127.0.0.1:8766','https://managed.example.com') for value in args]
+    assert main(upgraded)==0
+    capsys.readouterr()
+    servers=json.loads(host.read_text())['mcpServers']
+    assert list(servers)==['unrelated','atmem-context']
+    assert 'https://managed.example.com' in servers['atmem-context']['args']
     before=path.read_bytes();assert main([*args[:-1],str(path)])==2
     assert path.read_bytes()==before
