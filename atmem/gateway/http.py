@@ -3,6 +3,7 @@ import json
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit
 from urllib.request import Request,build_opener
+from urllib.error import HTTPError
 from atmem.governance.client import NoRedirect,load_connection
 from atmem.gateway.mcp import GatewayMCPServer
 
@@ -20,6 +21,9 @@ class RemoteGatewayClient:
             with build_opener(NoRedirect).open(request,timeout=20) as response:raw=response.read(262145)
             if len(raw)>262144:raise ValueError('gateway response too large')
             return json.loads(raw)['result']
+        except HTTPError as error:
+            if error.code in {401,403}:raise PermissionError('gateway access denied') from None
+            raise RuntimeError('gateway request failed; verify access, subscription and source health') from None
         except Exception:raise RuntimeError('gateway request failed; verify access, subscription and source health') from None
     def list(self):return self.request({'operation':'list'})
     def query(self,source_id,operation,text):return self.request({'source_id':source_id,'operation':operation,'text':text})

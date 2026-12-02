@@ -19,7 +19,7 @@ def main(argv=None):
         if name=='register':command.add_argument('--file',required=True,help='Source metadata JSON, not provider credentials')
         if name=='remove':command.add_argument('--source',required=True)
     connect=sub.add_parser('connect',help='Connect an operator-owned source to a self-hosted gateway');connect.add_argument('--config',required=True);connect.add_argument('--source',required=True);connect.add_argument('--connection-file',required=True)
-    serve=sub.add_parser('serve',help='Serve authenticated source API and MCP on user infrastructure');serve.add_argument('--config',required=True);serve.add_argument('--host',default='127.0.0.1');serve.add_argument('--port',type=int,default=8766);serve.add_argument('--tls-cert');serve.add_argument('--tls-key')
+    serve=sub.add_parser('serve',help='Serve authenticated source API and MCP on user infrastructure');serve.add_argument('--config',required=True);serve.add_argument('--host',default='127.0.0.1');serve.add_argument('--port',type=int,default=8766);serve.add_argument('--api-base',default='https://atmem.ai/api/governance',help='Governance control-plane URL; HTTPS or explicit loopback HTTP');serve.add_argument('--tls-cert');serve.add_argument('--tls-key')
     config=sub.add_parser('mcp-config',help='Generate or merge a secret-free gateway MCP host entry');config.add_argument('--endpoint',required=True);config.add_argument('--credential-file',required=True);config.add_argument('--host-config')
     for name in ('mcp','read','write','sources'):
         command=sub.add_parser(name);command.add_argument('--endpoint',required=True,help='Self-hosted or managed gateway base URL');command.add_argument('--credential-file')
@@ -73,7 +73,7 @@ def main(argv=None):
             from atmem.gateway.http import server
             if bool(args.tls_cert)!=bool(args.tls_key):raise ValueError('TLS certificate and key are required together')
             if args.host not in {'127.0.0.1','localhost'} and not args.tls_cert:raise ValueError('remote listeners require TLS; use loopback behind a trusted TLS proxy')
-            http=server(SourceGateway(SourceRegistry(args.config)),args.host,args.port)
+            http=server(SourceGateway(SourceRegistry(args.config),api_base=args.api_base),args.host,args.port)
             if args.tls_cert:
                 context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.minimum_version=ssl.TLSVersion.TLSv1_2;context.load_cert_chain(args.tls_cert,args.tls_key);http.socket=context.wrap_socket(http.socket,server_side=True)
             print('AtMem source gateway listening; credentials and source content are not logged.',file=sys.stderr,flush=True)
