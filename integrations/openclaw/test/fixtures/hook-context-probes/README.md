@@ -93,3 +93,19 @@ Compared with 2026.11.11, the version is the only change: hook bindings, fields
 and optionality are identical. The declaration-only compatibility test passes.
 Native permission/version allowlists are unchanged; this does not establish
 new native takeover authorization or a live host outcome.
+
+## OpenClaw 2026.11.13 review — 2026-12-02
+
+Source: [CI run 46651667814](https://github.com/aetna000/atmem/actions/runs/46651667814),
+artifact `openclaw-declaration-review-2026.11.13`. Its archive provenance matches
+the independently read official npm registry integrity:
+
+`sha512-OILKeVkIL4DREGf+s2abDV3Mv9oz3HdBrqXyAq+X66//3R3mFsl3KVQGIi29yYyc/RJppwj3mLB4Y1Q2dEuJEA==`
+
+The complete captured hook/context bindings, property names, field types and
+optionality are identical to the reviewed 2026.11.12 probe; only the version
+changed. No task identity or new authority is introduced. This is a declaration
+probe only, not installed-runtime qualification or an expansion of native
+authorization. Missing identity/owner values must still fail closed.
+
+Snapshot SHA-256: `70b702f84bca61bc57a77d5b31dfef319f1d8554dc2c1279b2affedd4f43d3ea`.
