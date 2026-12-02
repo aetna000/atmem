@@ -403,6 +403,9 @@ def _run_workspace_cli(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == 'gateway':
+        from atmem.gateway.cli import main as gateway_main
+        raise SystemExit(gateway_main(sys.argv[2:]))
     # The new opt-in path requires an explicit existing evidence store and never
     # opens the ordinary memory database as a side effect of discovery.
     if len(sys.argv) > 1 and sys.argv[1] == "rag":
@@ -461,6 +464,8 @@ Run `atmem COMMAND --help` for command-specific examples.""",
     setup_parser.add_argument("--json", action="store_true")
     setup_parser.add_argument("--quiet", action="store_true", help="Suppress human progress on stderr")
 
+
+    subparsers.add_parser('gateway', help='Connect knowledge sources and govern agent access; self-hosted or managed')
 
     status_parser = subparsers.add_parser(
         "status", help="Show installed companions, local dashboards and setup steps"

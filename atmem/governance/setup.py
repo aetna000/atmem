@@ -61,7 +61,14 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
                 and (expected_args[2:3]==['mcp'] or
                      existing_args[2:4]==expected_args[2:4]==['workspace','mcp'])
             )
-            if selected in servers and servers[selected]!=value and not managed_same_home:
+            managed_same_gateway=(
+                isinstance(existing_args,list) and isinstance(expected_args,list)
+                and existing_args[:4]==expected_args[:4]==['-m','atmem.cli','gateway','mcp']
+                and len(existing_args)>=8 and len(expected_args)>=8
+                and existing_args[-2:]==expected_args[-2:]
+                and expected_args[-2]=='--credential-file'
+            )
+            if selected in servers and servers[selected]!=value and not (managed_same_home or managed_same_gateway):
                 selected=name+'-'+hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()[:8]
                 if selected in servers and servers[selected]!=value:
                     raise ValueError('MCP server name conflict; choose a separate host configuration')

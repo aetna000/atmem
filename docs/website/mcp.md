@@ -66,7 +66,7 @@ and represents the `atmem mcp`, `--db` and `--subject` launch options. A client
 with `uvx` can launch the pinned release as:
 
 ```sh
-uvx atmem==2.3.19 mcp --db /your/project/atmem.db --subject project:shared
+uvx atmem==2.4.0 mcp --db /your/project/atmem.db --subject project:shared
 ```
 
 For a governed workspace, first use `atmem setup` with the owner's setup key

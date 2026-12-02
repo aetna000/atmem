@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.3.19",
+  "version": "2.4.0",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.4.0",
+      "title": "AtMem 2.4.0 \u2014 Governed sources for multiple agents",
+      "source": "docs/releases/v2.4.0.md"
+    },
     {
       "slug": "releases/2.3.19",
       "title": "AtMem 2.3.19 \u2014 Visible setup and workspace recovery",
@@ -420,6 +425,11 @@
       "slug": "getting-started/upgrades",
       "title": "Upgrade, compatibility and support plan",
       "source": "docs/upgrade-and-support.md"
+    },
+    {
+      "slug": "reference/source-gateway",
+      "title": "Source gateway and per-agent access",
+      "source": "docs/source-gateway.md"
     }
   ],
   "assets": [

@@ -33,7 +33,7 @@ def test_administration_profile_exposes_only_management_and_never_opens_memory(t
     monkeypatch.setattr(admin,'workspace_operation',lambda **args:called.append(args) or {'ok':True})
     server=AdministrationMCPServer(str(tmp_path/'bound-private-credential.json'))
     listed=server.handle({'jsonrpc':'2.0','id':1,'method':'tools/list'})
-    assert [tool['name'] for tool in listed['result']['tools']]==['governance_workspace']
+    assert [tool['name'] for tool in listed['result']['tools']]==['governance_workspace','governance_sources','governance_gateway']
     assert 'file' not in listed['result']['tools'][0]['inputSchema']['properties']
     denied=server.handle({'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'memory_remember','arguments':{'message':'must not be stored'}}})
     assert denied['error']['code']==-32602 and not list(tmp_path.iterdir())
