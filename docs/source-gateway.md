@@ -4,10 +4,10 @@ AtMem.ai is the control panel. AtMem is the gateway between agents and existing
 RAG, databases and memory services. Connect sources once; issue each agent its
 own AtMem key and explicitly grant source read/write operations.
 
-This guide describes the source-gateway implementation in this source branch.
-These commands are not included in the published AtMem 2.3.18 package. Deploy the
-matching governance API and publish the corresponding package before onboarding
-production users. A source registration is not proof of a working connection.
+The source gateway requires AtMem 2.4.0 or later. Install or upgrade it with
+`python -m pip install --upgrade atmem`. AtMem.ai maintains the source registry,
+agent identities and access rules. Registering a source defines its metadata and
+grants; connect it and test a permitted read to verify the connection.
 
 ## Where things run
 
