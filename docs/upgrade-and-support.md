@@ -46,7 +46,7 @@ that cache window.
 
 ## Release support
 
-AtMem 2.3.19 pairs with AtBot 0.1.3 and the OpenClaw bridge 2.3.19. Persisted-data
+AtMem 2.4.0 pairs with AtBot 0.1.3 and the OpenClaw bridge 2.4.0. Persisted-data
 upgrade checks cover 2.3.12 stable and 2.3.11b1. Select a compatible version for
 each host/provider and preserve the supported backup path when updating agents.
 
