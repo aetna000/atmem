@@ -24,7 +24,7 @@ class SetupProgress:
             self.phase=phase;self._write(MESSAGES.get(phase,'Working on setup'))
     def _heartbeat(self):
         while not self.stopped.wait(self.interval):
-            with self.lock:self._write(MESSAGES.get(self.phase,'Working on setup')+' — still working')
+            with self.lock:self._write(MESSAGES.get(self.phase,'Working on setup')+' - still working')
     def __enter__(self):
         self('authenticate');self.thread=threading.Thread(target=self._heartbeat,daemon=True);self.thread.start();return self
     def __exit__(self,*_):self.stopped.set();self.thread.join()
