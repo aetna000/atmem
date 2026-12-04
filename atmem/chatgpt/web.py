@@ -17,6 +17,7 @@ from starlette.responses import HTMLResponse,RedirectResponse,JSONResponse,Plain
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from .auth import CODEX_CLIENT_ID
+from .account_api import install_account_api, json_fields, preflight, site_method
 from .config import BROWSER_SESSION_SECONDS,BROWSER_RECHECK_SECONDS,LOGIN_WINDOW_SECONDS
 from .service import Denied
 from .repository import AccountClosed
@@ -58,11 +59,27 @@ class BoundaryMiddleware(BaseHTTPMiddleware):
         super().__init__(app);self.settings=settings;self.buckets=defaultdict(deque)
 
     async def dispatch(self,request,call_next):
+        method = site_method(request.url.path)
+        origin = request.headers.get('origin')
+        response = await self.checked(request, call_next, method, origin)
+        response.headers['Cache-Control']='no-store'
+        response.headers['X-Content-Type-Options']='nosniff'
+        if method:
+            response.headers['Vary'] = 'Origin'
+            if request.headers.getlist('origin') == [self.settings.site_origin]:
+                response.headers['Access-Control-Allow-Origin'] = origin
+        return response
+
+    async def checked(self, request, call_next, method, origin):
         # Ignore spoofable Forwarded/X-Forwarded-For for identity/security.
         if request.url.netloc != self.settings.issuer.split('://',1)[1]:
             return JSONResponse({"error":"invalid_host"},status_code=421)
-        origin=request.headers.get('origin')
-        if request.method in {'POST','DELETE','PUT','PATCH'} and origin and origin!=self.settings.issuer:
+        if method:
+            if (request.headers.getlist('origin') != [self.settings.site_origin] or request.method not in {method, 'OPTIONS'}
+                    or 'cookie' in request.headers):
+                code = 'sign_in_rejected' if request.url.path == '/api/sign-in' else 'origin_rejected'
+                return JSONResponse({'error': code}, 403)
+        elif request.method in {'POST','DELETE','PUT','PATCH'} and origin and origin!=self.settings.issuer:
             return JSONResponse({"error":"origin_rejected"},status_code=403)
         account_email=request.method=='POST' and request.url.path in {'/register','/verify-email','/reset-password'}
         key=(request.client.host if request.client else 'unknown','account-email' if account_email else 'general')
@@ -75,21 +92,30 @@ class BoundaryMiddleware(BaseHTTPMiddleware):
         bucket.append(now)
         try:
             if int(request.headers.get('content-length','0'))>32768:
-                return JSONResponse({"error":"request_too_large"},status_code=413)
+                return self.too_large(request, method)
         except ValueError:
             return JSONResponse({"error":"invalid_content_length"},status_code=400)
         try:
+            if method and request.method == 'OPTIONS':
+                return preflight(request, method)
             response=await call_next(request)
         except Exception:
             return JSONResponse({"error":"backend_unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
-        response.headers['Cache-Control']='no-store'
-        response.headers['X-Content-Type-Options']='nosniff'
+        if method and response.status_code == 413:
+            return self.too_large(request, method)
         return response
+
+    @staticmethod
+    def too_large(request, method):
+        if request.url.path == '/api/sign-in':
+            return JSONResponse({'error': 'sign_in_rejected'}, 403)
+        return JSONResponse({'error': 'request_too_large'}, 400 if method else 413)
 
 
 def install_routes(mcp,settings,repository,provider,identity,service):
     from .team_tools import register
     register(mcp, settings, repository)
+    install_account_api(mcp, settings, repository, service)
     def csrf_form(request):
         # Visiting recovery in another tab must not invalidate the sign-in form.
         token=request.session.setdefault('csrf',secrets.token_urlsafe(32))
@@ -120,12 +146,16 @@ def install_routes(mcp,settings,repository,provider,identity,service):
             repository.put_control('browser',session_id,saved)
             return saved
         person=await identity.sign_in(str(form.get('email','')),str(form.get('password','')))
+        return save_browser(request, person)
+
+    def save_browser(request, person):
         previous=request.session.get('human_session')
         if previous:repository.consume_control('browser',previous)
         session_id=secrets.token_urlsafe(32)
         saved={'subject':person['subject'],'email':person['email'],'identity':person['refresh_token'],
                'checked_at':time.time(),'expires_at':time.time()+BROWSER_SESSION_SECONDS}
         repository.put_control('browser',session_id,saved)
+        request.session.clear()
         request.session['human_session']=session_id
         return saved
 
@@ -134,6 +164,94 @@ def install_routes(mcp,settings,repository,provider,identity,service):
 
     def credentials():
         return '<label>Email <input type="email" name="email" required autocomplete="username" maxlength="254"></label><label>Password <input type="password" name="password" required autocomplete="current-password" maxlength="256"></label>'
+
+    def social_link(kind, identifier=''):
+        suffix = '&amp;id=' + html.escape(quote(identifier, safe='')) if identifier else ''
+        return f'<a class="social" href="/sign-in/start?next={kind}{suffix}">Continue with Google or X</a>'
+
+    def deletion_proof(request, person, expires):
+        proof_id = secrets.token_urlsafe(32)
+        marker = repository._doc('account', person['subject']).get(timeout=5, retry=None)
+        if marker.exists:
+            proof_id = marker.to_dict()['deletion_id']
+        repository.put_control('account-deletion', proof_id, {
+            'subject': person['subject'], 'email': person['email'], 'id_token': person['id_token'], 'expires_at': expires})
+        request.session['account_deletion'] = proof_id
+
+    @mcp.custom_route('/sign-in/start', methods=['GET'])
+    async def handoff_start(request):
+        kind = request.query_params.get('next')
+        identifier = request.query_params.get('id')
+        if kind in {'login', 'delete'}:
+            valid = identifier is None
+        elif kind == 'approve':
+            valid = re.fullmatch(r'act_[0-9a-f]{32}', identifier or '')
+        elif kind == 'connect':
+            valid = re.fullmatch(r'[A-Za-z0-9_-]{43}', identifier or '') and repository.get_control('authorize', identifier)
+        else:
+            valid = False
+        if not valid:
+            return page('Sign-in request unavailable', 'Open a fresh sign-in link.', 400)
+        state = secrets.token_urlsafe(32)
+        repository.put_control('handoff', state, {'next': kind, 'id': identifier,
+                               'expires_at': time.time() + LOGIN_WINDOW_SECONDS})
+        request.session['handoff'] = state
+        fresh = '?fresh=1' if kind == 'delete' else ''
+        return RedirectResponse(settings.site_origin + '/connect-memory' + fresh + '#' + state,
+                                303, headers={'Referrer-Policy': 'no-referrer'})
+
+    @mcp.custom_route('/api/sign-in', methods=['POST'])
+    async def handoff_exchange(request):
+        try:
+            data = await json_fields(request, 'state', 'refresh_token')
+            state, token = data['state'], data['refresh_token']
+            if not re.fullmatch(r'[A-Za-z0-9_-]{43}', state) or not 1 <= len(token) <= 16384:
+                raise Denied('invalid_request')
+        except Denied:
+            return JSONResponse({'error': 'sign_in_rejected'}, 403)
+        pending = repository.get_control('handoff', state)
+        if not pending:
+            return JSONResponse({'error': 'sign_in_expired'}, 410)
+        try:
+            person = await identity.exchange_identity(token)
+            if not repository.claim_account_request(person['subject']):
+                return JSONResponse({'error': 'rate_limited'}, 429, headers={'Retry-After': '60'})
+            if pending['next'] != 'delete':
+                person.pop('id_token')
+            receipt = secrets.token_urlsafe(32)
+            saved = person | {'state': state, 'next': pending['next'], 'id': pending['id'], 'expires_at': time.time() + 120}
+            if not repository.exchange_control('handoff', state, pending, person['subject'], 'handoff-receipt', receipt, saved):
+                return JSONResponse({'error': 'sign_in_expired'}, 410)
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code == 429:
+                return JSONResponse({'error': 'rate_limited'}, 429, headers={'Retry-After': '60'})
+            raise
+        except (ValueError, AccountClosed):
+            return JSONResponse({'error': 'sign_in_rejected'}, 403)
+        return JSONResponse({'return_url': settings.issuer + '/sign-in/return?receipt=' + receipt})
+
+    @mcp.custom_route('/sign-in/return', methods=['GET'])
+    async def handoff_return(request):
+        receipt = request.query_params.get('receipt', '')
+        try:
+            person = repository.consume_control('handoff-receipt', receipt) if re.fullmatch(r'[A-Za-z0-9_-]{43}', receipt) else None
+            if not person or not secrets.compare_digest(person['state'], request.session.get('handoff', '')):
+                raise Denied('sign_in_rejected')
+            kind = person['next']
+            if kind == 'delete':
+                previous = remembered(request)
+                if (not 0 <= time.time() - person['auth_time'] < 300 or
+                        (previous and previous['subject'] != person['subject'])):
+                    raise Denied('fresh_sign_in_required')
+            save_browser(request, person)
+            if kind == 'delete':
+                deletion_proof(request, person, person['auth_time'] + 300)
+            path = {'login': '/login', 'delete': '/account/delete'}.get(kind)
+            if path is None:
+                path = '/' + kind + '/' + person['id']
+            return RedirectResponse(settings.issuer + path, 303, headers={'Referrer-Policy': 'no-referrer'})
+        except (Denied, AccountClosed):
+            return page('Sign-in request unavailable', 'Start sign-in again in this browser.', 403)
 
     def account_links(nonce=''):
         suffix='?request='+nonce if nonce else ''
@@ -169,7 +287,7 @@ def install_routes(mcp,settings,repository,provider,identity,service):
             except httpx.HTTPError:
                 status=503;body='<p role="alert">Account sign-in is temporarily unavailable. Please try again.</p>'
         links=account_links() if settings.access_policy=='registered' else ''
-        return page('Sign in to AtMem',body+'<form method="post">'+csrf_form(request)+credentials()+'<button>Sign in</button></form>'+links,status)
+        return page('Sign in to AtMem',body+social_link('login')+'<p class="or">or use your email</p><form method="post">'+csrf_form(request)+credentials()+'<button>Sign in</button></form>'+links,status)
 
     @mcp.custom_route('/logout',methods=['POST'])
     async def logout(request:Request):
@@ -195,9 +313,9 @@ def install_routes(mcp,settings,repository,provider,identity,service):
                 receipt=repository.deletion_receipt(proof['subject'],proof_id)
                 if receipt and receipt['firebase_account_deleted']:
                     return page('Account deletion receipt','<pre>'+html.escape(json.dumps(receipt,indent=2))+'</pre>')
-                body='<p>Account: <strong>'+html.escape(proof.get('email',''))+'</strong></p><p>This deletes every personal and project memory in this AtMem Cloud account, including corrected versions, sources, audit data and pending actions. All plugin grants will be blocked immediately.</p><p>Your Firebase AtMem account will also be deleted. This does not delete your Google or ChatGPT account. Provider history, logs and ChatGPT copies are outside this deletion receipt. A non-content deletion fence remains to prevent resurrection.</p>'
+                body='<p>Account: <strong>'+html.escape(proof.get('email',''))+'</strong></p><p>This deletes every personal and project memory in this AtMem Cloud account, including corrected versions, sources, audit data and pending actions. All plugin grants will be blocked immediately.</p><p>Your AtMem sign-in will also be deleted, including for the atmem.ai dashboard. If you have a paid plan, cancel it in the dashboard first. This does not delete your Google or ChatGPT account. Provider history, logs and ChatGPT copies are outside this deletion receipt. A non-content deletion fence remains to prevent resurrection.</p>'
                 return page('Confirm account deletion',body+'<form method="post">'+csrf_form(request)+'<label><input type="checkbox" name="understood" value="yes" required> Delete my entire AtMem Cloud account and memory.</label><button name="decision" value="delete">Delete this entire account</button><button name="decision" value="cancel">Cancel</button></form>')
-            return page('Delete AtMem Cloud account','<p>Sign in again to preview account-wide deletion. No data is deleted at this step.</p><form method="post">'+csrf_form(request)+credentials()+'<button name="decision" value="preview">Sign in and preview deletion</button></form>')
+            return page('Delete AtMem Cloud account','<p>Sign in again to preview account-wide deletion. No data is deleted at this step.</p>'+social_link('delete')+'<p class="or">or use your email</p><form method="post">'+csrf_form(request)+credentials()+'<button name="decision" value="preview">Sign in and preview deletion</button></form>')
         try:
             form=await request.form();check_csrf(request,form)
             if form.get('decision')=='preview':
@@ -205,11 +323,7 @@ def install_routes(mcp,settings,repository,provider,identity,service):
                 current_id=request.session.get('human_session')
                 current=repository.get_control('browser',current_id) if current_id else None
                 if current and current['subject']!=identity_proof['subject']:raise Denied('wrong_account')
-                proof_id=secrets.token_urlsafe(32)
-                marker=repository._doc('account',identity_proof['subject']).get(timeout=5,retry=None)
-                if marker.exists:proof_id=marker.to_dict()['deletion_id']
-                repository.put_control('account-deletion',proof_id,{'subject':identity_proof['subject'],'email':identity_proof['email'],'id_token':identity_proof['id_token'],'expires_at':time.time()+300})
-                request.session['account_deletion']=proof_id
+                deletion_proof(request, identity_proof, time.time()+300)
                 return RedirectResponse(settings.issuer+'/account/delete',status_code=303)
             if not proof:raise Denied('fresh_deletion_preview_required')
             if form.get('decision')=='cancel':
@@ -280,7 +394,7 @@ def install_routes(mcp,settings,repository,provider,identity,service):
                             native=native,script='' if native else WEB_CONSENT_SCRIPT)
             body = (f'<section id="login"><p>Sign in to use your saved memories in {client}.</p>'
                     f'<div class="scope">{permissions}<br>Each change needs your separate approval.</div>'
-                    f'<form method="post"{attribute}>'+csrf_form(request)+credentials()
+                    +social_link('connect',nonce)+f'<p class="or">or use your email</p><form method="post"{attribute}>'+csrf_form(request)+credentials()
                     +'<div class="controls"><button name="decision" value="approve">Sign in and allow</button>'
                     '<button name="decision" value="deny" formnovalidate>Cancel</button></div></form>'+links+'</section>'
                     '<p id="feedback" role="alert"></p>'
@@ -393,7 +507,7 @@ def install_routes(mcp,settings,repository,provider,identity,service):
                 return page('Review AtMem operation',body)
             except Denied as error:
                 if str(error)!='human_sign_in_required':return page('Operation unavailable','The operation is expired or belongs to a different account.',404)
-                return page('Sign in to review','<p>Sign in before viewing or approving the proposed operation.</p><form method="post">'+csrf_form(request)+credentials()+'<button name="decision" value="preview">Sign in and preview</button></form>')
+                return page('Sign in to review','<p>Sign in before viewing or approving the proposed operation.</p>'+social_link('approve',action_id)+'<p class="or">or use your email</p><form method="post">'+csrf_form(request)+credentials()+'<button name="decision" value="preview">Sign in and preview</button></form>')
         try:
             form=await request.form();check_csrf(request,form)
             account=await browser_user(request,form)

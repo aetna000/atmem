@@ -60,13 +60,15 @@ class FirebaseIdentity:
     def _bound_identity(self, response) -> tuple[str, dict]:
         if response.status_code != 200:
             raise ValueError("sign_in_rejected")
-        uid = response.json().get("localId")
+        return self._bound_claims(response.json().get("localId"), response.json().get("idToken"))
+
+    def _bound_claims(self, uid, id_token) -> tuple[str, dict]:
         if not isinstance(uid, str) or not uid or len(uid)>128:
             raise ValueError("sign_in_rejected")
         # Trusted direct Firebase response, never a client-supplied JWT. This
         # project binding is not a general-purpose unsigned JWT verifier.
         try:
-            encoded=response.json()["idToken"].split(".")[1]
+            encoded=id_token.split(".")[1]
             claims=json.loads(base64.urlsafe_b64decode(encoded+"="*(-len(encoded)%4)))
             if claims.get("aud")!=self.settings.project or claims.get("iss")!="https://securetoken.google.com/"+self.settings.project or claims.get("sub")!=uid or claims.get("exp",0)<=time.time():
                 raise ValueError("identity_project_mismatch")
@@ -108,6 +110,12 @@ class FirebaseIdentity:
         """
         if self.settings.access_policy != 'registered':return refresh_token
         if not refresh_token:raise ValueError('firebase_reauthentication_required')
+        identity = await self.exchange_identity(refresh_token)
+        if identity['subject'] != account:
+            raise ValueError('firebase_reauthentication_required')
+        return identity['refresh_token']
+
+    async def exchange_identity(self, refresh_token: str) -> dict:
         if self.settings.emulator:
             import os
             url='http://'+os.environ['FIREBASE_AUTH_EMULATOR_HOST']+'/securetoken.googleapis.com/v1/token'
@@ -119,10 +127,15 @@ class FirebaseIdentity:
         if response.status_code!=200:raise ValueError('firebase_reauthentication_required')
         value=response.json()
         # Same trusted-response/project checks as initial sign-in.
-        from types import SimpleNamespace
-        uid,claims=self._bound_identity(SimpleNamespace(status_code=200,json=lambda:{'localId':value.get('user_id'),'idToken':value.get('id_token')}))
-        if uid!=account or claims.get('email_verified') is not True:raise ValueError('firebase_reauthentication_required')
-        return value['refresh_token']
+        uid, claims = self._bound_claims(value.get('user_id'), value.get('id_token'))
+        provider = claims.get('firebase', {}).get('sign_in_provider')
+        if not self.settings.permits_account(uid) or (
+            claims.get('email_verified') is not True and provider not in {'google.com', 'twitter.com'}
+        ):
+            raise ValueError('firebase_reauthentication_required')
+        return {'subject': uid, 'email': claims.get('email') or claims.get('name') or 'AtMem user',
+                'id_token': value['id_token'], 'refresh_token': value['refresh_token'],
+                'auth_time': claims.get('auth_time', 0)}
 
     async def register(self, email: str, password: str) -> None:
         if self.settings.access_policy != "registered":
@@ -284,7 +297,7 @@ class OAuthProvider:
             raise TokenError(error="invalid_target",error_description="wrong resource")
         grant_id = secrets.token_urlsafe(32)
         self.repository.put_control("grant", grant_id, {"subject":account,"client_id":client_id,"revoked":False,
-            "identity":identity,"connected_at":int(time.time()),"expires_at":time.time()+CONNECTION_IDLE_SECONDS})
+            "identity":identity,"scopes":scopes,"connected_at":int(time.time()),"expires_at":time.time()+CONNECTION_IDLE_SECONDS})
         pair, rows = self._tokens({"client_id":client_id,"subject":account,"scopes":scopes,"resource":resource,"grant_id":grant_id})
         for row in rows:
             self.repository.put_control(*row)

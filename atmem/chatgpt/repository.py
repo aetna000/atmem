@@ -76,13 +76,10 @@ class Repository:
         return value
 
     def put_control(self, kind: str, key: str, value: dict[str, Any]) -> None:
-        document={"envelope": self.seal(kind + ":" + key, json.dumps(value, separators=(",", ":")).encode()),"kind":"control","control_type":kind}
-        if "expires_at" in value:
-            document["expires_at"]=datetime.fromtimestamp(value["expires_at"],timezone.utc)
+        document = self._control_row(kind, key, value)
         account=value.get('subject') or (key if kind=='firebase-identity' else None)
         if not account:
             self._doc(kind,key).set(document);return
-        document['account']=self.settings.opaque_id('account-controls',account)
         @firestore.transactional
         def save(transaction):
             if kind=='account-deletion':
@@ -137,10 +134,51 @@ class Repository:
         return consume(self.client.transaction(max_attempts=3))
 
     def _control_row(self, kind: str, key: str, value: dict[str, Any]) -> dict[str, Any]:
-        return {"envelope": self.seal(kind + ":" + key, json.dumps(value, separators=(",", ":")).encode()),
-                "kind": "control", "control_type": kind,
-                "account": self.settings.opaque_id("account-controls", value["subject"]),
-                "expires_at": datetime.fromtimestamp(value["expires_at"], timezone.utc)}
+        row = {"envelope": self.seal(kind + ":" + key, json.dumps(value, separators=(",", ":")).encode()),
+               "kind": "control", "control_type": kind}
+        account = value.get("subject") or (key if kind == "firebase-identity" else None)
+        if account:
+            row["account"] = self.settings.opaque_id("account-controls", account)
+        if "expires_at" in value:
+            row["expires_at"] = datetime.fromtimestamp(value["expires_at"], timezone.utc)
+        if kind == "grant":
+            public_id = self.settings.opaque_id("grant", key)
+            row["locator"] = self.seal("app:" + account + ":" + public_id, key.encode())
+        return row
+
+    def _account_grant(self, account, doc):
+        row = doc.to_dict()
+        if (row.get("control_type") != "grant" or not row.get("locator") or
+                row.get("account") != self.settings.opaque_id("account-controls", account)):
+            return None
+        key = self.open("app:" + account + ":" + doc.id, row["locator"]).decode()
+        grant = json.loads(self.open("grant:" + key, row["envelope"]))
+        if grant["subject"] == account:
+            return key, grant
+        return None
+
+    def live_grants(self, account):
+        from google.cloud.firestore_v1.base_query import FieldFilter
+        query = self.root.where(filter=FieldFilter("account", "==", self.settings.opaque_id("account-controls", account)))
+        for doc in query.stream():
+            entry = self._account_grant(account, doc)
+            if entry and not entry[1]["revoked"] and entry[1]["expires_at"] > time.time():
+                yield doc.id, entry[1]
+
+    def disconnect(self, account, public_id):
+        doc = self.root.document(public_id)
+        @firestore.transactional
+        def revoke(transaction):
+            self.assert_active(account, transaction)
+            snapshot = doc.get(transaction=transaction, timeout=5, retry=None)
+            entry = self._account_grant(account, snapshot) if snapshot.exists else None
+            if not entry:
+                return False
+            key, grant = entry
+            if not grant["revoked"]:
+                transaction.set(doc, self._control_row("grant", key, grant | {"revoked": True}))
+            return True
+        return revoke(self.client.transaction(max_attempts=3))
 
     def rotate_refresh(self, token: str, grant_id: str, scopes: list[str], pair: dict[str, Any],
                        rows: list[tuple[str, str, dict[str, Any]]], renewal: dict[str, Any]) -> dict[str, Any] | None:
@@ -167,7 +205,8 @@ class Repository:
                 return replacement["pair"] if replacement["scopes"] == scopes else None
             for kind, key, issued in rows:
                 transaction.set(self._doc(kind, key), self._control_row(kind, key, issued))
-            transaction.set(grant, self._control_row("grant", grant_id, connection | renewal))
+            updated = connection | renewal | {"renewed_at": int(now), "scopes": connection.get("scopes", value["scopes"])}
+            transaction.set(grant, self._control_row("grant", grant_id, updated))
             transaction.set(old, self._control_row("refresh", token, value | {
                 "replacement": {"pair": pair, "scopes": scopes}, "expires_at": int(now) + REFRESH_RETRY_SECONDS}))
             return pair
@@ -176,28 +215,26 @@ class Repository:
     def complete_authorization(self, nonce: str, expected: dict[str, Any], account: str,
                                code: str | None, payload: dict[str, Any] | None) -> bool:
         """Consume consent and persist its code in one commit, or leave both unchanged."""
-        source = self._doc("authorize", nonce)
+        return self.exchange_control("authorize", nonce, expected, account, "code", code, payload)
+
+    def exchange_control(self, source_kind, nonce, expected, account, target_kind, key, payload):
+        source = self._doc(source_kind, nonce)
         replacement = None
-        if code is not None:
+        if key is not None:
             if payload is None or payload.get("subject") != account:
                 raise ValueError("authorization_subject_mismatch")
-            replacement = {
-                "envelope": self.seal("code:" + code, json.dumps(payload, separators=(",", ":")).encode()),
-                "kind": "control", "control_type": "code",
-                "account": self.settings.opaque_id("account-controls", account),
-                "expires_at": datetime.fromtimestamp(payload["expires_at"], timezone.utc),
-            }
+            replacement = self._control_row(target_kind, key, payload)
         @firestore.transactional
         def complete(transaction):
             row = source.get(transaction=transaction, timeout=5, retry=None)
             if not row.exists:
                 return False
-            pending = json.loads(self.open("authorize:" + nonce, row.to_dict()["envelope"]))
+            pending = json.loads(self.open(source_kind + ":" + nonce, row.to_dict()["envelope"]))
             if pending != expected or pending["expires_at"] <= time.time():
                 return False
-            if code is not None:
+            if key is not None:
                 self.assert_active(account, transaction)
-                transaction.set(self._doc("code", code), replacement)
+                transaction.set(self._doc(target_kind, key), replacement)
             transaction.delete(source)
             return True
         return complete(self.client.transaction(max_attempts=3))

@@ -27,8 +27,13 @@ sequenceDiagram
   M-->>C: Record IDs and durable/native receipts
 ```
 
-ChatGPT is the only product UI. The sign-in, OAuth consent and exact-operation
-approval pages are required authentication controls, not an app dashboard.
+The service hosts OAuth consent and approval pages. Its account API also serves
+the atmem.ai dashboard. For Google or X, the site exchanges a Firebase refresh
+token and 15-minute state for a two-minute receipt. Returning to the service
+consumes the receipt and matches its state to the initiating browser's signed
+cookie. The service accepts verified email or a Google/X provider claim from
+the project-bound token exchange. A deletion proof requires authentication
+within the preceding five minutes and a separate confirmation.
 No chat history or model output is captured in the background.
 
 ## Storage and encryption
@@ -51,7 +56,11 @@ returns its persisted result instead of duplicating memory. Old chunks are
 removed separately after CAS; cleanup failure is reported, not hidden.
 
 This is a bounded first cloud backend, **not native Firestore indexed retrieval**.
-Reads that audit also produce a new snapshot. Conflicting reads/writes may need
+Reads that audit also produce a new snapshot. The dashboard reads an existing
+generation without publishing a snapshot or initializing an absent household.
+A decision binds the preview fingerprint and leaves the commit to the app.
+Dashboard forgetting records the dashboard actor in the native deletion audit.
+Conflicting reads/writes may need
 retry, and Firestore cost grows with snapshot size. There are no production
 latency/scale/availability claims. No vector service, remote embedding provider
 or LLM call is required; auto-vectors are disabled for this surface. No ephemeral
@@ -75,6 +84,7 @@ The default local AtMem installation is not silently converted to encryption.
 | approve/cancel | Independently authenticated human browser | Same UID, CSRF, exact preview and expiry |
 | commit save/correct/project | OAuth memory:write + read | Same immutable approved operation; current revision |
 | commit delete | OAuth memory:delete + read | Same immutable approved operation; current revision |
+| Dashboard account API | Project-bound Firebase ID token, exact site origin, per-account quota | Read own scopes, decide exact intent, forget a versioned record or disconnect an owned app |
 | Server DB access | Dedicated service IAM | No browser/client Firestore access |
 | Reviewer | Dedicated synthetic account | No owner/other-user data |
 
@@ -111,9 +121,9 @@ ChatGPT accessibility/confirmation testing remain separate release gates.
 
 ## Registered Firebase accounts
 The source default remains invited; the current cloud configuration uses registered mode. `access_policy=registered` enables
-registration only within a live OAuth connection request. Firebase creates the
-account and sends verification; the service does not grant an OAuth code until
-Firebase's trusted sign-in response confirms the email is verified. Registration
+password registration through the account and connection pages. Firebase creates
+the account and sends verification. Password sign-in requires a verified email
+in registered mode. Federated sign-in also accepts Google and X provider claims. Registration
 alone never creates memories or connects ChatGPT. Email delivery is throttled
 atomically per normalized address (120 s) using opaque HMAC IDs and per observed
 peer (5 account-email submissions/minute). Firebase quotas also apply. Large public

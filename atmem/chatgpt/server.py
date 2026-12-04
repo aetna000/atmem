@@ -184,5 +184,6 @@ def create_app(settings: Settings):
     app.routes[:]=[Route('/revoke',revoke_public_client,methods=['POST']) if getattr(r,'path',None)=='/revoke' else r for r in app.routes]
     app.add_middleware(SessionMiddleware,secret_key=settings.derive('browser-session-v1').hex(),
         max_age=BROWSER_SESSION_SECONDS,same_site='lax',https_only=not settings.emulator,session_cookie='atmem_human')
+    app.add_middleware(RequestBodyLimitMiddleware,max_body_size=32768)
     app.add_middleware(BoundaryMiddleware,settings=settings)
-    return RequestBodyLimitMiddleware(app,max_body_size=32768)
+    return app

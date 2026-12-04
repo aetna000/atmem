@@ -65,7 +65,7 @@ https://docs.cloud.google.com/run/docs/known-issues#reserved_url_paths .
 
 ## Account-wide deletion and deployment compatibility
 Direct users to `/account/delete`, linked from the connection page. Fresh Firebase
-password authentication, an account-labelled preview and explicit confirmation
+password or Google/X authentication, an account-labelled preview and explicit confirmation
 are required. Neither an MCP call nor a signed-in browser alone can confirm it.
 The account fence is committed before purge. Household loads, chunk staging,
 manifest swaps and account-bound controls check that fence in transactions.
@@ -76,8 +76,10 @@ Legacy unindexed auth controls remain inaccessible and expire/TTL within their
 old retention (up to 24 hours plus asynchronous TTL processing).
 
 If Firebase deletion fails after purge, do not reopen access or claim success.
-The same proof can retry while valid; fresh credentials can renew the same
-blocked deletion after expiry if the Firebase account still exists. Keep the
+The same proof can retry while valid. Fresh password credentials can renew
+the same blocked deletion after expiry if the Firebase account still exists.
+A federated handoff checks the fence, so a federated-only user whose proof
+expires during a partial purge needs support. Keep the
 minimal HMAC-addressed fence and encrypted structural receipt indefinitely to
 prevent resurrection. Provider history/logs and external ChatGPT copies are not
 verified erased. Manual account/support recovery must never remove the fence.
@@ -127,4 +129,20 @@ still require separate approval. Expired connection links offer independent
 account access and require a fresh ChatGPT connection. Browser sign-out is a
 CSRF-protected POST and removes only that browser session. Use it on shared
 computers: a browser otherwise stays signed in for 30 days. It does not revoke
-existing ChatGPT OAuth grants or delete memory. No dashboard is introduced.
+existing ChatGPT OAuth grants or delete memory.
+
+## Dashboard integration
+
+The optional `site_origin` defaults to `https://atmem.ai`. Use an exact HTTPS
+origin, or loopback HTTP in emulator mode. The website must implement
+`/connect-memory`, require a click and reauthenticate for `fresh=1`. Send API
+requests with credentials omitted. The dashboard uses the user's Firebase ID
+token and shares the existing per-account quota with tools. Dashboard reads
+return the newest 200 visible active records per scope and the full count.
+
+Connections created before dashboard support appear after their next token
+renewal. Older encrypted grant records need the identifier presented by the
+OAuth client before the service can add an encrypted lookup key. New grants
+appear immediately. Disconnect invalidates access and refresh together.
+Handoff states and receipts use the existing expiring-control cleanup.
+Provider request logs may include spent or unexpired receipt URLs.
