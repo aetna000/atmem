@@ -80,7 +80,9 @@ The default local AtMem installation is not silently converted to encryption.
 
 OAuth uses exact provided clients and callbacks, code+PKCE S256, explicit
 resource binding, hashed credential IDs and encrypted control records, short
-access TTL, rotating single-use refresh and revocation of the grant family.
+access TTL, rotating refresh and revocation of the grant family. Renewing keeps a
+connection alive for another 60 days. A renewal repeated within 60 seconds, by a
+parallel client or after a lost response, returns the same replacement tokens.
 Official ChatGPT CIMD is supported with bounded HTTPS metadata fetching; DCR
 is not advertised. Provided clients remain supported. SDK compatibility details and package
 schema discrepancy are recorded in the feature research. User approval must
@@ -95,7 +97,7 @@ not be model-supplied; there is no MCP approve endpoint or approval boolean.
 | Forged consent | Human Firebase login, signed HttpOnly session, exact preview, CSRF and origin/expiry checks; user must protect account/session |
 | Concurrent update/replay | Intent hash/idempotency key, record revision, atomic engine+intent state and generation CAS |
 | Stolen database/chunks | SQLCipher + AES-GCM; key custody/recovery is operator responsibility |
-| Revoked/expired auth | Grant validation on each request and immediate OAuth revocation; registered accounts revalidate with Firebase on refresh, with <=10 min active-token and <=5 min browser-session windows |
+| Revoked/expired auth | Grant validation on each request and immediate OAuth revocation; registered accounts revalidate with Firebase on refresh, with <=10 min active-token windows; remembered browsers are re-checked after 10 min of use |
 | Offline/unknown write outcome | No success before durability, exact-intent retry and persisted receipt; no fallback into native local memory |
 | Quota/abuse | Verified-email registration (or invited policy), email delivery throttles, snapshot/record/scope/pending/body limits and per-peer process rate limiter; upstream Cloud Run/IAM quotas are still needed; these are not spend caps |
 | Leftover data | Lazy draft purge, expired-control TTL/maintenance, obsolete-generation cleanup; provider backups/PITR and external ChatGPT copies remain separate |
@@ -121,7 +123,11 @@ Passwords pass to Firebase over TLS, never into AtMem. Firebase refresh credenti
 needed to revalidate registered accounts on plugin OAuth refresh are held in the
 encrypted control store, not returned to ChatGPT. Disabled/deleted/changed Firebase
 accounts cannot refresh plugin access. Existing access tokens last at most ten
-minutes; existing independent browser approval sessions at most five minutes.
+minutes. A browser stays signed in for 30 days; its sign-in is checked with Firebase
+again when more than ten minutes have passed. Each connection and browser holds the
+Firebase credential of its own sign-in, so signing in again cannot revive one that
+a password reset ended. If Firebase is unreachable, a renewal fails with a retryable
+error and the existing refresh token stays usable.
 Revoke the plugin OAuth grant for immediate invalidation of that grant. Account
 registration, password reset and verification resend never expose memory content.
 The cloud data-flow acknowledgement is required by this registration form; OAuth

@@ -17,6 +17,7 @@ from starlette.responses import HTMLResponse,RedirectResponse,JSONResponse,Plain
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from .auth import CODEX_CLIENT_ID
+from .config import BROWSER_SESSION_SECONDS,BROWSER_RECHECK_SECONDS,LOGIN_WINDOW_SECONDS
 from .service import Denied
 from .repository import AccountClosed
 
@@ -98,16 +99,38 @@ def install_routes(mcp,settings,repository,provider,identity,service):
         if request.headers.get('origin')!=settings.issuer or not secrets.compare_digest(str(form.get('csrf','')),str(request.session.get('csrf','missing'))):
             raise Denied('csrf_rejected')
 
-    async def browser_user(request,form=None):
+    def remembered(request):
         session_id=request.session.get('human_session')
         saved=repository.get_control('browser',session_id) if session_id else None
-        if saved and (form is None or ('email' not in form and 'password' not in form)) and settings.permits_account(saved['subject']):return saved['subject']
-        if form is None:raise Denied('human_sign_in_required')
-        account=await identity.sign_in(str(form.get('email','')),str(form.get('password','')))
+        return saved if saved and settings.permits_account(saved['subject']) else None
+
+    async def browser_session(request,form=None):
+        """The signed-in person. Typed credentials always win over a saved session."""
+        if form is None or ('email' not in form and 'password' not in form):
+            saved=remembered(request)
+            if saved is None:raise Denied('human_sign_in_required')
+            if saved.get('checked_at',0)>time.time()-BROWSER_RECHECK_SECONDS:return saved
+            session_id=request.session['human_session']
+            try:identity_token=await identity.revalidate(saved['subject'],saved.get('identity'))
+            except ValueError:
+                repository.consume_control('browser',session_id)
+                request.session.pop('human_session',None)
+                raise Denied('human_sign_in_required') from None
+            saved=saved|{'identity':identity_token,'checked_at':time.time()}
+            repository.put_control('browser',session_id,saved)
+            return saved
+        person=await identity.sign_in(str(form.get('email','')),str(form.get('password','')))
+        previous=request.session.get('human_session')
+        if previous:repository.consume_control('browser',previous)
         session_id=secrets.token_urlsafe(32)
-        repository.put_control('browser',session_id,{'subject':account,'expires_at':time.time()+300})
+        saved={'subject':person['subject'],'email':person['email'],'identity':person['refresh_token'],
+               'checked_at':time.time(),'expires_at':time.time()+BROWSER_SESSION_SECONDS}
+        repository.put_control('browser',session_id,saved)
         request.session['human_session']=session_id
-        return account
+        return saved
+
+    async def browser_user(request,form=None):
+        return (await browser_session(request,form))['subject']
 
     def credentials():
         return '<label>Email <input type="email" name="email" required autocomplete="username" maxlength="254"></label><label>Password <input type="password" name="password" required autocomplete="current-password" maxlength="256"></label>'
@@ -124,16 +147,22 @@ def install_routes(mcp,settings,repository,provider,identity,service):
     async def account_entry(request:Request):
         return RedirectResponse(settings.issuer+'/login',status_code=303)
 
+    def signed_in_page(request,email):
+        return page('Signed in to AtMem','<p>You are signed in as <strong>'+html.escape(email)+'</strong>. This browser stays signed in for 30 days.</p><p>Return to ChatGPT and connect AtMem to approve memory access. Signing in here does not grant an app access.</p><form method="post" action="/logout">'+csrf_form(request)+'<button>Sign out</button></form>')
+
     @mcp.custom_route('/login',methods=['GET','POST'])
     async def login(request:Request):
+        if request.method=='GET' and 'switch' not in request.query_params:
+            try:return signed_in_page(request,(await browser_session(request)).get('email',''))
+            except (Denied,httpx.HTTPError):pass
         body='<p>Sign in to your AtMem Cloud account. To connect memory to ChatGPT, return to your chat and choose Connect or Reconnect.</p>'
         status=200
         if request.method=='POST':
             try:
                 form=await request.form();check_csrf(request,form)
-                await browser_user(request,form)
+                person=await browser_session(request,form)
                 request.session['csrf']=secrets.token_urlsafe(32)
-                return page('Signed in to AtMem','<p>Your account is ready. Return to ChatGPT and connect AtMem to approve memory access. Signing in here does not grant an app access.</p><form method="post" action="/logout">'+csrf_form(request)+'<button>Sign out</button></form>')
+                return signed_in_page(request,person['email'])
             except (ValueError,Denied) as error:
                 status=403
                 body='<p role="alert">'+('Verify your email before signing in. Use Resend verification below if needed.' if str(error)=='verify_email_before_connecting' else 'Sign-in failed. Check your email and password, or reset your password below.')+'</p>'
@@ -160,7 +189,7 @@ def install_routes(mcp,settings,repository,provider,identity,service):
         proof=repository.get_control('account-deletion',proof_id,deletion_retry=True) if proof_id else None
         if request.method=='GET':
             completed=request.session.get('deletion_receipt')
-            if completed:
+            if completed and completed.get('completed_at',0)>time.time()-LOGIN_WINDOW_SECONDS:
                 return page('Account deletion receipt','<pre>'+html.escape(json.dumps(completed,indent=2))+'</pre>')
             if proof:
                 receipt=repository.deletion_receipt(proof['subject'],proof_id)
@@ -233,6 +262,22 @@ def install_routes(mcp,settings,repository,provider,identity,service):
                          f'<a href="/reset-password?request={nonce}">Reset password</a>'
                          f'<a href="/verify-email?request={nonce}">Verify email</a></nav>')
             attribute = ' data-native' if native else ' data-web-consent'
+            person = None
+            if 'switch' not in request.query_params:
+                try:person = await browser_session(request)
+                except (Denied,httpx.HTTPError):pass
+            if person:
+                email = html.escape(person.get('email',''))
+                body = (f'<section id="login"><p>Let {client} use your saved memories?</p>'
+                        f'<p>Signed in as <strong>{email}</strong></p>'
+                        f'<div class="scope">{permissions}<br>Each change needs your separate approval.</div>'
+                        f'<form method="post"{attribute}>'+csrf_form(request)
+                        +'<div class="controls"><button name="decision" value="approve">Allow</button>'
+                        '<button name="decision" value="deny">Cancel</button></div></form>'
+                        f'<nav class="links" aria-label="Account help"><a href="/connect/{nonce}?switch=1">Use a different account</a></nav></section>'
+                        '<p id="feedback" role="alert"></p>')
+                return page('Connect to AtMem',body,validated_callback=pending['params']['redirect_uri'],
+                            native=native,script='' if native else WEB_CONSENT_SCRIPT)
             body = (f'<section id="login"><p>Sign in to use your saved memories in {client}.</p>'
                     f'<div class="scope">{permissions}<br>Each change needs your separate approval.</div>'
                     f'<form method="post"{attribute}>'+csrf_form(request)+credentials()
@@ -245,10 +290,11 @@ def install_routes(mcp,settings,repository,provider,identity,service):
         try:
             form=await request.form();check_csrf(request,form)
             approved=form.get('decision')=='approve'
-            account=await browser_user(request,form) if approved else ''
+            person=await browser_session(request,form) if approved else {}
+            account=person.get('subject','')
             enhanced = approved and native and request.headers.get('accept') == 'application/json'
             receipt = secrets.token_urlsafe(32) if enhanced else None
-            callback = provider.finish_authorize(nonce,account,approved,connection_receipt=receipt)
+            callback = provider.finish_authorize(nonce,account,approved,identity=person.get('identity'),connection_receipt=receipt)
             if receipt:
                 request.session['connection_receipt'] = receipt
                 return JSONResponse({'callback':callback})

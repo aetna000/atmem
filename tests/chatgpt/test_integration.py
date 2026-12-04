@@ -215,12 +215,136 @@ def test_refresh_rotation_code_replay_and_wrong_resource(cloud):
     assert replay.status_code==400
     refreshed=httpx.post(cloud.base+'/token',data={'grant_type':'refresh_token','client_id':'atmem-test-client','refresh_token':user['refresh_token'],'resource':cloud.base+'/mcp'})
     assert refreshed.status_code==200,refreshed.text
-    replay=httpx.post(cloud.base+'/token',data={'grant_type':'refresh_token','client_id':'atmem-test-client','refresh_token':user['refresh_token'],'resource':cloud.base+'/mcp'})
-    assert replay.status_code==400
     assert refreshed.json()['access_token']!=user['access_token']
+    # A lost response may be repeated briefly: same replacement, never another.
+    renew={'grant_type':'refresh_token','client_id':'atmem-test-client','refresh_token':user['refresh_token'],'resource':cloud.base+'/mcp'}
+    repeated=httpx.post(cloud.base+'/token',data=renew)
+    assert repeated.status_code==200
+    for name in ('access_token','refresh_token'):assert repeated.json()[name]==refreshed.json()[name]
+    # It cannot be repeated with different permissions, or once that time has passed.
+    assert httpx.post(cloud.base+'/token',data=renew|{'scope':'memory:read'}).status_code==400
+    age_control(cloud,'refresh',user['refresh_token'],61)
+    assert httpx.post(cloud.base+'/token',data=renew).status_code==400
     args={'response_type':'code','client_id':'atmem-test-client','redirect_uri':'http://127.0.0.1:9901/callback','code_challenge':'a'*43,'code_challenge_method':'S256','resource':'https://wrong.invalid/mcp','scope':'memory:read'}
     response=httpx.get(cloud.base+'/authorize',params=args)
     assert response.status_code!=200 and '/connect/' not in response.headers.get('location','')
+
+
+def control_store(cloud):
+    from atmem.chatgpt.config import Settings
+    from atmem.chatgpt.repository import Repository
+    return Repository(Settings.load(cloud.config))
+
+
+def age_control(cloud,kind,token,seconds):
+    """Make a stored credential look as if this much more time has passed."""
+    repo=control_store(cloud);value=repo.get_control(kind,token);assert value
+    for name in ('expires_at','checked_at'):
+        if name in value:value[name]-=seconds
+    repo.put_control(kind,token,value)
+    return value
+
+
+def renew(cloud,token):
+    return httpx.post(cloud.base+'/token',data={'grant_type':'refresh_token','client_id':'atmem-test-client','refresh_token':token,'resource':cloud.base+'/mcp'})
+
+
+def test_connection_in_use_outlives_its_first_day_and_first_sixty_days(cloud):
+    user=cloud.user();token=user['refresh_token'];day=86400
+    for _ in range(3):
+        # 59 idle days each time: far beyond the lifetime granted at sign-in.
+        grant=control_store(cloud).get_control('refresh',token)['grant_id']
+        age_control(cloud,'refresh',token,59*day);age_control(cloud,'grant',grant,59*day)
+        renewed=renew(cloud,token);assert renewed.status_code==200,renewed.text
+        token=renewed.json()['refresh_token']
+    assert call(cloud,{**user,**renewed.json()},'list_memory_scopes')['ok']
+    age_control(cloud,'refresh',token,61*day)
+    assert renew(cloud,token).status_code==400
+
+
+def test_parallel_renewals_all_stay_signed_in(cloud):
+    from concurrent.futures import ThreadPoolExecutor
+    user=cloud.user()
+    with ThreadPoolExecutor(4) as pool:
+        replies=list(pool.map(lambda _:renew(cloud,user['refresh_token']),range(4)))
+    assert [r.status_code for r in replies]==[200]*4,[r.text for r in replies]
+    assert len({r.json()['refresh_token'] for r in replies})==1
+
+
+def test_revoked_connection_cannot_be_renewed_or_repeated(cloud):
+    user=cloud.user();renewed=renew(cloud,user['refresh_token']).json()
+    gone=httpx.post(cloud.base+'/revoke',data={'client_id':'atmem-test-client','token':renewed['refresh_token']})
+    assert gone.status_code==200
+    assert renew(cloud,user['refresh_token']).status_code==400
+    assert renew(cloud,renewed['refresh_token']).status_code==400
+
+
+def test_firebase_outage_does_not_spend_the_sign_in(cloud):
+    from dataclasses import replace
+    from mcp.server.auth.provider import TokenError
+    from atmem.chatgpt.auth import OAuthProvider
+    from atmem.chatgpt.config import Settings
+    user=cloud.user();settings=replace(Settings.load(cloud.config),access_policy='registered')
+    provider=OAuthProvider(settings,control_store(cloud))
+    async def attempt(error):
+        async def check(account,saved):
+            if error:raise error
+            return saved
+        provider.identity.revalidate=check
+        client=await provider.get_client('atmem-test-client')
+        token=await provider.load_refresh_token(client,user['refresh_token'])
+        return await provider.exchange_refresh_token(client,token,token.scopes)
+    with pytest.raises(httpx.ConnectError):asyncio.run(attempt(httpx.ConnectError('offline')))
+    with pytest.raises(TokenError):asyncio.run(attempt(ValueError('firebase_reauthentication_required')))
+    assert asyncio.run(attempt(None)).refresh_token
+
+
+def test_remembered_browser_approves_without_password_until_account_is_refused(cloud):
+    original=cloud.config.read_text()
+    config=json.loads(original);config['access_policy']='registered'
+    cloud.config.write_text(json.dumps(config));cloud.restart()
+    try:
+        base='http://'+cloud.env['FIREBASE_AUTH_EMULATOR_HOST']+'/identitytoolkit.googleapis.com/v1/projects/demo-atmem-plugin/accounts:update'
+        owner={'Authorization':'Bearer owner'}
+        verify=lambda uid:httpx.post(base,headers=owner,json={'localId':uid,'emailVerified':True})
+        user=cloud.user(on_created=verify);browser=user['browser']
+        session_id=browser_session_id(cloud,browser)
+        # Past the old five-minute limit: the page is ready, with no password box.
+        age_control(cloud,'browser',session_id,3600)
+        p=call(cloud,user,'propose_memory',{'scope':'personal','content':'My remembered browser colour is teal.','idempotency_key':key()})['data']
+        page=browser.get(p['approval_url'])
+        assert page.status_code==200 and 'Approve this exact operation' in page.text and 'type="password"' not in page.text
+        # A second app can be connected in one click, or with another account.
+        link=browser.get(cloud.base+'/authorize',params=cloud.authorize_params());url=link.headers['location']
+        consent=browser.get(url)
+        assert user['email'] in consent.text and 'type="password"' not in consent.text
+        assert 'type="password"' in browser.get(url+'?switch=1').text
+        allowed=browser.post(url,headers={'Origin':cloud.base},data={'csrf':csrf(consent),'decision':'approve'})
+        assert allowed.status_code==303 and 'code=' in allowed.headers['location']
+        assert user['email'] in browser.get(cloud.base+'/login').text
+        # A later sign-in must not lend its credential to an older connection, or
+        # a password reset would not end connections made before it.
+        repo=control_store(cloud);grant_id=repo.get_control('refresh',user['refresh_token'])['grant_id']
+        before=repo.get_control('grant',grant_id)['identity'];assert before
+        with httpx.Client(follow_redirects=False,timeout=20) as other:
+            form=other.get(cloud.base+'/login')
+            assert 'Signed in' in other.post(cloud.base+'/login',headers={'Origin':cloud.base},data={'csrf':csrf(form),'email':user['email'],'password':user['password']}).text
+        assert repo.get_control('grant',grant_id)['identity']==before
+        # Once Firebase refuses the account, neither the browser nor the app continues.
+        assert httpx.post(base,headers=owner,json={'localId':user['uid'],'disableUser':True}).status_code==200
+        age_control(cloud,'browser',session_id,3600)
+        assert 'type="password"' in browser.get(p['approval_url']).text
+        assert repo.get_control('browser',session_id) is None
+        assert renew(cloud,user['refresh_token']).status_code==400
+    finally:
+        cloud.config.write_text(original);cloud.restart()
+
+
+def browser_session_id(cloud,browser):
+    from itsdangerous import TimestampSigner
+    from atmem.chatgpt.config import Settings
+    signer=TimestampSigner(Settings.load(cloud.config).derive('browser-session-v1').hex())
+    return json.loads(base64.b64decode(signer.unsign(browser.cookies['atmem_human'])))['human_session']
 
 
 def test_expired_token_and_payload_are_not_usable(cloud):
@@ -379,7 +503,7 @@ def test_registration_email_verification_and_recovery_are_real_and_gated(cloud):
         verification=next(c for c in codes if c['email']==email and c['requestType']=='VERIFY_EMAIL')
         verified=httpx.post(base+'/identitytoolkit.googleapis.com/v1/accounts:update',params={'key':'emulator'},json={'oobCode':verification['oobCode']})
         assert verified.status_code==200
-        uid=asyncio.run(identity.sign_in(email,password));assert uid
+        uid=asyncio.run(identity.sign_in(email,password))['subject'];assert uid
         login=browser.get(auth.headers['location'])
         accepted=browser.post(auth.headers['location'],headers={'Origin':cloud.base},data={'csrf':csrf(login),'email':email,'password':password,'decision':'approve'})
         assert accepted.status_code==303

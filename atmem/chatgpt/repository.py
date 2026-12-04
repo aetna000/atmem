@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from google.auth.credentials import AnonymousCredentials
 from google.cloud import firestore
 
-from .config import Settings
+from .config import Settings, REFRESH_RETRY_SECONDS
 
 
 class Conflict(RuntimeError):
@@ -135,6 +135,43 @@ class Repository:
             transaction.delete(doc)
             return value if value.get("expires_at", time.time() + 1) > time.time() else None
         return consume(self.client.transaction(max_attempts=3))
+
+    def _control_row(self, kind: str, key: str, value: dict[str, Any]) -> dict[str, Any]:
+        return {"envelope": self.seal(kind + ":" + key, json.dumps(value, separators=(",", ":")).encode()),
+                "kind": "control", "control_type": kind,
+                "account": self.settings.opaque_id("account-controls", value["subject"]),
+                "expires_at": datetime.fromtimestamp(value["expires_at"], timezone.utc)}
+
+    def rotate_refresh(self, token: str, grant_id: str, scopes: list[str], pair: dict[str, Any],
+                       rows: list[tuple[str, str, dict[str, Any]]], renewal: dict[str, Any]) -> dict[str, Any] | None:
+        """Replace a refresh token once, and keep its connection alive, in one commit.
+
+        Returns the token pair now in force, or None when the token cannot be
+        used. Repeating a renewal shortly afterwards returns the pair the first
+        one created, so parallel clients and lost responses stay signed in.
+        """
+        old, grant = self._doc("refresh", token), self._doc("grant", grant_id)
+        @firestore.transactional
+        def rotate(transaction):
+            now = time.time()
+            row = old.get(transaction=transaction, timeout=5, retry=None)
+            owner = grant.get(transaction=transaction, timeout=5, retry=None)
+            if not row.exists or not owner.exists:
+                return None
+            value = json.loads(self.open("refresh:" + token, row.to_dict()["envelope"]))
+            connection = json.loads(self.open("grant:" + grant_id, owner.to_dict()["envelope"]))
+            if value["expires_at"] <= now or connection["expires_at"] <= now or connection["revoked"]:
+                return None
+            self.assert_active(value["subject"], transaction)
+            if replacement := value.get("replacement"):
+                return replacement["pair"] if replacement["scopes"] == scopes else None
+            for kind, key, issued in rows:
+                transaction.set(self._doc(kind, key), self._control_row(kind, key, issued))
+            transaction.set(grant, self._control_row("grant", grant_id, connection | renewal))
+            transaction.set(old, self._control_row("refresh", token, value | {
+                "replacement": {"pair": pair, "scopes": scopes}, "expires_at": int(now) + REFRESH_RETRY_SECONDS}))
+            return pair
+        return rotate(self.client.transaction(max_attempts=3))
 
     def complete_authorization(self, nonce: str, expected: dict[str, Any], account: str,
                                code: str | None, payload: dict[str, Any] | None) -> bool:

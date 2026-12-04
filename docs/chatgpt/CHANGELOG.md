@@ -15,3 +15,8 @@ The published AtMem 2.3.12 package does not contain this source-only extra.
 
 - Added Firebase registration with verified-email linkage, password recovery,
   delivery throttles and account revalidation on plugin token refresh.
+- Kept apps connected while they are used (60 days idle, previously 24 hours in
+  total), remembered a signed-in browser for 30 days (previously 5 minutes), and
+  connected another app in one click from a signed-in browser.
+- Stopped a Firebase outage, a lost response or parallel renewals from ending a
+  connection.

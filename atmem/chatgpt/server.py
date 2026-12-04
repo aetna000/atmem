@@ -17,7 +17,7 @@ from starlette.routing import Route
 from starlette.requests import Request
 
 from .auth import OAuthProvider
-from .config import Settings,SCOPES,LOGIN_WINDOW_SECONDS
+from .config import Settings,SCOPES,BROWSER_SESSION_SECONDS
 from .repository import Repository,Conflict
 from .service import Service,Denied
 from .web import install_routes,BoundaryMiddleware
@@ -183,6 +183,6 @@ def create_app(settings: Settings):
         return Response(status_code=200,headers={'Cache-Control':'no-store','Pragma':'no-cache'})
     app.routes[:]=[Route('/revoke',revoke_public_client,methods=['POST']) if getattr(r,'path',None)=='/revoke' else r for r in app.routes]
     app.add_middleware(SessionMiddleware,secret_key=settings.derive('browser-session-v1').hex(),
-        max_age=LOGIN_WINDOW_SECONDS,same_site='lax',https_only=not settings.emulator,session_cookie='atmem_human')
+        max_age=BROWSER_SESSION_SECONDS,same_site='lax',https_only=not settings.emulator,session_cookie='atmem_human')
     app.add_middleware(BoundaryMiddleware,settings=settings)
     return RequestBodyLimitMiddleware(app,max_body_size=32768)

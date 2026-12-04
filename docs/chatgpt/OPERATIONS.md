@@ -125,5 +125,6 @@ A standalone sign-in confirms account access only. Return to ChatGPT and select
 Connect/Reconnect to approve the app's OAuth access; individual memory changes
 still require separate approval. Expired connection links offer independent
 account access and require a fresh ChatGPT connection. Browser sign-out is a
-CSRF-protected POST and removes only that browser session. It does not revoke
+CSRF-protected POST and removes only that browser session. Use it on shared
+computers: a browser otherwise stays signed in for 30 days. It does not revoke
 existing ChatGPT OAuth grants or delete memory. No dashboard is introduced.

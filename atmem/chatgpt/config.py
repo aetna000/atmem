@@ -11,6 +11,15 @@ import re
 from urllib.parse import urlparse
 
 LOGIN_WINDOW_SECONDS = 15 * 60
+# An app stays connected while it is used at least this often. Access tokens
+# still last ten minutes, and every renewal re-checks the account with Firebase.
+CONNECTION_IDLE_SECONDS = 60 * 24 * 60 * 60
+# A signed-in browser is remembered, and re-checked with Firebase while in use.
+BROWSER_SESSION_SECONDS = 30 * 24 * 60 * 60
+BROWSER_RECHECK_SECONDS = 10 * 60
+# A client whose renewal response was lost may repeat it briefly and gets the
+# same replacement, never a second one.
+REFRESH_RETRY_SECONDS = 60
 SCOPES = ("memory:read", "memory:write", "memory:delete")
 
 
