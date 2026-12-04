@@ -109,3 +109,27 @@ probe only, not installed-runtime qualification or an expansion of native
 authorization. Missing identity/owner values must still fail closed.
 
 Snapshot SHA-256: `70b702f84bca61bc57a77d5b31dfef319f1d8554dc2c1279b2affedd4f43d3ea`.
+
+## OpenClaw 2026.12.2 review — 2026-12-04
+
+Source: [CI run 47296504113](https://github.com/aetna000/atmem/actions/runs/47296504113),
+artifact `openclaw-declaration-review-2026.12.2`. Its archive provenance matches
+the official npm registry integrity and an independently downloaded archive:
+
+`sha512-+XmyPxA8GjIZvSwkkYpTdhmAtUjY0Ho1eTNcj5aAO9ZF37HTmLUGwaz3hmWY4pjaxVwNwkjtdUMHq/ztbjuajw==`
+
+Compared with the reviewed 2026.11.13 probe, hook bindings are identical and no
+field was removed or changed optionality. Three optional fields were added:
+
+- `execRequestOwners` (agent and tool contexts): the turns that started commands
+  this run continues. Upstream documents it as ancestry metadata that grants no
+  authority or approvals.
+- `requesterDeviceId` (agent context): the paired device that sent the turn.
+- `turnTainted` (agent context): whether a tool result carried network content.
+  Upstream documents it as informational; `false` does not mean trusted.
+
+None is a governed task identity, and the adapter reads none of them. This is a
+declaration probe only, not installed-runtime qualification or an expansion of
+native authorization. Missing identity/owner values must still fail closed.
+
+Snapshot SHA-256: `b0a361b26db7c4b3d26ffd6e791702b7408887b1f3b42abe2f4611a7449820a1`.

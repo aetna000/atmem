@@ -39,10 +39,13 @@ class Service:
         self.repository = repository
 
     @contextmanager
-    def household(self, account: str):
+    def household(self, account: str, *, read_only=False):
         if not account or len(account) > 128 or not self.settings.permits_account(account):
             raise Denied("authentication_required")
         previous = self.repository.load(account)
+        if read_only and previous.payload is None:
+            yield None
+            return
         # Temp storage contains encrypted SQLite pages, never a plaintext DB.
         with tempfile.TemporaryDirectory(prefix="work-", dir=self.settings.home) as directory:
             path = Path(directory) / "memory.db"
@@ -63,21 +66,21 @@ class Service:
             memory = Memory(path, policy=policy, auto_vectors=False)
             try:
                 connection = memory.store._conn
+                context = {"memory": memory, "connection": connection, "generation": previous.generation}
+                if read_only:
+                    yield context
+                    return
                 connection.execute("CREATE TABLE IF NOT EXISTS chatgpt_scopes (scope TEXT PRIMARY KEY, label TEXT NOT NULL, created_at REAL NOT NULL)")
                 connection.execute("CREATE TABLE IF NOT EXISTS chatgpt_actions (id TEXT PRIMARY KEY, scope TEXT NOT NULL, intent_hash TEXT NOT NULL, request_key TEXT NOT NULL UNIQUE, state TEXT NOT NULL, expires_at REAL NOT NULL, payload TEXT, result TEXT)")
                 connection.execute("INSERT OR IGNORE INTO chatgpt_scopes VALUES ('personal','Personal',?)", (time.time(),))
                 # Expired pending content is purged whenever a household is used.
                 connection.execute("UPDATE chatgpt_actions SET state='expired',payload=NULL WHERE state IN ('pending','approved') AND expires_at<=?", (time.time(),))
-                context = {"memory": memory, "connection": connection, "generation": previous.generation}
                 yield context
                 connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-            except BaseException:
+            finally:
                 memory.close()
-                raise
-            else:
-                memory.close()
-                payload = canonical_json({"format": "atmem-cloud-household-v1", "database": base64.b64encode(path.read_bytes()).decode(), "policy": json.loads(Path(str(path)+".encryption.json").read_text())}).encode()
-                context["cloud_receipt"] = self.repository.commit(account, previous, payload)
+            payload = canonical_json({"format": "atmem-cloud-household-v1", "database": base64.b64encode(path.read_bytes()).decode(), "policy": json.loads(Path(str(path)+".encryption.json").read_text())}).encode()
+            context["cloud_receipt"] = self.repository.commit(account, previous, payload)
 
     def _subject(self, connection, account: str, scope: str) -> str:
         if not re.fullmatch(r"personal|project:[a-z0-9][a-z0-9-]{0,47}", scope):
@@ -86,10 +89,14 @@ class Service:
             raise Denied("scope_not_available")
         return "chatgpt:" + self.settings.opaque_id("subject", account) + ":" + scope
 
-    def _validate_intent(self, memory, subject, intent, expected_hash):
+    @staticmethod
+    def _validate_fingerprint(intent, expected_hash):
         bound={key:intent.get(key, "") for key in ("operation","scope","content","record_id","version","label")}
         if digest(bound)!=expected_hash:
             raise Denied("intent_integrity_failure")
+
+    def _validate_intent(self, memory, subject, intent, expected_hash):
+        self._validate_fingerprint(intent, expected_hash)
         if intent["operation"] in {"correct","delete"}:
             row=memory.store.get_record(subject,intent["record_id"])
             if row is None or row["status"]!="active" or digest(row)!=intent["version"]:
@@ -197,12 +204,19 @@ class Service:
             result = {"action_id": action_id, "scope": row[0], "state": row[1], "expires_at": row[2], "intent": intent}
         return result
 
-    def approve(self, account: str, action_id: str, *, approve: bool) -> dict:
+    def approve(self, account: str, action_id: str, *, approve: bool, intent_sha256: str | None = None) -> dict:
         # Only a browser endpoint that has independently authenticated the human
         # calls this method. No MCP tool exposes it or accepts approval booleans.
         with self.household(account) as ctx:
             c = ctx["connection"]; memory = ctx["memory"]
             row = c.execute("SELECT scope,state,payload,intent_hash FROM chatgpt_actions WHERE id=?", (action_id,)).fetchone()
+            if intent_sha256 is not None:
+                if not row:
+                    raise Denied("action_not_available")
+                if row[1] == "expired":
+                    raise Denied("action_expired")
+                if row[3] != intent_sha256:
+                    raise Denied("intent_changed")
             if not row or row[1] not in {"pending", "approved"}:
                 raise Denied("action_not_pending")
             intent = json.loads(row[2])
@@ -213,6 +227,45 @@ class Service:
             receipt = self._event(memory, subject, "action_" + state, action_id=action_id)
             result = {"state": state, "action_id": action_id, "receipt": receipt}
         return result
+
+    def dashboard_memory(self, account: str) -> dict:
+        with self.household(account, read_only=True) as ctx:
+            if ctx is None:
+                return {"exists": False, "scopes": [], "pending": []}
+            connection, store = ctx["connection"], ctx["memory"].store
+            scopes = []
+            for scope, label in connection.execute("SELECT scope,label FROM chatgpt_scopes ORDER BY scope"):
+                subject = self._subject(connection, account, scope)
+                excluded = store.excluded_record_ids(subject)
+                # The store orders by created_at and ID, oldest first.
+                rows = [row for row in reversed(store.list_records(subject)) if row["id"] not in excluded]
+                memories = [{key: row[key] for key in ("id", "content", "created_at", "updated_at")}
+                            | {"version": digest(row)} for row in rows[:200]]
+                scopes.append({"id": scope, "label": label, "count": len(rows),
+                               "truncated": len(rows) > 200, "memories": memories})
+            pending = []
+            for action, payload, fingerprint, expiry, state in connection.execute(
+                "SELECT id,payload,intent_hash,expires_at,state FROM chatgpt_actions "
+                "WHERE state='pending' AND expires_at>? ORDER BY expires_at,id", (time.time(),)
+            ):
+                intent = json.loads(payload)
+                self._validate_fingerprint(intent, fingerprint)
+                pending.append({key: intent.get(key, "") for key in
+                                ("operation", "scope", "content", "previous_content", "label")}
+                               | {"id": action, "intent_sha256": fingerprint, "expires_at": expiry, "state": state})
+            return {"exists": True, "scopes": scopes, "pending": pending}
+
+    def dashboard_forget(self, account: str, scope: str, record_id: str, version: str) -> dict:
+        with self.household(account) as ctx:
+            memory = ctx["memory"]
+            subject = self._subject(ctx["connection"], account, scope)
+            row = memory.store.get_record(subject, record_id)
+            if not row or row["status"] != "active" or record_id in memory.store.excluded_record_ids(subject):
+                raise Denied("memory_not_available")
+            if digest(row) != version:
+                raise Denied("stale_version")
+            receipt = memory.forget_record(subject, record_id, actor="atmem-dashboard")["receipt"]
+        return {"forgotten": True, "receipt": receipt}
 
     def commit(self, account: str, scope: str, action_id: str, operation: str) -> dict:
         with self.household(account) as ctx:

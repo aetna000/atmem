@@ -26,7 +26,8 @@ if (form) form.addEventListener('submit', async (event) => {
     const response = await fetch(form.action, {method:'POST',body:data,headers:{Accept:'application/json'}});
     if (!response.ok) throw new Error(response.status === 403 ? 'Sign-in was unsuccessful. Check your account details or start a new connection.' : 'This connection has expired. Start again from your chat.');
     const result = await response.json();
-    form.querySelector('input[type=password]').value = '';
+    const password = form.querySelector('input[type=password]');
+    if (password) password.value = '';
     confirmation.location.replace('/connection/complete');
     window.location.replace(result.callback);
   } catch (err) {

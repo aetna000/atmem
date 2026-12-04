@@ -21,15 +21,18 @@ class Harness:
     def __init__(self,root,config,process,env,port):
         self.root=root;self.config=config;self.process=process;self.env=env
         self.base=f'http://127.0.0.1:{port}';self.users=[]
-    def user(self,scopes='memory:read memory:write memory:delete'):
+    def authorize_params(self,scopes='memory:read memory:write memory:delete',challenge='a'*43):
+        return {'response_type':'code','client_id':'atmem-test-client','redirect_uri':'http://127.0.0.1:9901/callback','scope':scopes,'resource':self.base+'/mcp','state':'state-'+secrets.token_hex(8),'code_challenge':challenge,'code_challenge_method':'S256'}
+    def user(self,scopes='memory:read memory:write memory:delete',on_created=None):
         email=f'test-{secrets.token_hex(8)}@example.invalid';password=secrets.token_urlsafe(24)
         response=httpx.post('http://'+self.env['FIREBASE_AUTH_EMULATOR_HOST']+'/identitytoolkit.googleapis.com/v1/accounts:signUp',params={'key':'emulator'},json={'email':email,'password':password,'returnSecureToken':True})
         assert response.status_code==200,response.text
         user={'uid':response.json()['localId'],'email':email,'password':password,'browser':httpx.Client(follow_redirects=False,timeout=20)}
         self.users.append(user)
+        if on_created:on_created(user['uid'])
         verifier=secrets.token_urlsafe(48)
         challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
-        params={'response_type':'code','client_id':'atmem-test-client','redirect_uri':'http://127.0.0.1:9901/callback','scope':scopes,'resource':self.base+'/mcp','state':'state-'+secrets.token_hex(8),'code_challenge':challenge,'code_challenge_method':'S256'}
+        params=self.authorize_params(scopes,challenge)
         b=user['browser'];response=b.get(self.base+'/authorize',params=params)
         assert response.status_code in [302,303,307],response.text
         login=b.get(response.headers['location']);assert login.status_code==200,login.text

@@ -11,6 +11,15 @@ import re
 from urllib.parse import urlparse
 
 LOGIN_WINDOW_SECONDS = 15 * 60
+# An app stays connected while it is used at least this often. Access tokens
+# still last ten minutes, and every renewal re-checks the account with Firebase.
+CONNECTION_IDLE_SECONDS = 60 * 24 * 60 * 60
+# A signed-in browser is remembered, and re-checked with Firebase while in use.
+BROWSER_SESSION_SECONDS = 30 * 24 * 60 * 60
+BROWSER_RECHECK_SECONDS = 10 * 60
+# A client whose renewal response was lost may repeat it briefly and gets the
+# same replacement, never a second one.
+REFRESH_RETRY_SECONDS = 60
 SCOPES = ("memory:read", "memory:write", "memory:delete")
 
 
@@ -32,6 +41,7 @@ class Settings:
     database: str = "(default)"
     access_policy: str = "invited"
     tool_requests_per_minute: int = 30
+    site_origin: str = "https://atmem.ai"
 
     def permits_account(self, uid: str) -> bool:
         return self.access_policy == "registered" or self.emulator or uid in self.allowed_uids
@@ -56,6 +66,16 @@ class Settings:
         issuer = str(value["issuer"]).rstrip("/")
         parsed = urlparse(issuer)
         emulator = value.get("emulator", False) is True
+        site_origin = value.get("site_origin", "https://atmem.ai")
+        if not isinstance(site_origin, str) or not re.fullmatch(
+            r"https?://[A-Za-z0-9.-]+(?::[0-9]+)?", site_origin
+        ):
+            raise ValueError("site_origin must be an exact origin")
+        site = urlparse(site_origin)
+        if site.port == 0 or (site.scheme != "https" and not (
+            emulator and site.hostname in {"127.0.0.1", "localhost"}
+        )):
+            raise ValueError("HTTPS site_origin required outside loopback emulator mode")
         if parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path:
             raise ValueError("issuer must be an origin without credentials, path or query")
         if parsed.scheme != "https" and not (emulator and parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"}):
@@ -107,7 +127,7 @@ class Settings:
         if os.environ.get("K_SERVICE") and emulator:
             raise ValueError("Cloud Run cannot start in emulator mode")
         settings = cls(home=home, project=project, issuer=issuer, key=key, clients=clients,
-                       firebase_api_key=str(value["firebase_api_key"]), emulator=emulator,
+                       firebase_api_key=str(value["firebase_api_key"]), emulator=emulator, site_origin=site_origin,
                        allowed_uids=tuple(value.get("allowed_firebase_uids", [])),
                        openai_domain_challenge=value.get("openai_domain_challenge"),
                        max_snapshot_bytes=int(value.get("max_snapshot_bytes", 8 * 1024 * 1024)),

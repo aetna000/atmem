@@ -27,8 +27,13 @@ sequenceDiagram
   M-->>C: Record IDs and durable/native receipts
 ```
 
-ChatGPT is the only product UI. The sign-in, OAuth consent and exact-operation
-approval pages are required authentication controls, not an app dashboard.
+The service hosts OAuth consent and approval pages. Its account API also serves
+the atmem.ai dashboard. For Google or X, the site exchanges a Firebase refresh
+token and 15-minute state for a two-minute receipt. Returning to the service
+consumes the receipt and matches its state to the initiating browser's signed
+cookie. The service accepts verified email or a Google/X provider claim from
+the project-bound token exchange. A deletion proof requires authentication
+within the preceding five minutes and a separate confirmation.
 No chat history or model output is captured in the background.
 
 ## Storage and encryption
@@ -51,7 +56,11 @@ returns its persisted result instead of duplicating memory. Old chunks are
 removed separately after CAS; cleanup failure is reported, not hidden.
 
 This is a bounded first cloud backend, **not native Firestore indexed retrieval**.
-Reads that audit also produce a new snapshot. Conflicting reads/writes may need
+Reads that audit also produce a new snapshot. The dashboard reads an existing
+generation without publishing a snapshot or initializing an absent household.
+A decision binds the preview fingerprint and leaves the commit to the app.
+Dashboard forgetting records the dashboard actor in the native deletion audit.
+Conflicting reads/writes may need
 retry, and Firestore cost grows with snapshot size. There are no production
 latency/scale/availability claims. No vector service, remote embedding provider
 or LLM call is required; auto-vectors are disabled for this surface. No ephemeral
@@ -75,12 +84,15 @@ The default local AtMem installation is not silently converted to encryption.
 | approve/cancel | Independently authenticated human browser | Same UID, CSRF, exact preview and expiry |
 | commit save/correct/project | OAuth memory:write + read | Same immutable approved operation; current revision |
 | commit delete | OAuth memory:delete + read | Same immutable approved operation; current revision |
+| Dashboard account API | Project-bound Firebase ID token, exact site origin, per-account quota | Read own scopes, decide exact intent, forget a versioned record or disconnect an owned app |
 | Server DB access | Dedicated service IAM | No browser/client Firestore access |
 | Reviewer | Dedicated synthetic account | No owner/other-user data |
 
 OAuth uses exact provided clients and callbacks, code+PKCE S256, explicit
 resource binding, hashed credential IDs and encrypted control records, short
-access TTL, rotating single-use refresh and revocation of the grant family.
+access TTL, rotating refresh and revocation of the grant family. Renewing keeps a
+connection alive for another 60 days. A renewal repeated within 60 seconds, by a
+parallel client or after a lost response, returns the same replacement tokens.
 Official ChatGPT CIMD is supported with bounded HTTPS metadata fetching; DCR
 is not advertised. Provided clients remain supported. SDK compatibility details and package
 schema discrepancy are recorded in the feature research. User approval must
@@ -95,7 +107,7 @@ not be model-supplied; there is no MCP approve endpoint or approval boolean.
 | Forged consent | Human Firebase login, signed HttpOnly session, exact preview, CSRF and origin/expiry checks; user must protect account/session |
 | Concurrent update/replay | Intent hash/idempotency key, record revision, atomic engine+intent state and generation CAS |
 | Stolen database/chunks | SQLCipher + AES-GCM; key custody/recovery is operator responsibility |
-| Revoked/expired auth | Grant validation on each request and immediate OAuth revocation; registered accounts revalidate with Firebase on refresh, with <=10 min active-token and <=5 min browser-session windows |
+| Revoked/expired auth | Grant validation on each request and immediate OAuth revocation; registered accounts revalidate with Firebase on refresh, with <=10 min active-token windows; remembered browsers are re-checked after 10 min of use |
 | Offline/unknown write outcome | No success before durability, exact-intent retry and persisted receipt; no fallback into native local memory |
 | Quota/abuse | Verified-email registration (or invited policy), email delivery throttles, snapshot/record/scope/pending/body limits and per-peer process rate limiter; upstream Cloud Run/IAM quotas are still needed; these are not spend caps |
 | Leftover data | Lazy draft purge, expired-control TTL/maintenance, obsolete-generation cleanup; provider backups/PITR and external ChatGPT copies remain separate |
@@ -109,9 +121,9 @@ ChatGPT accessibility/confirmation testing remain separate release gates.
 
 ## Registered Firebase accounts
 The source default remains invited; the current cloud configuration uses registered mode. `access_policy=registered` enables
-registration only within a live OAuth connection request. Firebase creates the
-account and sends verification; the service does not grant an OAuth code until
-Firebase's trusted sign-in response confirms the email is verified. Registration
+password registration through the account and connection pages. Firebase creates
+the account and sends verification. Password sign-in requires a verified email
+in registered mode. Federated sign-in also accepts Google and X provider claims. Registration
 alone never creates memories or connects ChatGPT. Email delivery is throttled
 atomically per normalized address (120 s) using opaque HMAC IDs and per observed
 peer (5 account-email submissions/minute). Firebase quotas also apply. Large public
@@ -121,7 +133,11 @@ Passwords pass to Firebase over TLS, never into AtMem. Firebase refresh credenti
 needed to revalidate registered accounts on plugin OAuth refresh are held in the
 encrypted control store, not returned to ChatGPT. Disabled/deleted/changed Firebase
 accounts cannot refresh plugin access. Existing access tokens last at most ten
-minutes; existing independent browser approval sessions at most five minutes.
+minutes. A browser stays signed in for 30 days; its sign-in is checked with Firebase
+again when more than ten minutes have passed. Each connection and browser holds the
+Firebase credential of its own sign-in, so signing in again cannot revive one that
+a password reset ended. If Firebase is unreachable, a renewal fails with a retryable
+error and the existing refresh token stays usable.
 Revoke the plugin OAuth grant for immediate invalidation of that grant. Account
 registration, password reset and verification resend never expose memory content.
 The cloud data-flow acknowledgement is required by this registration form; OAuth

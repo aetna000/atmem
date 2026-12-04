@@ -20,7 +20,7 @@ from pydantic import AnyUrl
 from mcp.server.auth.provider import AuthorizationCode, AuthorizationParams, AccessToken, RefreshToken, AuthorizeError, TokenError
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
-from .config import Settings, SCOPES, LOGIN_WINDOW_SECONDS
+from .config import Settings, SCOPES, LOGIN_WINDOW_SECONDS, CONNECTION_IDLE_SECONDS
 from .repository import Repository,AccountClosed
 
 
@@ -60,13 +60,15 @@ class FirebaseIdentity:
     def _bound_identity(self, response) -> tuple[str, dict]:
         if response.status_code != 200:
             raise ValueError("sign_in_rejected")
-        uid = response.json().get("localId")
+        return self._bound_claims(response.json().get("localId"), response.json().get("idToken"))
+
+    def _bound_claims(self, uid, id_token) -> tuple[str, dict]:
         if not isinstance(uid, str) or not uid or len(uid)>128:
             raise ValueError("sign_in_rejected")
         # Trusted direct Firebase response, never a client-supplied JWT. This
         # project binding is not a general-purpose unsigned JWT verifier.
         try:
-            encoded=response.json()["idToken"].split(".")[1]
+            encoded=id_token.split(".")[1]
             claims=json.loads(base64.urlsafe_b64decode(encoded+"="*(-len(encoded)%4)))
             if claims.get("aud")!=self.settings.project or claims.get("iss")!="https://securetoken.google.com/"+self.settings.project or claims.get("sub")!=uid or claims.get("exp",0)<=time.time():
                 raise ValueError("identity_project_mismatch")
@@ -85,39 +87,55 @@ class FirebaseIdentity:
             raise ValueError("account_not_invited")
         return {'subject':uid,'email':response.json().get('email',email),'id_token':response.json()['idToken'],'refresh_token':response.json()['refreshToken']}
 
-    async def sign_in(self, email: str, password: str) -> str:
+    async def sign_in(self, email: str, password: str) -> dict:
         identity=await self.authenticate(email,password)
         uid=identity['subject']
         if self.repository:
             try:self.repository.assert_active(uid)
             except AccountClosed:raise ValueError('account_deleted') from None
-        if self.repository and self.settings.access_policy == 'registered':
-            self.repository.put_control('firebase-identity',uid,{'refresh_token':identity['refresh_token'],'expires_at':time.time()+86400})
-        return uid
+        return {'subject':uid,'email':identity['email'],'refresh_token':identity['refresh_token']}
 
     async def delete_account(self, id_token: str) -> None:
         response=await self._request('delete',{'idToken':id_token})
         if response.status_code!=200 and response.json().get('error',{}).get('message')!='USER_NOT_FOUND':
             raise ValueError('firebase_deletion_not_confirmed')
 
-    async def revalidate(self, account: str) -> None:
-        """Re-check Firebase on registered-account OAuth refresh, not passwords."""
-        if self.settings.access_policy != 'registered':return
-        saved=self.repository.get_control('firebase-identity',account) if self.repository else None
-        if not saved:raise ValueError('firebase_reauthentication_required')
+    async def revalidate(self, account: str, refresh_token: str | None) -> str | None:
+        """Re-check one sign-in with Firebase and return its current credential.
+
+        Each connection and browser keeps the credential of its own sign-in. A
+        password reset therefore ends all of them: a later sign-in cannot revive
+        an older one. Raises ValueError only when Firebase refuses the sign-in;
+        an outage raises httpx.HTTPError so the caller can be told to retry.
+        """
+        if self.settings.access_policy != 'registered':return refresh_token
+        if not refresh_token:raise ValueError('firebase_reauthentication_required')
+        identity = await self.exchange_identity(refresh_token)
+        if identity['subject'] != account:
+            raise ValueError('firebase_reauthentication_required')
+        return identity['refresh_token']
+
+    async def exchange_identity(self, refresh_token: str) -> dict:
         if self.settings.emulator:
             import os
             url='http://'+os.environ['FIREBASE_AUTH_EMULATOR_HOST']+'/securetoken.googleapis.com/v1/token'
         else:url='https://securetoken.googleapis.com/v1/token'
         async with httpx.AsyncClient(timeout=10,follow_redirects=False) as client:
-            response=await client.post(url,params={'key':self.settings.firebase_api_key},data={'grant_type':'refresh_token','refresh_token':saved['refresh_token']})
+            response=await client.post(url,params={'key':self.settings.firebase_api_key},data={'grant_type':'refresh_token','refresh_token':refresh_token})
+        if response.status_code==429 or response.status_code>=500:
+            raise httpx.HTTPStatusError('identity service unavailable',request=response.request,response=response)
         if response.status_code!=200:raise ValueError('firebase_reauthentication_required')
         value=response.json()
         # Same trusted-response/project checks as initial sign-in.
-        from types import SimpleNamespace
-        uid,claims=self._bound_identity(SimpleNamespace(status_code=200,json=lambda:{'localId':value.get('user_id'),'idToken':value.get('id_token')}))
-        if uid!=account or claims.get('email_verified') is not True:raise ValueError('firebase_reauthentication_required')
-        self.repository.put_control('firebase-identity',account,{'refresh_token':value['refresh_token'],'expires_at':time.time()+86400})
+        uid, claims = self._bound_claims(value.get('user_id'), value.get('id_token'))
+        provider = claims.get('firebase', {}).get('sign_in_provider')
+        if not self.settings.permits_account(uid) or (
+            claims.get('email_verified') is not True and provider not in {'google.com', 'twitter.com'}
+        ):
+            raise ValueError('firebase_reauthentication_required')
+        return {'subject': uid, 'email': claims.get('email') or claims.get('name') or 'AtMem user',
+                'id_token': value['id_token'], 'refresh_token': value['refresh_token'],
+                'auth_time': claims.get('auth_time', 0)}
 
     async def register(self, email: str, password: str) -> None:
         if self.settings.access_policy != "registered":
@@ -211,7 +229,8 @@ class OAuthProvider:
             "params":params.model_dump(mode="json"), "expires_at":time.time()+LOGIN_WINDOW_SECONDS})
         return self.settings.issuer + "/connect/" + nonce
 
-    def finish_authorize(self, nonce: str, account: str, approved: bool, *, connection_receipt: str | None = None) -> str:
+    def finish_authorize(self, nonce: str, account: str, approved: bool, *, identity: str | None = None,
+                         connection_receipt: str | None = None) -> str:
         pending = self.repository.get_control("authorize", nonce)
         if pending is None:
             logger.warning("oauth_authorization_unavailable stage=before_code_issue")
@@ -228,7 +247,7 @@ class OAuthProvider:
             payload = {"code":"", "scopes":params.scopes or ["memory:read"], "expires_at":time.time()+90,
                 "client_id":pending["client_id"], "code_challenge":params.code_challenge,
                 "redirect_uri":str(params.redirect_uri), "redirect_uri_provided_explicitly":params.redirect_uri_provided_explicitly,
-                "resource":params.resource, "subject":account}
+                "resource":params.resource, "subject":account, "identity":identity}
             if connection_receipt:
                 payload["connection_receipt"] = connection_receipt
             fields["code"] = code
@@ -255,25 +274,34 @@ class OAuthProvider:
         value = self.repository.consume_control("code", authorization_code.code)
         if not value or value["client_id"] != client.client_id:
             raise TokenError(error="invalid_grant", error_description="code expired or already used")
-        tokens = self._issue(value["subject"], client.client_id, value["scopes"], value["resource"])
+        tokens = self._issue(value["subject"], client.client_id, value["scopes"], value["resource"], value.get("identity"))
         if receipt := value.get("connection_receipt"):
             self.repository.put_control("connection-receipt", receipt, {"expires_at":time.time()+180})
         return tokens
 
-    def _issue(self, account, client_id, scopes, resource, grant_id=None):
+    def _tokens(self, shared):
+        """New token pair and the encrypted records that make it valid."""
+        now=int(time.time())
+        access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        return {"access":access,"refresh":refresh,"access_expires_at":now+600}, [
+            ("access", access, shared | {"expires_at":now+600}),
+            ("refresh", refresh, shared | {"expires_at":now+CONNECTION_IDLE_SECONDS})]
+
+    @staticmethod
+    def _response(pair, scopes):
+        return OAuthToken(access_token=pair["access"],token_type="Bearer",
+            expires_in=max(1,pair["access_expires_at"]-int(time.time())),refresh_token=pair["refresh"],scope=" ".join(scopes))
+
+    def _issue(self, account, client_id, scopes, resource, identity=None):
         if resource != self.settings.resource:
             raise TokenError(error="invalid_target",error_description="wrong resource")
-        grant_id = grant_id or secrets.token_urlsafe(32)
-        grant = self.repository.get_control("grant", grant_id)
-        if grant is not None and grant.get("revoked"):
-            raise TokenError(error="invalid_grant",error_description="grant revoked")
-        if grant is None:
-            self.repository.put_control("grant", grant_id, {"subject":account,"client_id":client_id,"revoked":False,"expires_at":time.time()+86400})
-        access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-        shared = {"client_id":client_id,"subject":account,"scopes":scopes,"resource":resource,"grant_id":grant_id}
-        self.repository.put_control("access", access, shared | {"expires_at":int(time.time())+600})
-        self.repository.put_control("refresh", refresh, shared | {"expires_at":int(time.time())+86400})
-        return OAuthToken(access_token=access,token_type="Bearer",expires_in=600,refresh_token=refresh,scope=" ".join(scopes))
+        grant_id = secrets.token_urlsafe(32)
+        self.repository.put_control("grant", grant_id, {"subject":account,"client_id":client_id,"revoked":False,
+            "identity":identity,"scopes":scopes,"connected_at":int(time.time()),"expires_at":time.time()+CONNECTION_IDLE_SECONDS})
+        pair, rows = self._tokens({"client_id":client_id,"subject":account,"scopes":scopes,"resource":resource,"grant_id":grant_id})
+        for row in rows:
+            self.repository.put_control(*row)
+        return self._response(pair, scopes)
 
     async def load_access_token(self, token: str):
         value = self.repository.get_control("access",token)
@@ -296,14 +324,28 @@ class OAuthProvider:
                             resource=value["resource"],expires_at=value["expires_at"])
 
     async def exchange_refresh_token(self,client,refresh_token,scopes):
-        value=self.repository.consume_control("refresh",refresh_token.token)
-        if not value or not set(scopes).issubset(value["scopes"]):
-            raise TokenError(error="invalid_grant",error_description="refresh expired, replayed or escalated")
+        rejected=TokenError(error="invalid_grant",error_description="refresh expired, replayed or escalated")
+        value=self.repository.get_control("refresh",refresh_token.token)
+        if not value or value["client_id"]!=client.client_id or not set(scopes).issubset(value["scopes"]):
+            raise rejected
+        if value["resource"]!=self.settings.resource:
+            raise TokenError(error="invalid_target",error_description="wrong resource")
+        grant=self.repository.get_control("grant",value["grant_id"])
+        if not grant or grant["revoked"]:
+            raise rejected
+        # Check the account before spending the token. If Firebase cannot be
+        # reached the client keeps a usable token and can simply try again.
         try:
-            await self.identity.revalidate(value['subject'])
+            identity=await self.identity.revalidate(value['subject'],grant.get('identity'))
         except ValueError:
             raise TokenError(error='invalid_grant',error_description='Firebase sign-in required again') from None
-        return self._issue(value["subject"],client.client_id,scopes,value["resource"],value["grant_id"])
+        shared={key:value[key] for key in ("client_id","subject","resource","grant_id")} | {"scopes":scopes}
+        pair, rows = self._tokens(shared)
+        current=self.repository.rotate_refresh(refresh_token.token,value["grant_id"],scopes,pair,rows,
+            {"identity":identity,"expires_at":time.time()+CONNECTION_IDLE_SECONDS})
+        if current is None:
+            raise rejected
+        return self._response(current, scopes)
 
     async def revoke_token(self,token):
         value=self.repository.get_control("access",token.token) or self.repository.get_control("refresh",token.token)
