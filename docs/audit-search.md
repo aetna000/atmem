@@ -8,6 +8,8 @@ atmem trace memories.db "preferred airport" --subject user-1
 atmem trace memories.db --record rec_123 --subject user-1
 ```
 
+These `atmem trace DATABASE` commands inspect the audit trail in an existing database. To follow signed Context Receipts instead, use `atmem trace RECORD_ID --db memories.db --subject user-1`. [Context Receipts and Trace](website/context-receipts.md)
+
 Search covers canonical memories, media observations, source episodes, retrievals and audit events. Filters include status, session, event type, actor and time range. Semantic or hybrid mode can find paraphrases when a verified semantic index is configured.
 
 ```bash

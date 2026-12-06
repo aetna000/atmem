@@ -16,7 +16,7 @@ memory.close()
 ```
 
 The canonical database remains usable without an external embedding provider.
-In 2.2 AtMem creates a dependency-free local vector sidecar
+By default AtMem creates a dependency-free local vector sidecar
 automatically; installing a higher-quality local embedding provider is optional.
 
 ## MCP
@@ -101,14 +101,12 @@ separate process and wheel so model-framework dependencies never enter AtMem's
 authority runtime:
 
 ```bash
-# 2.2 repository development
+# From this repository
 python -m pip install -e './packages/atbot' -e '.'
 atmem atbot setup
 ```
 
-The 2.2 AtMem distribution declares the exact AtBot version as a required
-dependency. There is no longer a separate AtBot opt-in extra; model selection
-and remote egress remain explicit user choices. The packages remain separate
+AtMem 2.5.0 installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
 wheels and processes, and AtMem authority code does not import AtBot.
 
 AtMem discovers and calls AtBot over its loopback companion protocol. AtBot

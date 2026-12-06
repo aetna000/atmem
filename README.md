@@ -4,7 +4,7 @@
 
 [![Version 2.5.0](https://img.shields.io/badge/version-2.5.0-blue)](./docs/releases/v2.5.0.md)
 
-**AtMem 2.5.0 adds Context Receipts so you can see which memories a gateway showed each agent.** If a shared memory is wrong, Trace finds the agents that saw it and the notes they wrote afterward. You can hold those notes out of retrieval while you investigate.
+**AtMem 2.5.0 adds Context Receipts so you can see which memories a gateway showed each agent.** If a shared memory is wrong, Trace follows retained receipts to the agents shown that memory and to later notes linked to those reads. You can hold those notes out of retrieval while you investigate. [Try Context Receipts and Trace](docs/website/context-receipts.md)
 
 ## Give the key to your coding agent
 
@@ -36,12 +36,12 @@ The single reader scored 10/10 on ten frozen synthetic tasks. Adaptive review al
 > Core memory and context defaults are preserved. Studies remain experimental: no reliable learning or production-policy qualification is claimed.
 [![CI](https://github.com/aetna000/atmem/actions/workflows/ci.yml/badge.svg)](https://github.com/aetna000/atmem/actions/workflows/ci.yml)
 
-![AtMem: the memory control plane under every agent. Your agent runtime perceives, plans, acts and reflects; AtMem returns governed context only when policy allows, records every model and tool event in the Agent Black Box, and admits memory candidates under its own authority, with shadow mode, activation and restore.](./docs/assets/atmem-memory-control-plane.png)
+![AtMem: the memory control plane under every agent. Your agent runtime perceives, plans, acts and reflects; AtMem returns governed context only when policy allows, records supported model and tool events in the Agent Black Box, and admits memory candidates under its own authority, with shadow mode, activation and restore.](./docs/assets/atmem-memory-control-plane.png)
 
-**AtMem is a host-neutral Agent Black Box and reversible memory control plane.**
+Capture depends on the runtime hooks your host supplies. OpenClaw can restore its preserved native configuration. The generic adapter can return to shadow mode to stop future injection.
 
-> **AtMem 2.3.9 adds optional AtMem Code:** share project memory across coding
-> agents, explore source-backed structure, and inspect recorded coding experience.
+> **AtMem Code** lets coding agents share project memory across
+> sessions, explore source-backed structure, and inspect recorded coding experience.
 > Start with the [simple Code guide](./docs/atmem-code.md),
 > [release note](./docs/releases/v2.3.9.md), or
 > [public comparison results](https://huggingface.co/datasets/atmem/code-discovery-benchmark-evidence-20261020/viewer/trials/test).
@@ -75,8 +75,7 @@ atmem init
 atmem dashboard
 ```
 
-That one Python installation includes the pinned `atmem-atbot` package and an
-always-present local vector index. Do **not** install AtBot separately. During
+That one Python installation includes the pinned `atmem-atbot` package. Persistent memory stores use a local vector index by default. Do **not** install AtBot separately. During
 `atmem atbot setup`, choose local Ollama, a local OpenAI-compatible model, a
 hosted provider, or the safe deterministic fallback. API keys stay in
 environment variables; AtMem does not save them.
@@ -88,10 +87,10 @@ runtime before migration:
 # Ubuntu/Debian first: sudo apt-get install libsqlcipher-dev build-essential
 # Then install with the system SQLCipher headers and library:
 CFLAGS="-I/usr/include/sqlcipher" LDFLAGS="-lsqlcipher" \
-  python -m pip install --upgrade 'atmem[encrypted]'
+  python -m pip install --upgrade 'atmem[encrypted]==2.5.0'
 
 # macOS and Windows can install the extra directly:
-python -m pip install --upgrade 'atmem[encrypted]'
+python -m pip install --upgrade 'atmem[encrypted]==2.5.0'
 atmem household status ~/.atmem/memories.db
 atmem household migrate ~/.atmem/memories.db
 ```
@@ -100,14 +99,10 @@ Stop every writer before migration. AtMem validates SQLite integrity,
 SQLCipher page integrity and per-table row counts before the atomic cutover;
 see [SaaS integration and recovery](docs/saas-integration.md#privacy-retention-and-deletion).
 
-In 2.3.10, `pip install atmem` installs the Python packages only; pip does not
-run a post-install downloader. On the first `atmem init`, if compatible Bun is not
-already installed, AtMem clearly announces and downloads its pinned official
-Bun runtime for AtFlows, verifies the archive against a release-pinned SHA-256,
-and stores it under `~/.atmem/runtime/bun`. It does not require administrator
-rights or change the global `PATH`. A compatible system Bun is reused instead.
-AtFlows may then use network access once to prepare its separately packaged
-web runtime. Ordinary AtMem memory operations do not require Bun or AtFlows.
+For AtFlows telemetry, install `python -m pip install "atmem[atflows]==2.5.0"`
+and run `atmem init --with-atflows`. Managed startup reuses compatible Bun or
+downloads and verifies a private copy. Connect telemetry clients explicitly.
+[AtFlows setup](docs/website/atflows.md)
 
 ### 2. Connect your agent
 
@@ -126,7 +121,7 @@ approval explicit with `atmem openclaw install --allow-model-download`; choose
 another Ollama model with `--embedding-model MODEL`. Do not install the npm
 package yourself.
 
-Already using AtMem 2.1 with OpenClaw? Upgrade in place:
+Already using AtMem with OpenClaw? Upgrade in place:
 
 ```bash
 python -m pip install --upgrade atmem==2.5.0
@@ -142,7 +137,7 @@ For Pydantic AI, LangGraph, or another non-OpenClaw integration, finish an
 upgrade by restarting a background dashboard directly:
 
 ```bash
-python -m pip install --upgrade atmem
+python -m pip install --upgrade atmem==2.5.0
 atmem dashboard daemon restart
 ```
 
@@ -255,18 +250,10 @@ perfect; other quality metrics cannot fall below checked-in baselines. Optional
 local/hosted profiles, LongMemEval import and fair Mem0 OSS comparison are also
 available without adding Mem0 or model SDKs to the base install. See the
 [memory benchmark guide](docs/benchmarks.md) for commands and honest limits.
-The retrieval and archive improvements from [2.3.3](docs/releases/v2.3.3.md)
-remain in [2.3.6](docs/releases/v2.3.6.md), which also strengthens canonical
-memory-integrity boundaries while preserving streamlined local startup
-and shared-login navigation. Developer opt-in
-fusion, scoped graph nomination and matrix reuse are available for evaluation;
-broader performance targets remain research, not release claims.
 
 ### 3. Review, then activate
 
-Every integration starts in **shadow mode**: AtMem learns and shows what it
-would retrieve, but cannot change model context. Review it in the dashboard,
-then explicitly enable governed injection:
+OpenClaw installation and the generic control setup above start in **shadow mode**. Inspect the prepared context in the dashboard before enabling governed injection. Embedded Python and native memory MCP calls access the selected memory store directly.
 
 ```bash
 atmem dashboard
@@ -313,15 +300,15 @@ AtMem also ships provider-side adapters, each as an independent optional extra:
 
 ```bash
 # Mem0 chooses context; AtMem verifies and records delivery
-python -m pip install 'atmem[mem0]'
+python -m pip install 'atmem[mem0]==2.5.0'
 atmem provider init mem0-local --kind mem0 --mode oss --port 8788
 
 # Or use an application-owned LangGraph / Pydantic AI factory
-python -m pip install 'atmem[langgraph-provider]'
+python -m pip install 'atmem[langgraph-provider]==2.5.0'
 atmem provider init graph-context --kind langgraph \
   --factory myapp.memory_graph:build_graph --port 8789
 
-python -m pip install 'atmem[pydantic-provider]'
+python -m pip install 'atmem[pydantic-provider]==2.5.0'
 atmem provider init ai-context --kind pydantic-ai \
   --factory myapp.memory_agent:build_agent --port 8790
 ```
@@ -688,8 +675,8 @@ and [multimodal observations](docs/multimodal-observations.md).
 
 ## Data, privacy, and recovery
 
-- Canonical memory, provenance, lifecycle state, and audit evidence use SQLite.
-- Every persistent 2.2 memory database has a rebuildable local vector sidecar.
+- The default canonical memory store uses SQLite. Connected gateways can sync signed Context Receipts to a governance workspace. Receipt uploads carry keyed fingerprints and operational metadata. The receipt upload excludes memory text and local title previews. [Receipt privacy](docs/website/context-receipts.md#privacy-and-verification)
+- Persistent SQLite memory databases normally use a rebuildable local vector sidecar.
   Its active epoch participates in governed candidate nomination, but every
   vector match is checked against canonical scope, status, digest, exclusions,
   sensitivity, and generation before use. Higher-quality embedding libraries
@@ -707,8 +694,7 @@ and [multimodal observations](docs/multimodal-observations.md).
 For backups, permissions, and disaster recovery, read
 [data storage and backup](docs/data-storage-and-backup.md) and the
 [auditing guide](docs/auditing-guide.md). For a custom product deployment, read
-[Using AtMem in a SaaS product](docs/saas-integration.md). AtMem does not ship a
-hosted multi-tenant control service; your SaaS remains responsible for tenant
+[Using AtMem in a SaaS product](docs/saas-integration.md). The optional AtMem.ai governance workspace manages agent access rules. Your SaaS remains responsible for tenant
 authentication, authorization, storage isolation, encryption, retention, and
 system-of-record verification.
 
@@ -743,11 +729,7 @@ AtMem and its separately packaged AtBot companion share this repository. They
 remain separate processes and communicate only through the loopback companion
 protocol; neither package imports the other's runtime code.
 
-In 2.2, AtMem declares the exactly pinned AtBot
-companion as a required distribution dependency. A clean package installation
-will install it automatically after both 2.2 distributions are published;
-repository development uses the editable command above. Model setup remains an
-explicit user decision:
+The 2.5.0 distribution installs `atmem-atbot==0.1.3`. Model setup is optional.
 
 ```bash
 atmem atbot setup       # interactive local, hosted API, custom, or skip choice
@@ -788,8 +770,7 @@ Whether the model relied on that memory is a separate question.
 
 The final [self-tested DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
 is **479/600 (79.83%)**, against its frozen i3/routed-v4 research artifact and
-installed **2.3.10b1** base. It is not a fresh benchmark of either the 2.3.14 or 2.3.15 wheel, or
-an official certification. Per-action outcomes and failing-check evidence are
+installed **2.3.10b1** base. Its score applies to that artifact. It has no official certification. Per-action outcomes and failing-check evidence are
 published with that dataset. Historical artifacts retain their identities.
 
 ## License

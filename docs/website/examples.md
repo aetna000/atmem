@@ -4,6 +4,10 @@
 Start with the [first-memory Python example](getting-started.md). It verifies both
 a positive retrieval and separation between two subjects, then removes its temporary data.
 
+## Follow a shared memory across agents
+
+In the [three-agent receipt walkthrough](context-receipts.md#try-it-with-three-agents-on-one-laptop), one agent saves a fact, a second retrieves it and writes a note, and a third retrieves the note. Use Trace to inspect the recorded exposures and the owner CLI to hold or release the later note.
+
 ## Connect a real runtime
 These examples require the corresponding installed host and configured model.
 They can incur model costs and are not run by this website.

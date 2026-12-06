@@ -21,6 +21,8 @@ did not expose bytes, data capture was disabled, or the event predates supported
 capture. A legacy hash cannot restore the missing content. Inspect coverage rather
 than interpreting a green integrity check as proof of a complete real-world outcome.
 
+For recorded gateway responses, inspect Context Receipts with the owner CLI. The governance workspace Receipts view shows uploaded activity when the service is enabled. [Context Receipts and Trace](context-receipts.md)
+
 ## If the page or run looks stale
 Check the installed AtMem and bridge versions, restart long-running clients after
 upgrading and run one fresh supported-host turn. Never relabel old incomplete

@@ -1,13 +1,6 @@
 # Current status
 
-**Stable release line:** AtMem `2.3.15`, OpenClaw bridge `2.3.15`, legacy
-AtBot companion `0.1.1`, and pinned AtFlows `0.1.8`. See the
-[2.3.15 release note](releases/v2.3.15.md). Governed RAG/MCP and feedback are
-explicit opt-ins; memory-policy studies remain experimental. No reliable learning
-gain or production-policy qualification is established. The unpublished b2 target
-was superseded by this stable release; historical study versions are unchanged.
-Standalone AtBots is a separate
-agent platform; it does not replace the legacy companion.
+AtMem 2.5.0 pairs with OpenClaw bridge 2.5.0, installs AtBot 0.1.3 and supports optional AtFlows 0.1.8. Context Receipts are enabled by default on supported gateway operations. Governed RAG and verified feedback require explicit setup. Memory-policy studies remain experimental. [Release notes](releases/v2.5.0.md) · [Context Receipts and Trace](website/context-receipts.md)
 
 Evidence discovery and research action routing remain explicit opt-ins;
 ordinary governed memory and context defaults are retained. The final routed-v4
@@ -75,13 +68,13 @@ AtMem never invents evidence. A missing host hook is reported as a gap, never as
 success or failure. Records captured as hash-only or metadata-only stay that way:
 fidelity is a capture-time decision, and no upgrade rewrites history.
 
-The AtMem home is a local, single-writer design by default: no cloud sync, no
+The AtMem home is a local, single-writer design by default: no automatic replication of canonical memory, no
 multi-primary replication, no automatic conflict merging. The artifact vault
 streams and deduplicates content. Post-quantum recipient export activates when
 its optional cryptographic backend is installed; local at-rest payload encryption
 uses the documented authenticated symmetric profile.
 
-See the [2.3.10 release notes](releases/v2.3.10.md) for stable upgrade and migration commands,
+See the [2.5.0 release notes](releases/v2.5.0.md) for stable upgrade and migration commands,
 and the [implementation evidence index](implementation-evidence/README.md) for the
 recorded gates.
 

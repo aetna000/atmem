@@ -9,7 +9,7 @@
 ## Install
 
 ```bash
-python -m pip install --upgrade atmem==2.2.6
+python -m pip install --upgrade atmem==2.5.0
 atmem --version
 atmem openclaw install
 ```
@@ -31,13 +31,13 @@ model selection is available later under **Dashboard → Settings → Embedding
 model**. Canonical memory remains usable through safe lexical fallback if model
 setup is skipped or fails.
 
-## Upgrade from 2.1
+## Upgrade an existing installation
 
 Upgrade AtMem first, then refresh the existing bridge without creating a new
 migration or changing the current shadow/active mode:
 
 ```bash
-python -m pip install --upgrade atmem==2.2.6
+python -m pip install --upgrade atmem==2.5.0
 atmem openclaw upgrade
 atmem control verify
 atmem atbot doctor

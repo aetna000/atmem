@@ -241,7 +241,7 @@ def _run_install_status(args: argparse.Namespace) -> None:
         ownership = "AtMem-managed" if flows.get("bun_managed_by_atmem") else "system"
         print(f"  {'Bun runtime':<18}{flows.get('bun_version')} ({ownership}: {flows.get('bun_path')})")
     else:
-        print(f"  {'Bun runtime':<18}not installed; `atmem init` downloads and SHA-256-verifies AtMem's private copy")
+        print(f"  {'Bun runtime':<18}not installed; `atmem init --with-atflows` downloads and SHA-256-verifies AtMem's private copy")
     if shell_python and not launcher["same_python_as_shell"]:
         print(f"  ACTION             `atmem` uses {sys.executable}, but `python` uses {shell_python}. Upgrade through the intended Python environment or remove a stale launcher from PATH.")
     print("\nIntelligence")
@@ -265,7 +265,7 @@ def _run_install_status(args: argparse.Namespace) -> None:
         if flows.get("warning"):
             print(f"  ACTION             {flows['warning']}")
     else:
-        print("  AtFlows            stopped; run `atmem init` to start it with AtMem sign-in")
+        print("  AtFlows            stopped; install the AtFlows extra and run `atmem init --with-atflows` to start it with AtMem sign-in")
         if flows.get("warning"):
             print(f"  ACTION             {flows['warning']}")
     print("\nAdapters")
@@ -433,6 +433,15 @@ def main() -> None:
 
   atmem dashboard
       Open the local memory, configuration, provenance, and agent-evidence UI.
+
+  atmem receipts timeline --since 2h
+      List signed Context Receipts for the selected memory database and subject.
+
+  atmem trace RECORD_ID
+      Find recorded exposures and subsequent notes in the same agent sessions.
+
+  atmem gateway --help
+      Configure a source gateway and per-agent access.
 
   atmem rag --help
       Connect an explicitly scoped document store, or use the opt-in MCP/feedback tools.
@@ -1523,16 +1532,17 @@ or input errors.""",
     _add_report_arguments(search_parser)
 
     trace_parser = subparsers.add_parser(
-        "trace", help="Trace exposure to a memory, quarantine derived notes, or reconstruct an evidence trail"
+        "trace", help="Trace exposure to a memory, quarantine derived notes, or reconstruct an evidence trail",
+        description="Trace retained Context Receipts by record ID or search text. Use trace release TRACE_ID to remove a hold. For the audit trail, use DATABASE [CLUE] --subject SUBJECT with the evidence filters."
     )
     trace_parser.add_argument("targets", nargs="+", metavar="RECORD_OR_TEXT",
                               help="Record ID, search text, release TRACE_ID, or DATABASE [CLUE]")
-    trace_parser.add_argument("--subject")
-    trace_parser.add_argument("--db", help="Database for Context Receipts")
-    trace_parser.add_argument("--quarantine", action="store_true")
-    trace_parser.add_argument("--include-source", action="store_true")
-    trace_parser.add_argument("--cloud", action="store_true")
-    trace_parser.add_argument("--json", action="store_true")
+    trace_parser.add_argument("--subject", help="Memory scope (default: default for Context Receipts)")
+    trace_parser.add_argument("--db", help="Memory database for Context Receipts (default: ATMEM_DB or AtMem Home)")
+    trace_parser.add_argument("--quarantine", action="store_true", help="Hold locally resolved later notes out of retrieval and print the trace ID")
+    trace_parser.add_argument("--include-source", action="store_true", help="Also hold the original memory (requires --quarantine)")
+    trace_parser.add_argument("--cloud", action="store_true", help="Include exposures uploaded to the connected governance workspace")
+    trace_parser.add_argument("--json", action="store_true", help="Print the Context Receipts result as JSON")
     trace_parser.add_argument("--session", default=None)
     trace_parser.add_argument("--run", default=None)
     trace_parser.add_argument("--record", default=None)

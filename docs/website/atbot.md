@@ -9,7 +9,7 @@ atmem atbot setup
 atmem atbot --help
 ```
 
-AtMem 2.3.16 pins the stable AtBot 0.1.1 package, including explicit source-state
+AtMem 2.5.0 installs atmem-atbot 0.1.3, including explicit source-state
 assessment interfaces. It does not activate a provider or remote egress.
 See the [evidence discovery guide](../evidence-discovery.md).
 Choose the model provider deliberately. A remote provider can receive authorized
@@ -23,5 +23,4 @@ endpoint reachability and model readiness before changing retrieval settings.
 
 ## What affects quality and speed
 Embedding quality, the query, corpus, scope and retrieval profile matter.
-This release reduces redundant work but does not promise one speed multiplier for
-all deployments. [Benchmark reports](../benchmarks.md) explain measured conditions.
+[Benchmark reports](../benchmarks.md) explain measured conditions.

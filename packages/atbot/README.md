@@ -1,6 +1,6 @@
 # AtBot
 
-AtBot 0.1.3 is the local intelligence companion paired with AtMem 2.3.18.
+AtBot 0.1.3 is the local intelligence companion installed by AtMem 2.5.0.
 Its providers run on your infrastructure. Command execution and remote egress
 require explicit configuration; AtMem retains authorization and memory ownership.
 

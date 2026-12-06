@@ -32,6 +32,10 @@ payloads live within the protected evidence boundary. Historical or external
 plaintext sources need inventory and verified cleanup before claiming complete
 at-rest protection. Do not describe Ed25519/HMAC transport as post-quantum encryption.
 
+## Context Receipt privacy
+
+Supported gateway operations produce signed Context Receipts by default, independently of Black Box capture settings. On a connected governance workspace, receipt uploads contain keyed fingerprints, agent and session identifiers, tool names, timestamps and log checkpoints. The receipt upload omits memory text, local title previews and private keys. Protect the journal and keys with your backups. `ATMEM_RECEIPTS=off` in the gateway environment stops new issuance. [Privacy and offline verification](context-receipts.md#privacy-and-verification)
+
 ## Evidence is not an external receipt
 A host-reported tool completion proves what was captured at that boundary, not
 independent payment settlement or delivery. See [Black Box](../agent-blackbox.md)

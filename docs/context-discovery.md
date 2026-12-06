@@ -22,6 +22,5 @@ Mem0's adapter advertises retrieval only; that is not a write/delete interface.
 
 No provider instances, credentials, records or external networks are inspected.
 Health is `not_checked`. The response is not authorization, provider configuration,
-proof of sharing or proof of host delivery. Managed service enrollment, regions
-and billing are explicitly planned. Existing initialization, trust registration,
+proof of sharing or proof of host delivery. The inventory identifies the external governance control plane and its enrollment support. For current workspace entitlements and managed worker regions, use `atmem workspace entitlements --json`. [Source gateway](source-gateway.md) Existing initialization, trust registration,
 identity/scope validation and per-operation authorization remain required.

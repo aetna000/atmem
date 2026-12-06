@@ -1,5 +1,9 @@
 # Data storage and backup
 
+## Context Receipt history
+
+For a consistent backup, stop writers and include the canonical store, its receipt journal and workspace fingerprint key, and the signing key in each participating AtMem Home. An external SQLite database can have a sibling `receipts.db` and `receipts/` directory outside Home. Preserve the whole store directory, including separate journals for sibling databases. PostgreSQL keeps the fingerprint key in the canonical database and the journal in Home. A receipt export is for offline verification. Restoring operational history also requires the store and private keys. [Receipt storage and keys](website/context-receipts.md#teams-on-several-machines)
+
 ## Portable Home (2.3.4b1)
 
 New durable state resolves from `ATMEM_HOME`, otherwise `~/.atmem`. The Home

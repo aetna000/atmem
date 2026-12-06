@@ -12,7 +12,7 @@ The built-in and independent verifier check the same hash-chain invariants. Keep
 
 ## Investigate influence
 
-Start with ordinary words, a time window, session, actor, event type or record ID. Then follow the record drawer from source and interpretation through admission, recall, context injection and response binding. A recall attempt is not proof that the model received the memory; use the context receipt. A context receipt is not proof that memory caused an outcome.
+Start with ordinary words, a time window, session, actor, event type or record ID. Then follow the record drawer from source and interpretation through admission, recall, context injection and response binding. A signed Context Receipt records the items a gateway returned. For model-input delivery, inspect the host’s delivery confirmation. Use Trace to find subsequent notes to investigate. [Context Receipts and Trace](website/context-receipts.md)
 
 ## Export
 

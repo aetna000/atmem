@@ -687,9 +687,9 @@ class MCPServer:
 
     def _tool_definitions(self) -> list[dict[str, Any]]:
         tools = [
-            _tool("receipts_status", "Show local receipt status.", {**_SUBJECT_PROPERTY}),
-            _tool("trace", "Find agents shown a memory and notes written after exposure.",
-                  {**_SUBJECT_PROPERTY, "record": {"type": "string"}}, required=["record"]),
+            _tool("receipts_status", "Inspect Context Receipt issuance, retention, failures and cloud sync status for the local gateway.", {**_SUBJECT_PROPERTY}),
+            _tool("trace", "Trace retained local Context Receipts to find agents shown a memory and later notes in those sessions. Read-only.",
+                  {**_SUBJECT_PROPERTY, "record": {"type": "string", "description": "Memory record ID or search text. Use an ID if several records match."}}, required=["record"]),
             _tool(
                 "governance_workspace",
                 "Inspect or administer the connected workspace using explicitly delegated key permissions. Cannot manage payments or sign-in accounts. New keys are saved to owner-only files, never returned as raw secrets.",

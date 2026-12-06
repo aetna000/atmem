@@ -22,7 +22,7 @@ The setup key has a management-only profile: `workspaces:manage`, `policy:write`
 and `keys:manage`, with no native-memory scopes. Only an authenticated owner can
 issue it. It cannot administer billing, delete the account or mint further account
 setup keys. The CLI creates a separate scoped project credential, activates it and
-verifies the actual MCP processes. Keys never appear in generated MCP configuration.
+verifies the actual MCP processes. With an account setup key, this trusted setup agent receives project-level `policy:write` and `keys:manage` permissions. Issue separate keys with narrower permissions to ordinary memory agents. Keys never appear in generated MCP configuration.
 
 Each agent gets a separate Home and identity. Agents sharing a workspace use the
 same user-owned database by default under that private root. Separate machines
@@ -44,8 +44,7 @@ atmem workspace policy --workspace WORKSPACE_ID --credential-file /private/manag
 ```
 
 Use the management credential path returned by setup. `set-primary` selects the
-active workspace. Creation respects the current plan: Free/Starter one workspace,
-Pro ten. An ordinary project key stays within its own workspace and delegated
+active workspace. Creation respects the current plan: Free and Starter allow one workspace, Team three, and Pro ten. An ordinary project key stays within its own workspace and delegated
 permissions. The administration MCP tool accepts the equivalent operations and
 cannot substitute a different local credential file.
 
@@ -59,9 +58,11 @@ Local memory and provider calls do not consume that cloud allowance.
 Connect your local AtMem runtime to the access rules in your AtMem.ai workspace.
 Each agent uses its own scoped key.
 
-Agents, models, providers and canonical memory remain on user infrastructure.
-The optional cloud connection synchronizes policy and attributes agent API activity;
-it does not upload local memory or supply model compute.
+With a self-hosted gateway, canonical memory stays in your store. The governance connection synchronizes policy and attributes API activity. Connected gateways also sync signed Context Receipts. A managed source gateway processes source requests and results in the selected region. [Source gateway](source-gateway.md)
+
+## Trace shared project memory
+
+Give each agent its own identity and Home. On the owner machine, set `ATMEM_HOME` to the agent Home returned by setup and `ATMEM_DB` to the project store. Run `atmem receipts status --subject project:shared`. To include exposures uploaded by other gateways in this workspace, run `atmem trace RECORD_ID --subject project:shared --cloud`. Trace uses matching keyed fingerprints across gateways. [Team setup and key handling](website/context-receipts.md#teams-on-several-machines)
 
 ## Connect an agent
 
@@ -173,7 +174,7 @@ Matching scope names alone do not synchronize databases on separate machines;
 use a shared user-hosted store or configured provider for remote teams.
 
 The same operations are available through the `governance_workspace` MCP tool
-with `operation`, `file`, `agent`, `scopes`, `permissions`, `expires_days`, `activate_memory`, `out`
+with `operation`, `agent`, `scopes`, `permissions`, `expires_days`, `activate_memory`, `out`
 and `key_id`. MCP callers can provide a structured `policy` object directly
 instead of a local file, including its `expectedRevision`. Native memory discovery remains secret-free through
 `memory_capabilities`. Administration is subject to explicit key permissions.
@@ -183,8 +184,7 @@ instead of a local file, including its `expectedRevision`. Native memory discove
 Plan allowances count agent cloud API requests, not every local remember/recall
 call. Caching reduces cloud requests. The three-day trial continues on Free
 after expiry; paid plans increase request, workspace and activity-history capacity. Local models/providers are
-funded by the user. Expired trial or insufficient plan allowance returns an
-explicit error and the guard fails closed. Check the governance account to review
+funded by the user. Requests beyond the available allowance and credit are refused. Check the governance account to review
 or resolve access. Administrative limits can temporarily block cloud operations.
 
 `atmem governance deactivate` disables the optional guard locally without needing

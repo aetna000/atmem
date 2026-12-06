@@ -14,7 +14,7 @@ Choose the path that matches your product:
 Install AtMem beside each OpenClaw runtime:
 
 ```bash
-python -m pip install --upgrade atmem
+python -m pip install --upgrade atmem==2.5.0
 atmem openclaw install
 atmem dashboard daemon start
 ```

@@ -61,7 +61,7 @@ same authentication boundary as a dashboard account or remote HTTP client.
 Never turn user-supplied subject IDs into authorization without checking them.
 
 ## Retrieval versus injection
-Calling `recall` does not prove that context was sent to a model.
+Direct calls to `Memory.recall` return records to your application. Context Receipts are issued at supported gateway boundaries. [Context Receipts and Trace](context-receipts.md)
 Use a [host adapter](integrations.md) for preparation, exact delivery confirmation
 and lifecycle evidence. Use [retrieval quality](../retrieval-quality.md) to
 understand support checks and the opt-in fusion profile.

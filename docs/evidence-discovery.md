@@ -1,4 +1,4 @@
-# Evidence discovery in 2.3.16
+# Evidence discovery
 
 Give an agent a bounded way to look up missing details instead of assuming the
 first memory packet is complete. The new read-only tools return original,
@@ -7,7 +7,7 @@ and chooses its actions; AtMem controls access and memory state.
 
 This is an **opt-in SDK/host integration**, not a change to ordinary
 `remember`/`recall`, Code hooks, OpenClaw setup, or the default retrieval profile.
-See the [stable release note](releases/v2.3.16.md) for upgrade and compatibility.
+See the [stable release note](releases/v2.5.0.md) for upgrade and compatibility.
 
 ## 1. Install in a separate environment
 
@@ -31,14 +31,13 @@ python -m pip install --upgrade "atmem[encrypted]==2.5.0"
 atmem --version
 ```
 
-The release pins stable AtBot 0.1.1 and AtFlows 0.1.4. It does not install Torch, download
+The encrypted extra installs SQLCipher alongside AtMem and AtBot 0.1.3. It does not install Torch, download
 a model, enable remote calls, or activate agent injection. Platforms without a
 SQLCipher wheel need its compiler/development prerequisites.
 
 ## 2. Run a model-free example
 
-Download [the example](../examples/evidence_discovery.py) from this release's
-source tree. Run it from any directory with the release environment active:
+Download [the example](../examples/evidence_discovery.py) from the release source tree. Run it from any directory with the release environment active:
 
 ```sh
 python evidence_discovery.py --database ./discovery-demo.db --text "Our deployment channel is #engineering." --query "deployment channel"

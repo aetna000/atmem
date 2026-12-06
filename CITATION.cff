@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: "Taghia"
     given-names: "Javad"
-version: 2.3.2
-date-released: 2026-09-09
+version: 2.5.0
+date-released: 2026-12-06
 url: "https://atmem.ai"
 repository-code: "https://github.com/aetna000/atmem"
 license: Apache-2.0

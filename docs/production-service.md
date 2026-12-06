@@ -1,6 +1,6 @@
 # Production service profile
 
-Validate `ProductionConfig` before opening a public listener. Public binds need
+The `atmem.server` package provides components for an application-owned service. Your application owns its HTTP listener and TLS setup. Validate `ProductionConfig` before opening a public listener. Public binds need
 TLS and an external secret reference; canonical storage needs an encryption-key
 reference. Issue the least privileged tenant/scope key, rotate with a bounded
 overlap, and revoke the old key after clients have moved. Run jobs through the

@@ -219,8 +219,8 @@ metric.
 atmem task enable memories.db --subject user-1 --agent agent-1 --workspace ws-1
 
 atmem task start memories.db --task-id task-1 --goal "Ship the migration" \
-    --actor you@example.com --required-item review=Review the change \
-    --item notify=Notify the team \
+    --actor you@example.com --required-item review="Review the change" \
+    --item notify="Notify the team" \
     --subject user-1 --agent agent-1 --workspace ws-1
 
 atmem task list    memories.db --subject user-1 --agent agent-1 --workspace ws-1

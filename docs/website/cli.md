@@ -5,14 +5,12 @@ agent connections, source structure, memory search and deletion. See the
 [Code structure reference](../atmem-code-structure.md) for advanced interfaces.
 
 Use `atmem --help` and `atmem COMMAND --help` for the installed version's
-complete argument reference. Commands below are local operations; they do not
-contact the documentation website.
+complete argument reference. Select the same AtMem Home and database as the process you want to inspect.
 
 ## Setup and inspection
 ```bash
 atmem init
 atmem status
-atflows status
 atmem dashboard
 atmem control status
 atmem control verify
@@ -37,6 +35,22 @@ Installation and activation change host configuration. Review
 [OpenClaw setup](../openclaw-setup.md) first. Restore reinstates preserved native
 state; it cannot undo an email, purchase or prior model output.
 
+## Inspect Context Receipts and Trace
+
+Use the gateway's AtMem Home, memory database and subject. These examples use the default subject. For a project scope, add `--subject project:shared` to status, timeline, show and trace commands.
+
+```sh
+export ATMEM_DB=/absolute/project/memory.db
+atmem receipts status
+atmem receipts timeline --since 2h
+atmem receipts show RECEIPT_ID
+atmem trace RECORD_ID
+atmem trace RECORD_ID --quarantine
+atmem trace release TRACE_ID
+```
+
+Take the receipt ID from the timeline and the memory record ID from `receipts show`. The owner can hold later notes out of retrieval. Add `--include-source` to hold the original too. Release uses the trace ID printed when the hold was placed. For offline verification, export a signed window to a new file with `atmem receipts export --since 24h -o bundle.json`, then run `atmem receipts verify bundle.json`. [Context Receipts and team Trace](context-receipts.md)
+
 ## Inspect a run
 ```bash
 atmem blackbox status
@@ -49,22 +63,24 @@ Replace RUN_ID with a recorded run. Exact evidence inspection/export requires th
 corresponding evidence privilege; a legacy hash projection is not the plaintext vault.
 
 ## Optional AtFlows review
+Use the run and session IDs from the recorded run. Set `START_MS` and `END_MS` to the start and end of its time window in Unix epoch milliseconds.
+
 ```bash
 atmem atflows review RUN_ID --session-id SESSION_ID \
-  --since-ms START_MS --until-ms END_MS \
+  --since-ms "$START_MS" --until-ms "$END_MS" \
   --base-url http://127.0.0.1:1337
 ```
 
-AtFlows 0.1.8 is installed with AtMem 2.3.16. `atmem init` starts its local server, while trace collection and review are opt-in.
+Install the optional [AtFlows companion](atflows.md) and start it with `atmem init --with-atflows`. Trace collection requires a configured telemetry client.
 Confirm AtFlows is running before reviewing a run. The command
 requires an authorized AtMem evidence token from `ATMEM_EVIDENCE_TOKEN` or an
 interactive prompt. Standalone AtFlows asks for its Administrator password;
 delegated AtFlows asks for an AtMem username and password. It prints a versioned JSON report by
 default; add `--human` for a concise terminal view. The report contains
 read-only, exact-session trace-error leads, not causal conclusions. See the
-[2.3.9 release note](../releases/v2.3.9.md) for limits and setup.
+[AtFlows guide](atflows.md) for limits and setup.
 
 ## Upgrade and recovery
-Follow the [2.3.9 release commands](../releases/v2.3.9.md) and
+Follow the [2.5.0 release commands](../releases/v2.5.0.md) and
 [portable Home recovery](../data-storage-and-backup.md).
 Run `atmem users --help` for account administration and local recovery commands.

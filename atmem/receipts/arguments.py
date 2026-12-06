@@ -17,22 +17,48 @@ def since(text):
 
 def add_commands(subparsers, default_db):
     def options(parser, *, nested=False):
-        parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS if nested else False)
-        parser.add_argument("--db", default=argparse.SUPPRESS if nested else default_db)
-        parser.add_argument("--subject", default=argparse.SUPPRESS if nested else "default")
+        parser.add_argument(
+            "--json", action="store_true", help="Print JSON",
+            default=argparse.SUPPRESS if nested else False,
+        )
+        parser.add_argument(
+            "--db", help="Memory database (defaults to ATMEM_DB or AtMem Home)",
+            default=argparse.SUPPRESS if nested else default_db,
+        )
+        parser.add_argument(
+            "--subject", help="Scope for status, timeline and show (default: default)",
+            default=argparse.SUPPRESS if nested else "default",
+        )
 
-    receipts = subparsers.add_parser("receipts", help="Inspect signed memory receipts")
+    receipts = subparsers.add_parser(
+        "receipts", help="Inspect signed Context Receipts",
+        description="Show Context Receipt status by default. Use timeline to find a receipt ID.",
+    )
     options(receipts)
     actions = receipts.add_subparsers(dest="operation")
-    for name in ("status", "on", "off", "timeline", "show", "export", "verify", "sync", "key"):
-        cmd = actions.add_parser(name)
+    for name, description in (
+        ("status", "Show issuance, retention, failures and cloud sync status"),
+        ("on", "Enable new receipts for this AtMem Home unless ATMEM_RECEIPTS=off"),
+        ("off", "Stop issuing new receipts for this AtMem Home"),
+        ("timeline", "List retained receipts for the selected subject, newest first"),
+        ("show", "Inspect one receipt by its timeline ID"),
+        ("export", "Export a signed window for this gateway across subjects to a new file"),
+        ("verify", "Verify an exported bundle offline with trusted public keys"),
+        ("sync", "Upload pending signed receipts to the connected governance workspace"),
+        ("key", "Transfer the store's private workspace fingerprint key"),
+    ):
+        cmd = actions.add_parser(name, help=description, description=description)
         options(cmd, nested=True)
         if name in {"export", "timeline"}:
-            cmd.add_argument("--since", type=since, default="24h" if name == "export" else 0)
+            cmd.add_argument(
+                "--since", type=since,
+                help="Look back by minutes, hours or days (e.g. 2h). Export defaults to 24h and timeline to all retained history.",
+                default="24h" if name == "export" else 0,
+            )
         if name == "timeline":
-            cmd.add_argument("--agent")
+            cmd.add_argument("--agent", help="Show only this agent ID")
         if name == "show":
-            cmd.add_argument("id")
+            cmd.add_argument("id", help="Receipt ID from the timeline")
         if name == "export":
             cmd.add_argument("-o", "--output", required=True, type=Path)
         if name == "verify":
@@ -43,8 +69,11 @@ def add_commands(subparsers, default_db):
             cmd.add_argument("--public-key", help="Independently trusted gateway public key (hex)")
         if name == "key":
             keys = cmd.add_subparsers(dest="key_action", required=True)
-            for action in ("export", "import"):
-                key = keys.add_parser(action)
+            for action, detail in (
+                ("export", "Write the workspace key to a new owner-only file"),
+                ("import", "Replace the workspace key from an owner-only file, then restart gateways"),
+            ):
+                key = keys.add_parser(action, help=detail, description=detail)
                 options(key, nested=True)
                 key.add_argument("file", nargs="?", type=Path)
                 if action == "export":

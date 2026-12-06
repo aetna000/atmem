@@ -142,7 +142,7 @@ def ensure_started(atmem_url: str, *, timeout: float = 60.0) -> dict[str, Any]:
     """Start one detached companion, without taking over an existing server."""
     current = status()
     if not current["installed_version"]:
-        raise RuntimeError("AtFlows is not installed; run `python -m pip install --upgrade atmem`.")
+        raise RuntimeError('AtFlows is not installed. Install the matching optional companion with `python -m pip install "atmem[atflows]"`.')
     if current["running"] and current["managed_by_atmem"]:
         state_path, _ = _paths()
         record = json.loads(state_path.read_text(encoding="utf-8"))
@@ -156,7 +156,7 @@ def ensure_started(atmem_url: str, *, timeout: float = 60.0) -> dict[str, Any]:
 
     executable = _atflows_executable(current["installed_version"])
     if executable is None:
-        raise RuntimeError("The AtFlows launcher does not match this Python installation; reinstall AtMem in this environment.")
+        raise RuntimeError("The AtFlows launcher does not match this Python installation; reinstall the AtFlows extra in this environment.")
     state_path, log_path = _paths()
     state_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     state_path.parent.chmod(0o700)
@@ -210,5 +210,5 @@ def ensure_started(atmem_url: str, *, timeout: float = 60.0) -> dict[str, Any]:
             os.killpg(process.pid, signal.SIGTERM)
     raise RuntimeError(
         "AtFlows did not become ready. Check Bun >=1.1, network access for its first runtime preparation, "
-        f"and the private startup log at {log_path}. Run `atmem init` to retry."
+        f"and the private startup log at {log_path}. Run `atmem init --with-atflows` to retry."
     )
