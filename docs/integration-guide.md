@@ -27,6 +27,8 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 
 | Tool | Purpose |
 | --- | --- |
+| `receipts_status` | Inspect issuance, retention, the last tree head and cloud sync status. |
+| `trace` | Find agents shown a record and notes written after exposure. Use the owner CLI to quarantine or release notes. |
 | `memory_capabilities` | Discover implemented context providers and storage boundaries without opening stores or checking instance health. |
 | `governance_workspace` | Inspect or administer workspace policies/keys when explicitly enrolled and granted server-side permission; never payments or sign-in accounts. |
 | `memory_remember` | Admit authenticated text through policy and provenance checks. |

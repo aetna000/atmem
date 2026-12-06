@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.4.0",
+  "version": "2.5.0",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.5.0",
+      "title": "AtMem 2.5.0 \u2014 Context Receipts and Trace",
+      "source": "docs/releases/v2.5.0.md"
+    },
     {
       "slug": "releases/2.4.0",
       "title": "AtMem 2.4.0 \u2014 Governed sources for multiple agents",
@@ -425,6 +430,11 @@
       "slug": "getting-started/upgrades",
       "title": "Upgrade, compatibility and support plan",
       "source": "docs/upgrade-and-support.md"
+    },
+    {
+      "slug": "reference/context-receipts",
+      "title": "Context Receipts and Trace",
+      "source": "docs/website/context-receipts.md"
     },
     {
       "slug": "reference/source-gateway",

@@ -1523,11 +1523,16 @@ or input errors.""",
     _add_report_arguments(search_parser)
 
     trace_parser = subparsers.add_parser(
-        "trace", help="Find a clue and reconstruct its chronological evidence trail"
+        "trace", help="Trace exposure to a memory, quarantine derived notes, or reconstruct an evidence trail"
     )
-    trace_parser.add_argument("path")
-    trace_parser.add_argument("query", nargs="?", default="")
-    trace_parser.add_argument("--subject", required=True)
+    trace_parser.add_argument("targets", nargs="+", metavar="RECORD_OR_TEXT",
+                              help="Record ID, search text, release TRACE_ID, or DATABASE [CLUE]")
+    trace_parser.add_argument("--subject")
+    trace_parser.add_argument("--db", help="Database for Context Receipts")
+    trace_parser.add_argument("--quarantine", action="store_true")
+    trace_parser.add_argument("--include-source", action="store_true")
+    trace_parser.add_argument("--cloud", action="store_true")
+    trace_parser.add_argument("--json", action="store_true")
     trace_parser.add_argument("--session", default=None)
     trace_parser.add_argument("--run", default=None)
     trace_parser.add_argument("--record", default=None)
@@ -1948,7 +1953,24 @@ or input errors.""",
     from atmem.code.cli import add_commands
     add_commands(code_parser, default_db=DEFAULT_MCP_DB)
 
+    from atmem.receipts.arguments import add_commands as add_receipts
+    add_receipts(subparsers, DEFAULT_MCP_DB)
     args = parser.parse_args()
+    if args.command == "trace":
+        # Preserve the documented DATABASE [CLUE] --subject evidence-trail form.
+        legacy = (args.db is None and args.subject and not (args.quarantine or args.cloud or args.include_source or args.json)
+                  and (args.record or args.output or args.report_format or Path(args.targets[0]).is_file()))
+        if legacy:
+            args.path, args.query = args.targets[0], " ".join(args.targets[1:])
+        else:
+            args.query = args.targets
+            args.db = args.db or DEFAULT_MCP_DB
+            args.subject = args.subject or "default"
+            from atmem.receipts.commands import run
+            raise SystemExit(run(args))
+    if args.command == "receipts":
+        from atmem.receipts.commands import run
+        raise SystemExit(run(args))
 
     if args.command is None:
         _print_cli_welcome(parser)

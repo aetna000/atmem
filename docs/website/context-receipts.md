@@ -1,0 +1,86 @@
+# Context Receipts
+
+Context Receipts let you see what an agent was shown. If a memory turns out to be wrong, Trace finds the agents that saw it and the notes they wrote afterward. You can keep those notes out of retrieval while you investigate. Receipts prove what an agent was **shown, not what it used**.
+
+## Try it with three agents on one laptop
+
+Install the gateway with `python -m pip install atmem==2.5.0`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
+
+```json
+{
+  "mcpServers": {
+    "atmem": {
+      "command": "atmem",
+      "args": ["mcp", "--db", "/absolute/project/memory.db", "--subject", "default"],
+      "env": {"ATMEM_AGENT_ID": "research-agent"}
+    }
+  }
+}
+```
+
+Use `writer-agent` and `review-agent` in the other two hosts. Receipts are on by default. All three agents can work offline without an account. In your shell, select the same database with `ATMEM_DB`, or add `--db /absolute/project/memory.db` to a receipt or trace command.
+
+1. Have the researcher save “The launch is on Tuesday.” Have the writer retrieve it and save a separate planning note in the same MCP connection.
+2. Have the reviewer retrieve the planning note.
+3. Look at the timeline. Each row names the agent and tool, lists the local item titles and gives a receipt ID.
+
+```sh
+export ATMEM_DB=/absolute/project/memory.db
+atmem receipts
+atmem receipts timeline --since 2h
+atmem receipts timeline --agent writer-agent --since 2h
+atmem receipts show RECEIPT_ID
+```
+
+Append `--json` for machine-readable output. An empty result still has a receipt. A blocked read has an empty pack and a denial decision. Status includes issuance failures so you can see gaps in coverage.
+
+## Trace a wrong memory
+
+```sh
+atmem trace "launch is on Tuesday"
+atmem trace RECORD_ID --json
+atmem trace RECORD_ID --quarantine
+atmem trace release TRACE_ID
+```
+
+If several notes match, choose a listed record ID. Trace follows all the retained versions of that record, in time order. It reports exposed actions, agents, later notes, first and last exposure and hop depth. The walk stops after 50,000 local receipts and reports a partial result if it reaches that limit.
+
+Quarantine sets a retrieval exclusion for the derived notes. Add `--include-source` to hold the original too. The command prints the changed IDs and the trace ID needed for release. The records remain in the store for owner inspection. Release removes that trace's hold while respecting other holds and owner exclusions. The MCP tools `receipts_status` and `trace` let agents inspect receipt evidence. Run quarantine from the owner CLI.
+
+A write records up to 20 recent packs shown to that agent in that connection during the preceding 30 minutes. A later note may have been written for an unrelated reason. Tools outside the gateway and actions older than the retained history are outside the trace.
+
+## Teams on several machines
+
+Point the gateways at the same canonical store. SQLite keeps the workspace secret alongside the database in `receipts/workspace.key`. The PostgreSQL canonical-store adapter keeps it in a database table. The built-in `atmem mcp --db` memory server takes a SQLite path. Gateways sharing that secret compute the same fingerprint for the same source, record version and bytes. For a configured PostgreSQL store, the owner CLI accepts its DSN through `ATMEM_DB` with the existing `postgres` extra installed. Each install keeps its own signing key in `~/.atmem/receipts/gateway.key`, or under its configured AtMem Home. Keep each installation's signing key private.
+
+For separately provisioned copies of one store, exchange the workspace key through a private channel. Use the commands below on the exporting and importing machines respectively, then restart the gateways. Import before issuing the first receipt on a new machine. Replacing a key changes future fingerprints and can make earlier local title previews unreadable.
+
+```sh
+atmem receipts key export -o workspace.key
+atmem receipts key import workspace.key
+```
+
+For example, run the existing setup command on each agent machine. Use a separate agent identity, the same workspace and the actual path to its configured store. Enter the setup key at the private prompt.
+
+```sh
+atmem setup --agent writer-agent --workspace WORKSPACE_ID --scope project:shared --db /absolute/project/memory.db
+```
+
+Use the AtMem Home returned by setup for the agent and owner CLI. Pass `--subject project:shared` to inspect that scope. A shared scope name alone does not copy records between machines. Start the gateways with that connection in place. Receipts signed before setup belong to the original local workspace and remain available in the local timeline. Each connected gateway uploads pending receipts signed for its cloud workspace in the background. Use `atmem receipts sync` to send them immediately. In a deployment with the receipts API and dashboard enabled, the team can inspect activity across gateways in the cloud Receipts view. From a machine with the memory, run `atmem trace RECORD_ID --cloud` to include team exposures. Cloud trace needs workspace access. Apply a hold on a machine with the affected records.
+
+Cloud history is **7 days on Free** and **30 days on Starter, Team and Pro**. Contact AtMem for Enterprise retention. Trace and quarantine are available on every plan. Local history defaults to 7 days independently of cloud retention. Set `ATMEM_RECEIPTS_LOCAL_DAYS` to a positive number of days on the gateway and in the CLI.
+
+## Privacy and verification
+
+AtMem cloud receives signed fingerprints, agent and connection identifiers, operation names, timestamps and log checkpoints. A workspace secret makes fingerprints difficult to guess. Titles, memory text, salts, the workspace secret and private signing keys stay local. Use neutral agent names and request identifiers since these identifiers travel with the receipt. Local title previews contain up to 80 characters. Protect the database, its key directory and backups together.
+
+```sh
+atmem receipts export --since 24h -o bundle.json
+atmem receipts verify bundle.json
+```
+
+Export creates a bundle for the signing gateway on this installation. Verification works offline. It checks signatures, ordered commitments, chain continuity within the exported window and inclusion under the signed tree head. On another machine, pass `--public-key HEX` with the gateway public key obtained independently. A valid local export establishes the gateway's signed history. For a bundle with a cloud cosignature, also supply the independently provisioned witness key with `--witness-public-key HEX` or `ATMEM_RECEIPTS_WITNESS_PUBLIC_KEY`. The verifier checks the cosignature and the consistency of the witnessed prefix. A missing dependency outside retained history produces a verification finding.
+
+Use `atmem receipts off` or set `ATMEM_RECEIPTS=off` to stop new receipts. Use `atmem receipts on` and clear the environment override to resume. Existing receipt history remains available until its retention period ends.
+
+If a single signed pack exceeds the cloud limit of 200 items or 16 KiB, it stays local. Status reports the blocked upload. The same applies if local retention expires a pending receipt before the cloud can accept it. The gateway preserves chain continuity and the local memory response.

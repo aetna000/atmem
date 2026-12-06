@@ -35,7 +35,7 @@ atmem mcp --db /path/to/memories.db --subject demo-user
 
 This process accesses the specified database. Its launcher must authenticate the
 user and select an authorized subject. Do not take the subject from prompt text.
-See the [tool inventory](../integration-guide.md#mcp).
+Use `receipts_status` to check issuance and `trace` to inspect exposure to a record. See the [Context Receipts guide](context-receipts.md) and [tool inventory](../integration-guide.md#mcp).
 
 ## Host control server
 ```bash
@@ -66,7 +66,7 @@ and represents the `atmem mcp`, `--db` and `--subject` launch options. A client
 with `uvx` can launch the pinned release as:
 
 ```sh
-uvx atmem==2.4.0 mcp --db /your/project/atmem.db --subject project:shared
+uvx atmem==2.5.0 mcp --db /your/project/atmem.db --subject project:shared
 ```
 
 For a governed workspace, first use `atmem setup` with the owner's setup key

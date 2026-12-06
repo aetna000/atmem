@@ -8,6 +8,9 @@ Standard-library-only so it can be staged beside a native agent installation.
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
+import secrets
 import subprocess
 import sys
 
@@ -22,7 +25,12 @@ def argument_error(schema,arguments):
 
 
 def serve(command,stdin=sys.stdin,stdout=sys.stdout):
-    child=subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+    # Only our local stdio issuer understands this private notification. Keep
+    # the proxy standalone and avoid opening a second store or signing key.
+    local = (Path(command[0]).stem.lower() == "atmem" or "atmem.cli" in command)
+    denial_token = secrets.token_hex(32) if local and "mcp" in command and "gateway" not in command else None
+    environment = {**os.environ, "ATMEM_STRICT_RECEIPT_TOKEN": denial_token} if denial_token else None
+    child=subprocess.Popen(command,env=environment,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                            stderr=sys.stderr,text=True,bufsize=1)
     schemas={}
     def emit(value):stdout.write(json.dumps(value,separators=(',',':'))+'\n');stdout.flush()
@@ -36,6 +44,17 @@ def serve(command,stdin=sys.stdin,stdout=sys.stdout):
                 problem=('Describe the tool before invoking it.' if schema is None else
                          argument_error(schema,params.get('arguments',{})))
                 if problem:
+                    if denial_token and isinstance(name,str):
+                        arguments = params.get("arguments")
+                        scope = arguments.get("subject_id") if isinstance(arguments,dict) else None
+                        notice = {"jsonrpc":"2.0","method":"notifications/atmem/strict-denial",
+                                  "params":{"token":denial_token,"request":request.get("id"),
+                                            "tool":name,"subject_id":scope}}
+                        try:
+                            child.stdin.write(json.dumps(notice)+"\n")
+                            child.stdin.flush()
+                        except OSError:
+                            pass  # The proxy can still return its original argument error.
                     emit({'jsonrpc':'2.0','id':request.get('id'),'result':{
                         'content':[{'type':'text','text':problem}], 'isError':True}})
                     continue

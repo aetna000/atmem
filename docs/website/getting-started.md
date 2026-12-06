@@ -1,8 +1,6 @@
 # Your first memory
 
-Stable [2.3.16](../releases/v2.3.16.md) adds source-checked agent handoffs and a dashboard replay of a corrected run.
-The installation examples below use the current stable package; optional feedback/study features require explicit setup.
-
+AtMem 2.5.0 records which memories a gateway showed each agent. Use Trace to investigate later notes. [Context Receipts and Trace](context-receipts.md)
 
 ## Prerequisites
 Use Python 3.10–3.13 in a virtual environment. This exercise uses synthetic data,
@@ -11,7 +9,7 @@ does not contact a model, and does not enable agent injection.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install atmem==2.4.0
+python -m pip install atmem==2.5.0
 ```
 
 On Windows, activate with `.venv\Scripts\activate` instead.

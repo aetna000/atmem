@@ -98,6 +98,8 @@ class GovernedMCPServer:
         self.version = None
         self.ready = False
         self.dispatcher = dispatcher
+        from atmem.receipts.gateway import Recorder
+        self.recorder = Recorder()
 
     @property
     def tools(self):
@@ -126,7 +128,7 @@ class GovernedMCPServer:
         try:
             # Authentication is live even on discovery and ping; existing clients
             # cannot keep using a revoked credential through protocol state.
-            self.feedback.capabilities(self.session)
+            capabilities = self.feedback.capabilities(self.session)
             if method == "initialize":
                 if self.version is not None:
                     return self.error(request_id, -32600, "Already initialized")
@@ -151,6 +153,7 @@ class GovernedMCPServer:
                                     for tool in self.tools]}
             elif method == "tools/call":
                 if set(params) - {"name", "arguments", "_meta"} or type(params.get("arguments", {})) is not dict:
+                    self._record(params.get("name"), request_id, {"isError": True}, capabilities)
                     return self.error(request_id, -32602, "Invalid tool params")
                 tool = next((t for t in self.tools if t["name"] == params.get("name")), None)
                 if tool is None:
@@ -158,6 +161,7 @@ class GovernedMCPServer:
                 arguments = params.get("arguments", {})
                 schema = tool["inputSchema"]
                 if set(arguments) - set(schema["properties"]) or set(schema["required"]) - set(arguments):
+                    self._record(tool["name"], request_id, {"isError": True}, capabilities)
                     return self.error(request_id, -32602, "Invalid tool arguments")
                 try:
                     json_data(arguments)
@@ -204,16 +208,37 @@ class GovernedMCPServer:
                     result = self.tool_result({"error": "invalid_arguments"}, error=True)
                 except FeedbackError as exc:
                     result = self.tool_result({"error": exc.code}, error=True)
+                self._record(params["name"], request_id, result, capabilities)
             else:
                 return self.error(request_id, -32601, "Method not found")
             return {"jsonrpc": "2.0", "id": request_id, "result": result}
         except FeedbackError as exc:
+            if method == "tools/call":
+                self._record(params.get("name"), request_id, {"isError": True}, {})
             response = self.error(request_id, -32001, "Access unavailable")
             response["error"]["data"] = {"reason": exc.code}
             return response
         except Exception:
+            if method == "tools/call":
+                self._record(params.get("name"), request_id, {"isError": True}, {})
             # No stack traces, provider exceptions, credential or passage logging.
             return self.error(request_id, -32603, "Service unavailable")
+
+    def _record(self, name, request_id, response, policy):
+        from atmem.receipts.gateway import failed
+        from atmem.receipts.extract import READ, WRITE
+        if not isinstance(name, str) or name not in READ | WRITE:
+            return
+        try:
+            scope = self.session.scope
+            store = self.feedback.memory.store if self.feedback.memory else self.feedback.evidence.vault_path
+            value = response.get("structuredContent", {})
+            self.recorder.record(store=store, subject=scope.subject_id, actor=lambda _: scope.agent_id,
+                                 request=request_id, tool=name, args={}, result=value,
+                                 denied=response["isError"] or value.get("status") == "blocked",
+                                 policy=policy, workspace=scope.workspace_id)
+        except Exception as error:
+            failed(error)
 
     @staticmethod
     def tool_result(value, *, error=False):

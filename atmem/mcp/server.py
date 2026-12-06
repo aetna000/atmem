@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any, Callable, TextIO
@@ -27,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.4.0"
+    SERVER_VERSION = "2.5.0"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -49,6 +50,9 @@ class MCPServer:
         default_subject: str = "default",
         checkpoints_path: str | None = None,
     ) -> None:
+        from atmem.receipts.gateway import Recorder
+
+        self.recorder = Recorder()
         self.memory = memory
         self.default_subject = default_subject
         self.checkpoints_path = checkpoints_path
@@ -67,6 +71,8 @@ class MCPServer:
             stdout = sys.stdout
             if hasattr(stdout, "reconfigure"):
                 stdout.reconfigure(encoding="utf-8", errors="strict", newline="\n")
+        if getattr(self, "recorder", None) and getattr(self, "memory", None) is not None:
+            self.recorder.resume(self.memory.store)
         for raw in source:
             try:
                 line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
@@ -80,6 +86,8 @@ class MCPServer:
             response = self.handle(message)
             if response is not None:
                 self._write(stdout, response)
+        if getattr(self, "recorder", None):
+            self.recorder.finish()
 
     @staticmethod
     def _write(stdout: TextIO, message: dict[str, Any]) -> None:
@@ -96,12 +104,22 @@ class MCPServer:
         if not isinstance(method, str):
             return None
         if is_notification:
+            if method == "notifications/atmem/strict-denial":
+                params = message.get("params")
+                secret = os.getenv("ATMEM_STRICT_RECEIPT_TOKEN")
+                if secret and isinstance(params, dict) and params.get("token") == secret and hasattr(self,"recorder"):
+                    self._record(params.get("request"), params.get("tool"), {"subject_id":params.get("subject_id")},
+                                 None, (), denied=True)
             # notifications/initialized, notifications/cancelled, ...
             return None
 
         try:
             if method == "initialize":
                 params = message.get("params") or {}
+                if hasattr(self, "recorder") and not os.getenv("ATMEM_AGENT_ID"):
+                    info = params.get("clientInfo")
+                    if isinstance(info, dict) and isinstance(info.get("name"), str) and info["name"]:
+                        self.recorder.agent = info["name"][:128]
                 return _result(
                     request_id,
                     {
@@ -139,6 +157,8 @@ class MCPServer:
         handlers: dict[str, Callable[[dict[str, Any]], Any]] = {
             "governance_workspace": self._tool_governance_workspace,
             "memory_capabilities": self._tool_capabilities,
+            "receipts_status": lambda args: self.recorder.inspect("receipts_status", self.memory.store, self._subject(args), args),
+            "trace": lambda args: self.recorder.inspect("trace", self.memory.store, self._subject(args), args),
             "memory_remember": self._tool_remember,
             "memory_stage_user_message": self._tool_stage_user_message,
             "memory_clear_user_message": self._tool_clear_user_message,
@@ -166,20 +186,32 @@ class MCPServer:
         handler = handlers.get(name)
         if handler is None:
             return _error(request_id, -32602, f"unknown tool: {name}")
+        from atmem.memory import _rendered_records
+        from atmem.store.sqlite import _issued_events
+        from atmem.receipts.extract import WRITE
+        events = []
+        event_token = _issued_events.set(events if name in WRITE else None)
+        selection = []
+        token = _rendered_records.set(selection)
         try:
             context_budget = None
             if self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}:
                 context_budget = self.governance_guard.check(self._subject(arguments))
             outcome = handler(arguments)
             serialized = json.dumps(outcome, indent=2, sort_keys=True)
-            context_tools = {"memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
+            context_tools = {"receipts_status", "trace", "memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
+            self._record(request_id, name, arguments, None, selection, denied=True)
             failure={"content":[{"type":"text","text":f"error: {exc}"}],"isError":True}
             if hasattr(exc,'code') and hasattr(exc,'status'):
                 failure['structuredContent']={'error':{'code':exc.code,'status':exc.status,'message':str(exc)}}
             return _result(request_id,failure)
+        finally:
+            _rendered_records.reset(token)
+            _issued_events.reset(event_token)
+        self._record(request_id, name, arguments, outcome, selection, events=events)
         return _result(
             request_id,
             {
@@ -192,6 +224,21 @@ class MCPServer:
                 "isError": False,
             },
         )
+
+    def _record(self, request, tool, args, result, selection, *, denied=False, events=()):
+        from atmem.receipts.gateway import failed
+        from atmem.receipts.extract import READ, WRITE
+        if not isinstance(tool, str) or tool not in READ | WRITE:
+            return
+        try:
+            actor = self._actor
+            if denied and self.governance_guard is not None and not getattr(self.governance_guard, "binding", {}).get("agentId"):
+                actor = lambda fallback: fallback
+            self.recorder.record(store=self.memory.store, subject=self._subject(args), actor=actor,
+                                 request=request, tool=tool, args=args, result=result, denied=denied,
+                                 selection=selection, events=events, policy=getattr(self.governance_guard, "policy", None))
+        except Exception as error:
+            failed(error)
 
     def _tool_capabilities(self, arguments: dict[str, Any]) -> Any:
         if arguments:
@@ -438,7 +485,7 @@ class MCPServer:
         subject = self._subject(arguments)
         record_id = str(arguments["record_id"])
         record = self.memory.store.get_record(subject, record_id)
-        if record is None or record.get("status") != "active":
+        if record is None or record.get("status") != "active" or record_id in self.memory.store.excluded_record_ids(subject):
             return None
         episode_id = str(record.get("episode_id") or "")
         episode = next(
@@ -567,10 +614,10 @@ class MCPServer:
         )
 
     def _tool_list(self, arguments: dict[str, Any]) -> Any:
-        return self.memory.list(
-            self._subject(arguments),
-            include_inactive=bool(arguments.get("include_inactive", False)),
-        )
+        subject = self._subject(arguments)
+        rows = self.memory.list(subject, include_inactive=bool(arguments.get("include_inactive", False)))
+        excluded = self.memory.store.excluded_record_ids(subject)
+        return [row for row in rows if row["id"] not in excluded] if excluded else rows
 
     def _tool_forget(self, arguments: dict[str, Any]) -> Any:
         return self.memory.forget(
@@ -640,6 +687,9 @@ class MCPServer:
 
     def _tool_definitions(self) -> list[dict[str, Any]]:
         tools = [
+            _tool("receipts_status", "Show local receipt status.", {**_SUBJECT_PROPERTY}),
+            _tool("trace", "Find agents shown a memory and notes written after exposure.",
+                  {**_SUBJECT_PROPERTY, "record": {"type": "string"}}, required=["record"]),
             _tool(
                 "governance_workspace",
                 "Inspect or administer the connected workspace using explicitly delegated key permissions. Cannot manage payments or sign-in accounts. New keys are saved to owner-only files, never returned as raw secrets.",
@@ -1080,6 +1130,8 @@ class MCPServer:
                 required=["action_type"],
             ),
         ]
+        for tool in tools[:2]:
+            tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
         return tools
 
 

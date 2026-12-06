@@ -41,9 +41,8 @@ def test_documented_mcp_catalog_matches_runtime() -> None:
         tool["name"] for tool in MCPServer(Memory(":memory:"))._tool_definitions()
     }
     guide = (ROOT / "docs" / "integration-guide.md").read_text()
-    documented_names = set(
-        re.findall(r"^\| `((?:memory|governance)_[a-z_]+)` \|", guide, flags=re.MULTILINE)
-    )
+    catalog = guide.split("## MCP\n", 1)[1].split("\n## ", 1)[0]
+    documented_names = set(re.findall(r"^\| `([^`]+)` \|", catalog, flags=re.MULTILINE))
     assert documented_names == runtime_names
     readme = (ROOT / "README.md").read_text()
     for name in runtime_names:
