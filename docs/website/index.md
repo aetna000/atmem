@@ -1,8 +1,6 @@
 # Memory and evidence, under your control
 
-Stable [2.3.16](../releases/v2.3.16.md) adds source-checked agent handoffs and a dashboard replay of a corrected run.
-The installation examples below use the current stable package; optional feedback/study features require explicit setup.
-
+AtMem 2.5.0 records which memories a gateway showed each agent. Use Trace to investigate later notes. [Context Receipts and Trace](context-receipts.md)
 
 AtMem is a host-neutral Agent Black Box and reversible memory control plane.
 Keep scoped memories useful across sessions, control which context reaches an agent,
@@ -13,7 +11,7 @@ and investigate the evidence a supported host captured.
 without an API key or a model download. Then [connect an agent](integrations.md)
 and review shadow mode before enabling context injection.
 
-## Stable 2.3.16: memory, context and evidence
+## Source-backed discovery
 
 AtMem 2.3.16 retains source-backed, read-only discovery for explicitly
 configured SDK/host integrations. Start with the

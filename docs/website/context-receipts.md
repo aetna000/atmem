@@ -4,7 +4,7 @@ Context Receipts let you see what an agent was shown. If a memory turns out to b
 
 ## Try it with three agents on one laptop
 
-Use a build of AtMem that includes Context Receipts. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
+Install the gateway with `python -m pip install atmem==2.5.0`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
 
 ```json
 {
