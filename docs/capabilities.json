@@ -176,6 +176,14 @@
       "description": "Adapters that register the typed-delta tool with their model. An unregistered tool is invisible to the model and is never claimed here."
     }
   },
+  "context_receipts": {
+    "default_enabled": true,
+    "local_retention_days_default": 7,
+    "evidence": "gateway_exposure",
+    "native_memory_mcp_inspection": ["receipts_status", "trace"],
+    "quarantine_and_release": "owner_cli",
+    "cloud_sync": "connected_governance_workspace"
+  },
   "governed_rag": {
     "status": "opt_in",
     "default_enabled": false,

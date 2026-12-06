@@ -1,7 +1,5 @@
 # Your first memory
 
-AtMem 2.5.0 records which memories a gateway showed each agent. Use Trace to investigate later notes. [Context Receipts and Trace](context-receipts.md)
-
 ## Prerequisites
 Use Python 3.10–3.13 in a virtual environment. This exercise uses synthetic data,
 does not contact a model, and does not enable agent injection.
@@ -52,9 +50,20 @@ change it. The dashboard is local, not the public documentation website.
 See [accounts and evidence](evidence.md).
 
 ## Connect your agent
-Choose [an integration](integrations.md). Start in shadow mode, verify identity,
-capture and delivery readiness, then explicitly activate. Optional intelligence
+Choose [an integration](integrations.md). For OpenClaw or the generic control adapter, start in shadow mode and verify identity, capture and delivery readiness before activation. Optional intelligence
 setup is explained in [AtBot](atbot.md).
+
+For a team, the owner issues a setup key in the governance workspace. The trusted setup agent runs `atmem setup` and enters the key at the private prompt. [Governance workspace setup](../governance-workspace.md)
+
+## See what a gateway showed your agent
+
+Configure your host to launch `atmem mcp --db /absolute/project/memory.db --subject default`, substituting a writable project path. Ask the agent to save a synthetic fact with `memory_remember`, then retrieve it with `memory_recall`. In a shell using the same AtMem Home, inspect that read:
+
+```sh
+atmem receipts timeline --db /absolute/project/memory.db --subject default --since 2h
+```
+
+Use the database path and subject from your MCP configuration. Each row identifies the agent, tool and receipt ID. The Python example above uses the embedded API and creates no gateway receipts. [Three-agent walkthrough](context-receipts.md)
 
 ## If it fails
 An import error usually means the active Python environment differs from the one

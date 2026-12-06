@@ -1,6 +1,6 @@
 # Measured memory adaptation — experimental beta
 
-AtMem 2.3.15 includes an explicitly invoked study runner and an owner-only SDK for
+AtMem includes an explicitly invoked study runner and an owner-only SDK for
 measuring a change to memory use. It records actual task outcomes against an
 application-owned objective grader. It does not train model weights, automatically
 improve a running agent, issue production qualification or activate instructions.

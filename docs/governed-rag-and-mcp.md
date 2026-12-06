@@ -12,6 +12,8 @@ native memory recall.
 
 Choose your own document corpus and verify its sources and update policy.
 
+The governed server can issue signed Context Receipts for supported calls such as `rag_search` and `rag_inspect`. These record what the gateway returned. The retrieval receipt ID used by `rag_inspect` identifies the retained passage. Use the native memory MCP profile or the owner CLI to inspect Context Receipts. [Context Receipts and Trace](website/context-receipts.md)
+
 ## Connect an existing retriever
 
 The governed stdio transport caps request and response frames at 1 MiB. RPC IDs

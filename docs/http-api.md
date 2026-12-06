@@ -61,8 +61,7 @@ a conflict. List cursors are opaque and scope-bound; a cursor from another
 principal is invalid rather than revealing whether that scope exists.
 
 The initial server is local and single-user. It is not safe to bind to a
-non-loopback address. Authenticated TLS, tenant keys, quotas and production
-operations are supplied only by the explicitly enabled production profile.
+non-loopback address. For a tenant-facing service, the host application must configure its listener and integrate the [production service components](production-service.md).
 
 ## Authentication and exact scope
 
@@ -78,7 +77,7 @@ multi-tenant authentication service: do not expose it beyond loopback. Exact
 evidence operations require an authenticated evidence principal; merely sending
 `X-AtMem-Role: admin` does not grant plaintext evidence access.
 
-## Governed continuity (development branch)
+## Governed continuity
 
 See [continuity setup](continuity.md). These routes require an evidence-role
 credential or authorized dashboard session, not the compatibility session token.
@@ -143,8 +142,7 @@ governed retrieval, not proof of model-input delivery.
 
 ## Operation inventory
 
-Paths below are complete, including `/v1`. This inventory describes the 2.3.4b1
-loopback handler; the linked baseline OpenAPI covers a smaller subset. Consult
+Paths below are complete, including `/v1`. This inventory describes the loopback handler; the linked baseline OpenAPI covers a smaller subset. Consult
 capabilities before use. Session/evidence authority is enforced by the service.
 
 | Method | Path | Inputs / purpose |

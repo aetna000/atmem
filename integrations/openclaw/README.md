@@ -20,7 +20,7 @@ and suppresses native AtMem recall for the turn. Delegation is enabled only by
 an AtMem registration; the bridge's `delegatedContext.userId` is an identity
 mapping, not an activation switch.
 
-Existing AtMem 2.1 users run `atmem openclaw upgrade` after upgrading the Python
+Existing OpenClaw owners run `atmem openclaw upgrade` after upgrading the Python
 package. This preserves the current memory mode and migration, verifies the new
 bridge with a self-test flight, and rolls back the bridge on failure.
 

@@ -1,10 +1,6 @@
 # MCP profiles
 
-Stable [2.3.16](../releases/v2.3.16.md) adds source-checked agent handoffs and a dashboard replay of a corrected run.
-The installation examples below use the current stable package; optional feedback/study features require explicit setup.
-
-
-MCP is a tool transport, not proof that a model received returned content.
+A gateway can attest to the context it returned over MCP. To confirm that the host included those items in a model request, inspect host delivery evidence.
 
 ## Connect governed project memory
 
@@ -35,7 +31,14 @@ atmem mcp --db /path/to/memories.db --subject demo-user
 
 This process accesses the specified database. Its launcher must authenticate the
 user and select an authorized subject. Do not take the subject from prompt text.
-Use `receipts_status` to check issuance and `trace` to inspect exposure to a record. See the [Context Receipts guide](context-receipts.md) and [tool inventory](../integration-guide.md#mcp).
+The native server exposes two read-only tools for Context Receipts:
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `receipts_status` | `{}` or an authorized `subject_id` | Issuance counts, local retention, failures and cloud sync state |
+| `trace` | `{"record":"RECORD_ID"}` and optional `subject_id` | Recorded local exposures and subsequent notes linked through the same agent sessions. Search text can return candidate IDs. |
+
+Use the owner CLI for cloud Trace, quarantine and release. The strict argument proxy forwards the upstream tool catalog. The source gateway and the opt-in governed RAG server expose their own tool sets. [Context Receipts](context-receipts.md) · [Native tool inventory](../integration-guide.md#mcp)
 
 ## Host control server
 ```bash
@@ -68,6 +71,8 @@ with `uvx` can launch the pinned release as:
 ```sh
 uvx atmem==2.5.0 mcp --db /your/project/atmem.db --subject project:shared
 ```
+
+A registry client accepting the manifest's database default passes `./atmem.db`. Running `atmem mcp` directly without `--db` uses `ATMEM_DB` or the memory database in AtMem Home. Use an explicit path in both the host and the receipt CLI to inspect the same store.
 
 For a governed workspace, first use `atmem setup` with the owner's setup key
 and load the generated MCP entries. They select the correct private agent Home,

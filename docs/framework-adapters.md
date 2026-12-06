@@ -1,6 +1,6 @@
 # Pydantic AI and LangGraph adapters
 
-> AtMem 2.2.6 packages delegated exact-delivery support for Pydantic AI and
+> AtMem supports delegated exact delivery for Pydantic AI and
 > LangChain/LangGraph as well as OpenClaw. Delegation remains opt-in and requires
 > an enabled registration matching the authenticated scope.
 
@@ -23,9 +23,9 @@ the adapter; the OpenClaw full-fidelity profile is not implied for frameworks.
 Choose one framework or install both:
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]'
-python -m pip install 'atmem[langgraph]'
-python -m pip install 'atmem[frameworks]'
+python -m pip install 'atmem[pydantic-ai]==2.5.0'
+python -m pip install 'atmem[langgraph]==2.5.0'
+python -m pip install 'atmem[frameworks]==2.5.0'
 ```
 
 Initialize the generic control plane and register persistent agents before

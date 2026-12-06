@@ -4,9 +4,17 @@
 
 Context Receipts record what the gateway showed an agent. Trace identifies exposed agents and lets the owner hold later notes out of retrieval. [AtMem 2.5.0 release notes](../releases/v2.5.0.md)
 
+For the OpenClaw status check after upgrading, run `atmem openclaw memory status`. Run `atmem control verify` to verify the connection.
+
 ## Previous stable release 2.4.0
 
 AtMem 2.4.0 introduced source-specific read and write grants for agents sharing a gateway. [AtMem 2.4.0 release notes](../releases/v2.4.0.md)
+
+## Other 2.3 releases
+
+- [2.3.19](../releases/v2.3.19.md) added visible setup progress and workspace recovery.
+- [2.3.18](../releases/v2.3.18.md) updated agent-first setup and Windows MCP.
+- [2.3.17](../releases/v2.3.17.md) added agent-first context and governance.
 
 ## Previous stable release 2.3.16
 

@@ -2,10 +2,10 @@
 
 [AtFlows](https://github.com/aetna000/atflows) records local LLM traces, logs, metrics and cost information in its own database. AtMem stores governed memories and encrypted host evidence. Their roles stay distinct: telemetry can suggest what to inspect, while AtMem authorizes evidence and memory decisions.
 
-AtMem 2.3.16 installs the exact tested stable companion `atflows==0.1.8` alongside
-`atmem-atbot==0.1.1`. Installing the package alone does not run a server or
+Install the optional AtFlows 0.1.8 companion with
+`python -m pip install "atmem[atflows]==2.5.0"`. Installing the package alone does not run a server or
 start collecting telemetry. Bun 1.1+ is needed to run AtFlows. If compatible
-Bun is absent, `atmem init` clearly announces and downloads AtMem's pinned
+Bun is absent, `atmem init --with-atflows` clearly announces and downloads AtMem's pinned
 official Bun runtime, verifies its release-pinned SHA-256, and stores it
 privately under `~/.atmem/runtime/bun` without changing global `PATH`. Pip
 installation itself does not download or execute Bun.
@@ -32,11 +32,11 @@ latest 100 matching events, not all retained history. **Analytics** retains dail
 token and cost charts. Both dashboards share AtMem typography.
 
 ```bash
-atmem init
+atmem init --with-atflows
 atmem status
 ```
 
-`atmem init` starts the AtMem dashboard and an AtFlows instance using AtMem-owned sign-in. `atmem status` reports the actual dashboard and proxy URLs and clear errors if a companion is unavailable. It also reports an independently started AtFlows instance rather than taking it over. Initializing again keeps existing data and credentials. AtFlows shows a link back to AtMem in delegated mode; AtMem shows the validated healthy local AtFlows link in its persistent top navigation.
+`atmem init --with-atflows` starts the AtMem dashboard and an AtFlows instance using AtMem-owned sign-in. `atmem status` reports the actual dashboard and proxy URLs and clear errors if a companion is unavailable. It also reports an independently started AtFlows instance rather than taking it over. Initializing again keeps existing data and credentials. AtFlows shows a link back to AtMem in delegated mode; AtMem shows the validated healthy local AtFlows link in its persistent top navigation.
 
 Connect a supported client explicitly to AtFlows' OTLP endpoint or model proxy; installing or initializing AtMem alone does not forward traces.
 
@@ -45,7 +45,7 @@ Connect a supported client explicitly to AtFlows' OTLP endpoint or model proxy; 
 AtMem-managed startup configures this automatically. For a separately started AtFlows instance, start the AtMem dashboard first and use its actual numeric-loopback URL. Use `atflows init` on first setup, then `atflows start` on subsequent starts:
 
 ```bash
-export ATFLOWS_ATMEM_AUTH_URL=http://127.0.0.1:ATMEM_PORT
+export ATFLOWS_ATMEM_AUTH_URL=http://127.0.0.1:8768  # use the URL from atmem status
 atflows start
 ```
 
@@ -53,10 +53,12 @@ Keep the variable set for every AtFlows start; delegated mode is read at startup
 
 ## Review a linked session
 
+Use the run and session IDs from the recorded run. Set `START_MS` and `END_MS` to the start and end of its time window in Unix epoch milliseconds.
+
 ```bash
 atmem atflows review RUN_ID --session-id SESSION_ID \
-  --since-ms START_MS --until-ms END_MS \
+  --since-ms "$START_MS" --until-ms "$END_MS" \
   --base-url http://127.0.0.1:1337
 ```
 
-This is an explicit read-only investigation. AtMem requires authorized evidence access and checks an exact session link in the selected run. A delegated AtFlows dashboard uses the same AtMem account credentials; standalone AtFlows uses its Administrator password. The report contains bounded trace-error leads, not raw trace bodies or a causal claim. The [2.3.9 release note](../releases/v2.3.9.md) describes automatic Bun setup, compatibility and limits.
+This is an explicit read-only investigation. AtMem requires authorized evidence access and checks an exact session link in the selected run. A delegated AtFlows dashboard uses the same AtMem account credentials; standalone AtFlows uses its Administrator password. The report contains bounded trace-error leads, not raw trace bodies or a causal claim. Use the [compatibility and upgrades guide](compatibility.md) when changing package versions.

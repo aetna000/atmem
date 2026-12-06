@@ -1,6 +1,6 @@
 # Memory and evidence, under your control
 
-AtMem 2.5.0 records which memories a gateway showed each agent. Use Trace to investigate later notes. [Context Receipts and Trace](context-receipts.md)
+AtMem 2.5.0 signs Context Receipts for supported gateway reads and writes. Trace follows a memory from its recorded exposures to later notes in the same agent sessions. [Context Receipts and Trace](context-receipts.md)
 
 AtMem is a host-neutral Agent Black Box and reversible memory control plane.
 Keep scoped memories useful across sessions, control which context reaches an agent,
@@ -9,15 +9,12 @@ and investigate the evidence a supported host captured.
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs
 without an API key or a model download. Then [connect an agent](integrations.md)
-and review shadow mode before enabling context injection.
+and follow its setup and activation instructions.
 
 ## Source-backed discovery
 
-AtMem 2.3.16 retains source-backed, read-only discovery for explicitly
-configured SDK/host integrations. Start with the
-[integration guide](../evidence-discovery.md) and
-[release note](../releases/v2.3.16.md).
-It does not automatically enable agent tools or change ordinary memory defaults.
+Use source-backed, read-only discovery in explicitly configured SDK or host
+integrations. [Evidence discovery guide](../evidence-discovery.md)
 
 ## Shared coding memory
 
@@ -28,7 +25,7 @@ was retained, and move encrypted project memory between clones. Start with the
 Existing memory, evidence and integration boundaries remain in force.
 
 ## Explore the documentation
-- [Product portfolio](portfolio.md): AtMem, AtBots, AtFlows and AtSys roles, source repositories and integration boundaries.
+- [Product portfolio](portfolio.md): AtMem, AtBots, AtFlows, AI Architect and AtSys roles, source repositories and integration boundaries.
 - [Getting started](getting-started.md): installation, first memory and troubleshooting.
 - [AtBot](atbot.md): optional model-assisted memory proposals governed by AtMem.
 - [AtFlows](atflows.md): local observability, optional shared login and evidence-review leads.

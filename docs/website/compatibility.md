@@ -6,9 +6,9 @@ its pinned AtBot companion automatically. AtFlows is an optional integration.
 ## Check your installation
 
 ```bash
-atmem --help
+atmem --version
 atmem provider capabilities --json
-atmem openclaw status
+atmem openclaw memory status
 ```
 
 Choose the integration guide for your agent or framework. It lists that
@@ -25,7 +25,7 @@ python -m pip install --upgrade atmem==2.5.0
 ```
 
 Restart connected clients. If you use OpenClaw, run `atmem openclaw upgrade` and
-check `atmem openclaw status`. Check shared-memory scopes and provider connections
+check `atmem openclaw memory status`. Check shared-memory scopes and provider connections
 after the restart.
 
 ## Restore

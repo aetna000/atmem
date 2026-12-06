@@ -17,7 +17,7 @@
 - [Multimodal observations](../multimodal-observations.md)
 
 ## Operations and evidence
-- [Context Receipts and Trace](context-receipts.md)
+- [Context Receipts and Trace](context-receipts.md) and [frequently asked questions](context-receipts.md#frequently-asked-questions)
 - [Evidence, accounts and roles](evidence.md)
 - [Agent Black Box](../agent-blackbox.md)
 - [Dashboard workflow](dashboard.md)
