@@ -76,7 +76,10 @@ def _work(template, credential_file):
 
 
 def _schedule(journal, credential_file):
-    if journal.connection_target == ":memory:":
+    # In-memory journals (including shared-cache stores) get no background worker:
+    # shared-cache SQLite fails fast with "table is locked" instead of waiting, so a
+    # second connection would race the gateway's own calls. finish() checkpoints them.
+    if journal.path == ":memory:":
         return
     key = (journal.connection_target, journal.stream)
     with _lock:
