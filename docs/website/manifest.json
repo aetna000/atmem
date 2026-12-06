@@ -427,6 +427,11 @@
       "source": "docs/upgrade-and-support.md"
     },
     {
+      "slug": "reference/context-receipts",
+      "title": "Context Receipts and Trace",
+      "source": "docs/website/context-receipts.md"
+    },
+    {
       "slug": "reference/source-gateway",
       "title": "Source gateway and per-agent access",
       "source": "docs/source-gateway.md"

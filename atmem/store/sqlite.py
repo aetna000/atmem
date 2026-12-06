@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -13,6 +14,9 @@ from atmem.core.canonical import canonical_json, sha256_hex
 from atmem.core.policy import normalize_content
 from atmem.core.storage import HouseholdLock, HouseholdPolicy, connect, row_factory_for
 from atmem.core.storage import BackendCapabilities
+
+
+_issued_events = ContextVar("atmem_mcp_write_events", default=None)
 
 
 class SQLiteStore:
@@ -39,6 +43,7 @@ class SQLiteStore:
             self._household_lock.close()
             raise
         self._conn.row_factory = row_factory_for(self.policy)
+        self._receipt_memory = None
         self._transaction_depth = 0
         self._fts_enabled = False
         self._graph_fts_enabled = False
@@ -59,8 +64,20 @@ class SQLiteStore:
                     raise
         self._migrate()
 
+    def receipt_memory(self):
+        """Keep the private receipt journal alive for the lifetime of this in-memory store."""
+        import secrets
+        import sqlite3
+        if self._receipt_memory is None:
+            secret = secrets.token_bytes(32)
+            uri = "file:atmem-receipts-" + secrets.token_hex(16) + "?mode=memory&cache=shared"
+            self._receipt_memory = secret, uri, sqlite3.connect(uri, uri=True)
+        return self._receipt_memory[:2]
+
     def close(self) -> None:
         try:
+            if self._receipt_memory is not None:
+                self._receipt_memory[2].close()
             self._conn.close()
         finally:
             self._household_lock.close()
@@ -4500,6 +4517,8 @@ class SQLiteStore:
                     event_hash,
                 ),
             )
+        if (events := _issued_events.get()) is not None:
+            events.append(event_id)
         return event_id
 
     def fts_match_scores(

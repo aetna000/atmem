@@ -54,6 +54,11 @@ class PostgreSQLStore:
 
     def _migrate(self) -> None:
         with self._conn.cursor() as cursor:
+            # Serialize first-use DDL when several gateways open a new store.
+            cursor.execute("SELECT pg_advisory_xact_lock(780551329)")
+            cursor.execute("""CREATE TABLE IF NOT EXISTS atmem_receipt_secret (
+                id INTEGER PRIMARY KEY CHECK (id=1), secret BYTEA NOT NULL
+                CHECK (octet_length(secret)=32))""")
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS atmem_records (
                   subject_id TEXT NOT NULL,
@@ -72,8 +77,25 @@ class PostgreSQLStore:
                   generation BIGINT NOT NULL
                 )
             """)
+            cursor.execute("""CREATE TABLE IF NOT EXISTS atmem_retrieval_exclusions (
+                subject_id TEXT NOT NULL, record_id TEXT NOT NULL, reason TEXT NOT NULL,
+                PRIMARY KEY(subject_id,record_id,reason),
+                FOREIGN KEY(subject_id,record_id) REFERENCES atmem_records ON DELETE CASCADE)""")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_atmem_records_scope ON atmem_records(subject_id,status,record_id)")
         self._conn.commit()
+
+    def receipts_workspace_key(self, replacement: bytes | None = None) -> bytes:
+        import secrets
+
+        if replacement is not None and len(replacement) != 32:
+            raise ValueError("a receipt key must be exactly 32 bytes")
+        with self.transaction(), self._conn.cursor() as cursor:
+            conflict = ("DO NOTHING" if replacement is None else
+                        "DO UPDATE SET secret=EXCLUDED.secret")
+            cursor.execute("INSERT INTO atmem_receipt_secret VALUES (1,%s) "
+                           "ON CONFLICT(id) " + conflict, (replacement or secrets.token_bytes(32),))
+            cursor.execute("SELECT secret FROM atmem_receipt_secret WHERE id=1")
+            return bytes(cursor.fetchone()[0])
 
     def put_record(self, subject_id: str, record_id: str, value: dict[str, Any], *, expected_generation: int | None = None) -> dict[str, Any]:
         payload = canonical_json(value)
@@ -107,9 +129,37 @@ class PostgreSQLStore:
 
     def list_records(self, subject_id: str, *, statuses: tuple[str, ...] = ("active",)) -> list[dict[str, Any]]:
         with self._conn.cursor() as cursor:
-            cursor.execute("SELECT record_id,value_json,generation,status FROM atmem_records WHERE subject_id=%s AND status=ANY(%s) ORDER BY record_id", (subject_id, list(statuses)))
+            cursor.execute("SELECT record_id,value_json,generation,status FROM atmem_records WHERE subject_id=%s AND status=ANY(%s) AND NOT EXISTS (SELECT 1 FROM atmem_retrieval_exclusions x WHERE x.subject_id=atmem_records.subject_id AND x.record_id=atmem_records.record_id) ORDER BY record_id", (subject_id, list(statuses)))
             rows = cursor.fetchall()
         return [{**(row[1] if isinstance(row[1], dict) else json.loads(row[1])), "id": str(row[0]), "generation": int(row[2]), "status": str(row[3])} for row in rows]
+
+    def trace_holds(self, subject_id, record_ids, trace_id, *, release=False):
+        """Keep each incident's hold in the shared canonical store."""
+        reason = "trace:" + trace_id
+        changed = []
+        with self.transaction(), self._conn.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,1))", (subject_id,))
+            if release:
+                cursor.execute("""DELETE FROM atmem_retrieval_exclusions WHERE subject_id=%s AND reason=%s
+                                  RETURNING record_id""", (subject_id, reason))
+                record_ids = [row[0] for row in cursor.fetchall()]
+            for record_id in sorted(set(record_ids)):
+                cursor.execute("""SELECT status FROM atmem_records WHERE subject_id=%s AND record_id=%s
+                                  FOR UPDATE""", (subject_id,record_id))
+                row = cursor.fetchone()
+                if not row or row[0] != "active":
+                    continue
+                cursor.execute("SELECT 1 FROM atmem_retrieval_exclusions WHERE subject_id=%s AND record_id=%s LIMIT 1",
+                               (subject_id,record_id))
+                if cursor.fetchone() is None:
+                    changed.append(record_id)
+                if not release:
+                    cursor.execute("INSERT INTO atmem_retrieval_exclusions VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                                   (subject_id,record_id,reason))
+            if changed:
+                cursor.execute("UPDATE atmem_subject_generations SET generation=generation+1 WHERE subject_id=%s",
+                               (subject_id,))
+        return changed
 
     def record_generation(self, subject_id: str) -> int:
         with self._conn.cursor() as cursor:

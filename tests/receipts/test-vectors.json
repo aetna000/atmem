@@ -1,0 +1,366 @@
+{
+  "bundle": {
+    "heads": [
+      {
+        "consistency": [],
+        "sig": "08197ed97e3df0d155e4290ec84c5e73ce0a957155d54b37c1de300d4edb5a4c39a7f802effcf896d8949262d0fa4c3dfaf4b25e33b2654cfeb7c6af2b286600",
+        "sth": {
+          "gateway_key_id": "g1",
+          "root": "e02d71ea25f55f3a15a7bac42c02900859bbdf4cb5344ac8529a2cddf0f415ef",
+          "size": 1,
+          "t": 1001
+        },
+        "witnesses": [
+          {
+            "sig": "49bbf01d0187834e940fe98b71ec1af88796feeacfbfd6fc2abac754794d54ddcead4dc6d45aff6589a0663346452295851f47f85ac27b1e1fd6b6cb3fd6400b",
+            "t_witness": 1001,
+            "witness_id": "w1"
+          }
+        ]
+      },
+      {
+        "consistency": [
+          "a5f30e84a2ad4cb5e6662f88feddd29fb1305884e3b3ab7483371ab224ca16f6",
+          "2dc55dd8c335f5fc563a5ec5614c0c867ccafa5d322cfc9589856da7d83e8042"
+        ],
+        "sig": "9b37b83f649d620289a9dad916633fdb2d521bbdeb52ca04318681895399dfdf7fbd527ae9924af09fea0fa6a77a73b61f1789418de9dc914998386ec87ec10f",
+        "sth": {
+          "gateway_key_id": "g1",
+          "root": "ca2c8852fb518732c55af6020e1ce6997198f50f1f79317f14d5ca808ef9a927",
+          "size": 3,
+          "t": 1003
+        },
+        "witnesses": [
+          {
+            "sig": "5145a7c7237141e8ee8baff56484a4435049c6170b44929e95773af7de966916e6a1723a8b09d96dd7a8ce4a5d6feadc44a0d509e79652ace5df6b6f652df904",
+            "t_witness": 1003,
+            "witness_id": "w1"
+          }
+        ]
+      },
+      {
+        "consistency": [
+          "2dc55dd8c335f5fc563a5ec5614c0c867ccafa5d322cfc9589856da7d83e8042",
+          "1aa8dfb11f63a9ebd060b307565e698b3bac8fb90fa6d1cf1afdaa5ef0000674",
+          "4cfd2c4f1d27851db502660be43c26458f803ec5427431eea95da1998628f190",
+          "b860a571d5269a6411f87011e18f62f4e5f2c13101621af968dd936f68fb014d"
+        ],
+        "sig": "19cea74609840a7cd0d1528379dc5ac92daa34007d5bc5b5b7aaa9447904fa7d1331ab7e582e639a81e2e792eb99ab4e7b1176dbf8d44f117b37a369f8ec5b01",
+        "sth": {
+          "gateway_key_id": "g1",
+          "root": "3bf7eb247d782dafbcfcd8090ec54394aabc83202666a8ae9f42f74eefa6b1cc",
+          "size": 6,
+          "t": 1006
+        },
+        "witnesses": [
+          {
+            "sig": "ad7df9a5d0f33151b6e107c688e2ad2fc4a61312e3c2505fe37fa02ec43cbce67167fc7b0e2e4342e97d6da5542f134e4d69ed56a1296b8467c70424aed3ed04",
+            "t_witness": 1006,
+            "witness_id": "w1"
+          }
+        ]
+      }
+    ],
+    "public_keys": {
+      "gateway": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "witnesses": {
+        "w1": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d"
+      }
+    },
+    "records": [
+      {
+        "inclusion": {
+          "head": 0,
+          "path": []
+        },
+        "pack": {
+          "blocks": [
+            {
+              "commit": "2cdb510463ced8bc4c61546fa021064c268ed4b816554f05bb98f5e374ceed3d",
+              "content": "73796e7468657469632076616c75652030",
+              "meta": {
+                "item_id": "0",
+                "media_type": "text/plain",
+                "source_id": "source",
+                "version": 1
+              },
+              "salt": "f5d88ae1f3b897a06c54ee5a76db85558f16b5773d540d961cc8dd16fc4e1636"
+            },
+            {
+              "commit": "07cc24a18ca683c6eefceb03ccf16d90abd85732f1e6d1092e9c90a36615da34",
+              "content": "73796e7468657469632076616c75652031",
+              "meta": {
+                "item_id": "1",
+                "media_type": "text/plain",
+                "source_id": "source",
+                "version": 1
+              },
+              "salt": "1f6f8e253b11c094c753747907b00f1f5d5174a3e6ef4426f7b7ea55b5f8a8a5"
+            }
+          ],
+          "pack_id": "b090907f4cd27e39ba64f085b4de84b06ef51049dfc86ab96ffd136c45327054",
+          "parent_pack_id": null,
+          "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+          "root": "4a31e67a905297aa2a0344d8426e3ff3fb25453b58b811c27a547c41a72f1722"
+        },
+        "signed": {
+          "receipt": {
+            "agent_id": "a1",
+            "decision": "allow",
+            "gateway_key_id": "g1",
+            "op": "read",
+            "pack_id": "b090907f4cd27e39ba64f085b4de84b06ef51049dfc86ab96ffd136c45327054",
+            "parent_pack_id": null,
+            "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+            "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+            "request_id": "q1",
+            "seq": 1,
+            "session_id": "s1",
+            "t_gateway": 1001,
+            "v": 1,
+            "workspace": "synthetic"
+          },
+          "sig": "52e3c351aad2633a27f81eb7e6f3060d46b444a8acb4cd46d2b6cc6fb956ed20d5e32c9c0ec06e5330b941641a50d871b62fe68c1cba99185bd3739f937f9308"
+        }
+      },
+      {
+        "inclusion": {
+          "head": 1,
+          "path": [
+            "e02d71ea25f55f3a15a7bac42c02900859bbdf4cb5344ac8529a2cddf0f415ef",
+            "2dc55dd8c335f5fc563a5ec5614c0c867ccafa5d322cfc9589856da7d83e8042"
+          ]
+        },
+        "pack": {
+          "blocks": [
+            {
+              "commit": "07cc24a18ca683c6eefceb03ccf16d90abd85732f1e6d1092e9c90a36615da34",
+              "content": "73796e7468657469632076616c75652031",
+              "meta": {
+                "item_id": "1",
+                "media_type": "text/plain",
+                "source_id": "source",
+                "version": 1
+              },
+              "salt": "1f6f8e253b11c094c753747907b00f1f5d5174a3e6ef4426f7b7ea55b5f8a8a5"
+            },
+            {
+              "commit": "2cdb510463ced8bc4c61546fa021064c268ed4b816554f05bb98f5e374ceed3d",
+              "content": "73796e7468657469632076616c75652030",
+              "meta": {
+                "item_id": "0",
+                "media_type": "text/plain",
+                "source_id": "source",
+                "version": 1
+              },
+              "salt": "f5d88ae1f3b897a06c54ee5a76db85558f16b5773d540d961cc8dd16fc4e1636"
+            }
+          ],
+          "pack_id": "e8b548f2a7145dfc645d3e97a83a2aa611f7d161f21110b48502d53a9d435251",
+          "parent_pack_id": "b090907f4cd27e39ba64f085b4de84b06ef51049dfc86ab96ffd136c45327054",
+          "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+          "root": "1a046886ccf625b3cf7cfd2e190c26f684fbb48bb2e72cd69ae3b6e40ba34e09"
+        },
+        "signed": {
+          "receipt": {
+            "agent_id": "a1",
+            "decision": "allow",
+            "gateway_key_id": "g1",
+            "op": "read",
+            "pack_id": "e8b548f2a7145dfc645d3e97a83a2aa611f7d161f21110b48502d53a9d435251",
+            "parent_pack_id": "b090907f4cd27e39ba64f085b4de84b06ef51049dfc86ab96ffd136c45327054",
+            "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+            "prev": "d1ff6bbe4f0911cff2c10dcbabf2114bdf0c675f37a7b92690f14340ed111d94",
+            "request_id": "q2",
+            "seq": 2,
+            "session_id": "s1",
+            "t_gateway": 1002,
+            "v": 1,
+            "workspace": "synthetic"
+          },
+          "sig": "3aa3644fd023dd9e28c8edca0157406eab02db9ea3a306e013fb07d362992dedea961ec7a421734e8a2abe4130fbb417e0ca4fe4bf18b89c5c8724c170ea670c"
+        }
+      },
+      {
+        "inclusion": {
+          "head": 1,
+          "path": [
+            "4cfd2c4f1d27851db502660be43c26458f803ec5427431eea95da1998628f190"
+          ]
+        },
+        "pack": {
+          "blocks": [],
+          "pack_id": "f175b77096cbbad60012f205d7cccf65e5af7032e46af2db4bb10c81f1c85f16",
+          "parent_pack_id": null,
+          "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+          "root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "signed": {
+          "receipt": {
+            "agent_id": "a1",
+            "decision": "allow",
+            "derived_from": [
+              "e8b548f2a7145dfc645d3e97a83a2aa611f7d161f21110b48502d53a9d435251"
+            ],
+            "gateway_key_id": "g1",
+            "op": "write",
+            "pack_id": "f175b77096cbbad60012f205d7cccf65e5af7032e46af2db4bb10c81f1c85f16",
+            "parent_pack_id": null,
+            "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+            "prev": "1ed8d845dfc0182e01a1545920f1b5046a69f4514a0f1989c54fb6044993e93a",
+            "request_id": "q3",
+            "seq": 3,
+            "session_id": "s1",
+            "t_gateway": 1003,
+            "v": 1,
+            "workspace": "synthetic",
+            "written_commit": "aba41c94f3221f272c6ca536322a4f90f7e154cefd869019e7933cb2f4bb1de4"
+          },
+          "sig": "2de0d7e679e74303688bb8429f60336fe7dd9b15d62af8847b97f4f803f71f86e8df1149d5a98ca8284ae1f2b3d8ff768e59ffec3c33a4acd4068ecb7b111d01"
+        }
+      },
+      {
+        "inclusion": {
+          "head": 2,
+          "path": [
+            "2dc55dd8c335f5fc563a5ec5614c0c867ccafa5d322cfc9589856da7d83e8042",
+            "4cfd2c4f1d27851db502660be43c26458f803ec5427431eea95da1998628f190",
+            "b860a571d5269a6411f87011e18f62f4e5f2c13101621af968dd936f68fb014d"
+          ]
+        },
+        "pack": {
+          "blocks": [
+            {
+              "commit": "aba41c94f3221f272c6ca536322a4f90f7e154cefd869019e7933cb2f4bb1de4",
+              "content": "73796e7468657469632076616c75652032",
+              "meta": {
+                "item_id": "2",
+                "media_type": "text/plain",
+                "source_id": "source",
+                "version": 1
+              },
+              "salt": "bd49412e634b43d49bdf1aa90639dd7680eb20422d190b6ec26ca366ff5e324d"
+            }
+          ],
+          "pack_id": "cf8d994013ddb1b2d72de527cee803465a6a6c3cfdcf43b765f2e8448e5891d5",
+          "parent_pack_id": null,
+          "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+          "root": "89833e1fdaac0fd8a1bd20a4f2a1ad5f19da29189b6780a02e198738eacea75c"
+        },
+        "signed": {
+          "receipt": {
+            "agent_id": "a2",
+            "decision": "allow",
+            "gateway_key_id": "g1",
+            "op": "read",
+            "pack_id": "cf8d994013ddb1b2d72de527cee803465a6a6c3cfdcf43b765f2e8448e5891d5",
+            "parent_pack_id": null,
+            "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+            "prev": "dc8842ee13fed4503e8e071a68fd3a23e62831f163420e4877ae3c9371ad4bda",
+            "request_id": "q4",
+            "seq": 4,
+            "session_id": "s1",
+            "t_gateway": 1004,
+            "v": 1,
+            "workspace": "synthetic"
+          },
+          "sig": "03c9223bd7915943d95d4d69853bec2289a699032e1ba22c120d024d292621aca41f420b1206ec2c325fbab31e27e0c10fb0be0167b3fe203b9c0a0c31da1802"
+        }
+      },
+      {
+        "inclusion": {
+          "head": 2,
+          "path": [
+            "0a43215c999b3f561ce5d18e9d38c8e59f1c6f465d18977c2e4af1b38d4fce58",
+            "2e0da1dcb6ceba06a95d2e9abecd1af0bf45e0b72c461e86bf2aef1cda6b1266"
+          ]
+        },
+        "pack": {
+          "blocks": [],
+          "pack_id": "f175b77096cbbad60012f205d7cccf65e5af7032e46af2db4bb10c81f1c85f16",
+          "parent_pack_id": null,
+          "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+          "root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "signed": {
+          "receipt": {
+            "agent_id": "a2",
+            "decision": "allow",
+            "derived_from": [
+              "cf8d994013ddb1b2d72de527cee803465a6a6c3cfdcf43b765f2e8448e5891d5"
+            ],
+            "gateway_key_id": "g1",
+            "op": "write",
+            "pack_id": "f175b77096cbbad60012f205d7cccf65e5af7032e46af2db4bb10c81f1c85f16",
+            "parent_pack_id": null,
+            "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+            "prev": "afe73948741008a16377ca3cca2634e470ff42e4b9be819940256393d72fdf8f",
+            "request_id": "q5",
+            "seq": 5,
+            "session_id": "s1",
+            "t_gateway": 1005,
+            "v": 1,
+            "workspace": "synthetic",
+            "written_commit": "d6396a01a3118b259cf84f8e3748e1de6325dc906e50d024726607ae2bab4122"
+          },
+          "sig": "15757ec6a56db98b7a71a32c6d8021e98d30237de517cb213d8d39cb8d1a98251900421e4b338f224f7643d32bcf90bc0a5749e20860b23a9c4672de38969d08"
+        }
+      },
+      {
+        "inclusion": {
+          "head": 2,
+          "path": [
+            "b91a0c3e5327d1369db372eada3101b08134546fa91f62933bdb110ddf59ab24",
+            "2e0da1dcb6ceba06a95d2e9abecd1af0bf45e0b72c461e86bf2aef1cda6b1266"
+          ]
+        },
+        "pack": {
+          "blocks": [],
+          "pack_id": "f175b77096cbbad60012f205d7cccf65e5af7032e46af2db4bb10c81f1c85f16",
+          "parent_pack_id": null,
+          "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+          "root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "signed": {
+          "receipt": {
+            "agent_id": "a2",
+            "decision": "deny",
+            "gateway_key_id": "g1",
+            "op": "deny",
+            "pack_id": "f175b77096cbbad60012f205d7cccf65e5af7032e46af2db4bb10c81f1c85f16",
+            "parent_pack_id": null,
+            "policy_hash": "4f40648a76841637a04000a6b6f2fbcf9981bf692c63e1525de4f6934a1fa60e",
+            "prev": "ea1351021a13061c459b0e66e3dbfd6f6f1523458b3d0374d9ae2c28fb33803a",
+            "request_id": "q6",
+            "seq": 6,
+            "session_id": "s1",
+            "t_gateway": 1006,
+            "v": 1,
+            "workspace": "synthetic"
+          },
+          "sig": "fc9bb7dd763ae3dd8c2efa878b9bbc9750516f3f6446a7879c1f94287bc1851f202013ad6bc8177a142988ac2d6385fca6dad059d645ad6e1801f47bc37afa0a"
+        }
+      }
+    ]
+  },
+  "description": "Public synthetic test keys; never use in a deployment.",
+  "gateway_seed": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "policy_snapshot": {
+    "grant": [
+      "synthetic-read"
+    ]
+  },
+  "receipt_1_chain_digest": "d1ff6bbe4f0911cff2c10dcbabf2114bdf0c675f37a7b92690f14340ed111d94",
+  "receipt_1_entry": "f03d1d0a0108c3d2bb97512b5beebdbe9ac9609dd6b10b1c4c053fe4e38186f1",
+  "receipt_1_jcs_utf8": "7b226167656e745f6964223a226131222c226465636973696f6e223a22616c6c6f77222c22676174657761795f6b65795f6964223a226731222c226f70223a2272656164222c227061636b5f6964223a2262303930393037663463643237653339626136346630383562346465383462303665663531303439646663383661623936666664313336633435333237303534222c22706172656e745f7061636b5f6964223a6e756c6c2c22706f6c6963795f68617368223a2234663430363438613736383431363337613034303030613662366632666263663939383162663639326336336531353235646534663639333461316661363065222c2270726576223a2230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030222c22726571756573745f6964223a227131222c22736571223a312c2273657373696f6e5f6964223a227331222c22745f67617465776179223a313030312c2276223a312c22776f726b7370616365223a2273796e746865746963227d",
+  "trust": {
+    "gateway_key_id": "g1",
+    "gateway_public": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "witnesses": {
+      "w1": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d"
+    },
+    "workspace": "synthetic"
+  },
+  "witness_seed": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+  "workspace_secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+}

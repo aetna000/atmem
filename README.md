@@ -674,7 +674,7 @@ Or run the model-agnostic memory MCP server:
 atmem mcp --db ~/.atmem/memories.db --subject user-1
 ```
 
-MCP tools: `memory_capabilities`, `governance_workspace`, `memory_remember`, `memory_observe`, `memory_recall`,
+MCP tools: `receipts_status`, `trace`, `memory_capabilities`, `governance_workspace`, `memory_remember`, `memory_observe`, `memory_recall`,
 `memory_recall_decision`, `memory_form_episode`,
 `memory_get_record`, `memory_get_source`, `memory_recall_block`,
 `memory_persona`, `memory_context_pack`, `memory_capture`, `memory_list`,

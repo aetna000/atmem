@@ -15,7 +15,7 @@ class RemoteGatewayClient:
             raise ValueError('gateway must use HTTPS or loopback HTTP')
         self.endpoint=endpoint.rstrip('/');self.credential_file=credential_file
     def request(self,body):
-        client,_=load_connection(self.credential_file)
+        client,self.receipt_binding=load_connection(self.credential_file)
         request=Request(self.endpoint+'/query',data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Authorization':'Bearer '+client.token,'Content-Type':'application/json'},method='POST')
         try:
             with build_opener(NoRedirect).open(request,timeout=20) as response:raw=response.read(262145)
@@ -30,9 +30,11 @@ class RemoteGatewayClient:
 
 
 class BoundGatewayClient:
-    def __init__(self,gateway,token):self.gateway=gateway;self.token=token
+    def __init__(self,gateway,token):self.gateway=gateway;self.token=token;self.receipt_binding={}
     def list(self):return self.gateway.list(self.token)
-    def query(self,source_id,operation,text):return self.gateway.query(self.token,source_id,operation,text)
+    def query(self,source_id,operation,text):
+        self.receipt_binding = {}
+        return self.gateway.query(self.token,source_id,operation,text,receipt_context=self.receipt_binding)
 
 
 def server(gateway,host='127.0.0.1',port=8766):

@@ -35,7 +35,7 @@ atmem mcp --db /path/to/memories.db --subject demo-user
 
 This process accesses the specified database. Its launcher must authenticate the
 user and select an authorized subject. Do not take the subject from prompt text.
-See the [tool inventory](../integration-guide.md#mcp).
+Use `receipts_status` to check issuance and `trace` to inspect exposure to a record. See the [Context Receipts guide](context-receipts.md) and [tool inventory](../integration-guide.md#mcp).
 
 ## Host control server
 ```bash

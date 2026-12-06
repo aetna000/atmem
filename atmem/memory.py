@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextvars import ContextVar
 from functools import wraps
 import hashlib
 import hmac
@@ -40,6 +41,7 @@ from atmem.store import SQLiteStore
 from atmem.store.sqlite import utc_now
 
 _T = TypeVar("_T")
+_rendered_records = ContextVar("atmem_rendered_records", default=None)
 
 _RETRIEVAL_EVIDENCE_FORMAT = "atmem-retrieval-evidence-v2"
 _RECORD_RANKER_VERSION = "record-rank-v1"
@@ -4519,6 +4521,8 @@ class Memory:
                 break
             lines.append(line)
             included.append(record["id"])
+            if (selected := _rendered_records.get()) is not None:
+                selected.append((record["id"], record["content"]))
             used += len(line) + 1
 
         if not lines:
@@ -4573,7 +4577,8 @@ class Memory:
         """
         if reference_mode not in {"full", "compact", "none"}:
             raise ValueError("reference_mode must be full, compact, or none")
-        active = self.list(subject_id)
+        excluded = self.store.excluded_record_ids(subject_id)
+        active = [r for r in self.list(subject_id) if r["id"] not in excluded]
         keyed = sorted(
             (r for r in active if r.get("fact_key")),
             key=lambda r: (str(r["fact_key"]), str(r["created_at"])),
@@ -4594,6 +4599,8 @@ class Memory:
                 break
             lines.append(line)
             included.append(record["id"])
+            if (selected := _rendered_records.get()) is not None:
+                selected.append((record["id"], record["content"]))
             used += len(line) + 1
 
         if not lines:
