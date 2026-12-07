@@ -22,6 +22,10 @@ from .keys import key_file
 from .queries import failure_count, holds, resolve, status, timeline, trace
 
 
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" + ("" if n == 1 else "s")
+
 def clock(ms):
     return datetime.fromtimestamp(ms / 1000).strftime("%H:%M") if ms is not None else "—"
 
@@ -58,10 +62,12 @@ def human(value):
         return "\n".join(lines)
     if "actions" in value:
         exposures = sum(a["exposures"] for a in value["agents"])
+        agents, notes = len(value["agents"]), len(value["derivedNotes"])
         lines = [
             (
-                f"Seen by {len(value['agents'])} agents in {exposures} actions since "
-                f"{clock(value['firstSeen'])}. {len(value['derivedNotes'])} notes were written after seeing it."
+                f"Seen by {_count(agents, 'agent')} in {_count(exposures, 'action')} since "
+                f"{clock(value['firstSeen'])}. {_count(notes, 'note')} "
+                f"{'was' if notes == 1 else 'were'} written after seeing it."
             )
         ]
         lines.extend(
@@ -77,7 +83,7 @@ def human(value):
     if "trace_id" in value:
         return (
             ("Released" if value["released"] else "Quarantined")
-            + f" {len(value['changed'])} records.\n"
+            + f" {_count(len(value['changed']), 'record')}.\n"
             + "\n".join(value["changed"])
             + f"\nTrace ID: {value['trace_id']}"
             + ("" if value["released"] else f"\nTo reverse: atmem trace release {value['trace_id']}")
