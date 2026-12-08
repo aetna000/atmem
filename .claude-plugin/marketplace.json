@@ -1,0 +1,18 @@
+{
+  "name": "atmem",
+  "owner": {
+    "name": "AtMem",
+    "url": "https://atmem.ai"
+  },
+  "metadata": {
+    "description": "AtMem: local-first agent memory with signed Context Receipts."
+  },
+  "plugins": [
+    {
+      "name": "atmem",
+      "source": "./plugins/claude-code",
+      "description": "Local-first memory for Claude Code with signed Context Receipts: trace which agents saw a wrong memory and quarantine what they wrote.",
+      "category": "memory"
+    }
+  ]
+}

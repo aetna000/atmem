@@ -106,6 +106,18 @@ downloads and verifies a private copy. Connect telemetry clients explicitly.
 
 ### 2. Connect your agent
 
+#### Claude Code — one command
+
+```text
+/plugin install atmem --marketplace aetna000/atmem
+```
+
+The plugin runs the AtMem memory MCP server through `uvx`, so there is nothing
+else to install. It adds two skills: `trace-memory` follows a wrong memory to
+every session that was shown it and can quarantine what they wrote, and
+`who-saw-what` shows the Context Receipts timeline. Memory stays in
+`~/.atmem/memories.db` on your machine.
+
 #### OpenClaw — fully managed
 
 ```bash
