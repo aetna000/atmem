@@ -81,6 +81,6 @@ read-only, exact-session trace-error leads, not causal conclusions. See the
 [AtFlows guide](atflows.md) for limits and setup.
 
 ## Upgrade and recovery
-Follow the [2.5.0 release commands](../releases/v2.5.0.md) and
+Follow the [2.5.1 release commands](../releases/v2.5.1.md) and
 [portable Home recovery](../data-storage-and-backup.md).
 Run `atmem users --help` for account administration and local recovery commands.

@@ -106,7 +106,7 @@ python -m pip install -e './packages/atbot' -e '.'
 atmem atbot setup
 ```
 
-AtMem 2.5.0 installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
+AtMem 2.5.1 installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
 wheels and processes, and AtMem authority code does not import AtBot.
 
 AtMem discovers and calls AtBot over its loopback companion protocol. AtBot

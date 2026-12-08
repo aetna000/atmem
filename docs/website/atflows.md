@@ -3,7 +3,7 @@
 [AtFlows](https://github.com/aetna000/atflows) records local LLM traces, logs, metrics and cost information in its own database. AtMem stores governed memories and encrypted host evidence. Their roles stay distinct: telemetry can suggest what to inspect, while AtMem authorizes evidence and memory decisions.
 
 Install the optional AtFlows 0.1.8 companion with
-`python -m pip install "atmem[atflows]==2.5.0"`. Installing the package alone does not run a server or
+`python -m pip install "atmem[atflows]==2.5.1"`. Installing the package alone does not run a server or
 start collecting telemetry. Bun 1.1+ is needed to run AtFlows. If compatible
 Bun is absent, `atmem init --with-atflows` clearly announces and downloads AtMem's pinned
 official Bun runtime, verifies its release-pinned SHA-256, and stores it

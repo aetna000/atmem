@@ -17,7 +17,7 @@ import sys
 import time
 import urllib.request
 
-EXPECTED = "2.5.0"
+EXPECTED = "2.5.1"
 
 
 def main():

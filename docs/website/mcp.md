@@ -69,7 +69,7 @@ and represents the `atmem mcp`, `--db` and `--subject` launch options. A client
 with `uvx` can launch the pinned release as:
 
 ```sh
-uvx atmem==2.5.0 mcp --db /your/project/atmem.db --subject project:shared
+uvx atmem==2.5.1 mcp --db /your/project/atmem.db --subject project:shared
 ```
 
 A registry client accepting the manifest's database default passes `./atmem.db`. Running `atmem mcp` directly without `--db` uses `ATMEM_DB` or the memory database in AtMem Home. Use an explicit path in both the host and the receipt CLI to inspect the same store.

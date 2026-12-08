@@ -18,7 +18,7 @@ Changing models never changes canonical memory.
 Install the optional runtime, then run the guided command:
 
 ```bash
-python -m pip install "atmem[semantic]==2.5.0"
+python -m pip install "atmem[semantic]==2.5.1"
 atmem semantic setup memories.db --subject user-1
 ```
 

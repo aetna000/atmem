@@ -1,6 +1,6 @@
 # Memory and evidence, under your control
 
-AtMem 2.5.0 signs Context Receipts for supported gateway reads and writes. Trace follows a memory from its recorded exposures to later notes in the same agent sessions. [Context Receipts and Trace](context-receipts.md)
+AtMem signs Context Receipts for supported gateway reads and writes. Trace follows a memory from its recorded exposures to later notes in the same agent sessions. [Context Receipts and Trace](context-receipts.md)
 
 AtMem is a host-neutral Agent Black Box and reversible memory control plane.
 Keep scoped memories useful across sessions, control which context reaches an agent,
