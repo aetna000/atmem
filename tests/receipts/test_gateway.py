@@ -67,7 +67,7 @@ def test_classification_covers_tools(db):
     # The OpenClaw staging verbs are callable private host handoffs.
     names.update({"memory_stage_user_message", "memory_clear_user_message"})
     assert names == READ | WRITE | NEITHER
-    table = (Path(__file__).resolve().parents[2] / "specs/076-context-receipts/tools.md").read_text()
+    table = (Path(__file__).resolve().parents[2] / "specs/076-context-receipts/tools.md").read_text(encoding="utf-8")
     from atmem.agent_team.client import tool_functions
     from atmem.control.server import _tools as control_tools
 
