@@ -395,9 +395,19 @@ class AtMemTurnLifecycle:
                 ),
                 "context_location": context_location if injected else "none",
                 "mode": authority,
-                "task_disposition": (self.task_disposition or {}).get("disposition"),
-                "task_reason_codes": (self.task_disposition or {}).get("reason_codes"),
-                "task_id": self.identity.task_id,
+                **(
+                    {
+                        "task_id": self.identity.task_id,
+                        "task_disposition": (self.task_disposition or {}).get(
+                            "disposition"
+                        ),
+                        "task_reason_codes": (self.task_disposition or {}).get(
+                            "reason_codes"
+                        ),
+                    }
+                    if self.identity.task_aware
+                    else {}
+                ),
             },
         )
         self._event(

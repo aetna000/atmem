@@ -212,6 +212,37 @@ def test_shared_lifecycle_passes_real_generic_contract(
     assert report["context"]["disposition"] == "injected"
 
 
+def test_shadow_turn_without_task_identity_records_flight(tmp_path) -> None:
+    """The README quick start binds no task; its turn must still record evidence."""
+    manager = ControlPlaneManager.start(
+        host="generic",
+        state_path=tmp_path / "state.json",
+        control_root=tmp_path / "control",
+        memory_db=tmp_path / "memory.db",
+    )
+    workspace = manager.agent_topology()["workspaces"][0]
+    turn = AtMemTurnLifecycle(
+        manager,
+        AtMemAdapterIdentity(
+            agent_id="main",
+            workspace_id=workspace["workspace_id"],
+            subject_id=workspace["subject_id"],
+            session_id="session-no-task",
+            run_id="run-no-task",
+            turn_id="turn-no-task",
+        ),
+    )
+
+    turn.begin("Refunds are allowed for 14 days.")
+    context = turn.context_for_model()
+    assert turn.task_context_for_model() == ""
+    turn.model_input(["Refunds are allowed for 14 days.", context], model="test")
+    turn.model_output("Noted.", model="test")
+    turn.end(success=True)
+
+    assert manager.verify_blackbox_flight("run-no-task")["timeline_chain_valid"] is True
+
+
 def test_shared_lifecycle_fails_closed_on_cross_workspace_identity(tmp_path) -> None:
     manager = ControlPlaneManager.start(
         host="generic",
