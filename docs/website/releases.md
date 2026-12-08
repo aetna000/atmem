@@ -1,6 +1,10 @@
 # Releases
 
-## Current stable release 2.5.0
+## Current stable release 2.5.1
+
+AtMem 2.5.1 fixes the LangChain/LangGraph and Pydantic AI quick starts, which failed on the first model call when no task was bound. It also adds a Claude Code plugin and clearer trace output. [AtMem 2.5.1 release notes](../releases/v2.5.1.md)
+
+## Previous stable release 2.5.0
 
 Context Receipts record what the gateway showed an agent. Trace identifies exposed agents and lets the owner hold later notes out of retrieval. [AtMem 2.5.0 release notes](../releases/v2.5.0.md)
 

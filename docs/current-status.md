@@ -1,6 +1,6 @@
 # Current status
 
-AtMem 2.5.0 pairs with OpenClaw bridge 2.5.0, installs AtBot 0.1.3 and supports optional AtFlows 0.1.8. Context Receipts are enabled by default on supported gateway operations. Governed RAG and verified feedback require explicit setup. Memory-policy studies remain experimental. [Release notes](releases/v2.5.0.md) · [Context Receipts and Trace](website/context-receipts.md)
+AtMem 2.5.1 pairs with OpenClaw bridge 2.5.1, installs AtBot 0.1.3 and supports optional AtFlows 0.1.8. Context Receipts are enabled by default on supported gateway operations. Governed RAG and verified feedback require explicit setup. Memory-policy studies remain experimental. [Release notes](releases/v2.5.1.md) · [Context Receipts and Trace](website/context-receipts.md)
 
 Evidence discovery and research action routing remain explicit opt-ins;
 ordinary governed memory and context defaults are retained. The final routed-v4
@@ -74,7 +74,7 @@ streams and deduplicates content. Post-quantum recipient export activates when
 its optional cryptographic backend is installed; local at-rest payload encryption
 uses the documented authenticated symmetric profile.
 
-See the [2.5.0 release notes](releases/v2.5.0.md) for stable upgrade and migration commands,
+See the [2.5.1 release notes](releases/v2.5.1.md) for stable upgrade and migration commands,
 and the [implementation evidence index](implementation-evidence/README.md) for the
 recorded gates.
 

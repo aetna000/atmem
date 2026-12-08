@@ -28,10 +28,10 @@ the request, verifies the signed response and records authorization/delivery.
 Provider delegation does not imply that the provider stores every agent session.
 
 ## Compatibility
-AtMem 2.5.0 pairs with OpenClaw bridge 2.5.0 and installs the AtBot companion
+AtMem 2.5.1 pairs with OpenClaw bridge 2.5.1 and installs the AtBot companion
 `atmem-atbot==0.1.3`. AtFlows 0.1.8 is optional.
 
 The locked OpenClaw
 conformance profile uses 2026.8.1, not a promise about every future host.
 Framework exact-delivery support does not imply the same durable multimodal capture
-coverage as OpenClaw. See [release compatibility](../releases/v2.5.0.md).
+coverage as OpenClaw. See [release compatibility](../releases/v2.5.1.md).

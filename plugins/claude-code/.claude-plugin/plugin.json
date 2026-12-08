@@ -1,6 +1,6 @@
 {
   "name": "atmem",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Local-first memory for Claude Code with signed Context Receipts. Remember and recall across sessions, see which agent was shown which memory, and trace and quarantine a wrong memory.",
   "author": { "name": "AtMem", "url": "https://atmem.ai" },
   "homepage": "https://atmem.ai/receipts",

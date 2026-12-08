@@ -10,17 +10,17 @@ those receipts from one record to the agents that were shown it and the notes
 they wrote afterwards.
 
 1. Find the record. Use words from the wrong memory or its record ID:
-   `uvx --from atmem==2.5.0 atmem trace "<words from the memory>"`
+   `uvx --from atmem==2.5.1 atmem trace "<words from the memory>"`
    Add `--json` when you need to parse the result. If AtMem runs from a
    non-default database, pass `--db <path>`.
 2. Report the blast radius to the user: how many agents and actions saw it, and
    each derived note with its record ID.
 3. Ask before changing anything. If the user agrees, hold the derived notes out
    of retrieval:
-   `uvx --from atmem==2.5.0 atmem trace <record_id> --quarantine`
+   `uvx --from atmem==2.5.1 atmem trace <record_id> --quarantine`
    Add `--include-source` to hold the original record too. Nothing is deleted.
 4. Give the user the trace ID and the undo command:
-   `uvx --from atmem==2.5.0 atmem trace release <trace_id>`
+   `uvx --from atmem==2.5.1 atmem trace release <trace_id>`
 5. Suggest fixing the source memory, re-briefing only the traced sessions, and
    then releasing the hold.
 

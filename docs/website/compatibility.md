@@ -21,7 +21,7 @@ Back up the AtMem home, memory database and encryption keys. Let active tasks
 finish and stop the services you own before changing installed packages.
 
 ```bash
-python -m pip install --upgrade atmem==2.5.0
+python -m pip install --upgrade atmem==2.5.1
 ```
 
 Restart connected clients. If you use OpenClaw, run `atmem openclaw upgrade` and
@@ -34,4 +34,4 @@ Keep the pre-upgrade backup. A package downgrade does not undo a data migration.
 Restore a compatible backup into a separate environment rather than replacing a
 live data store with an older copy. Follow the [upgrade and support guide](../upgrade-and-support.md).
 
-See the [release notes](../releases/v2.5.0.md) for this version’s defaults and changes.
+See the [release notes](../releases/v2.5.1.md) for this version’s defaults and changes.

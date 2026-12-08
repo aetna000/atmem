@@ -10,7 +10,7 @@ The projects have separate responsibilities and installations.
 | AI Architect | Local application for designing and documenting software architecture | [AI Architect source](https://github.com/aetna000/atmem-ai-architect) |
 | AtSys | Durable coding-task supervision, bounded recovery and independent acceptance checks | [AtSys source](https://github.com/aetna000/atsys) |
 
-AtMem 2.5.0 installs `atmem-atbot==0.1.3` for optional model-assisted memory proposals. The separate AtFlows extra pins `atflows==0.1.8`. AtMem validates
+AtMem 2.5.1 installs `atmem-atbot==0.1.3` for optional model-assisted memory proposals. The separate AtFlows extra pins `atflows==0.1.8`. AtMem validates
 proposals before changing governed memory. Installing standalone AtBots does
 not replace the companion or grant authority over another agent's memory.
 

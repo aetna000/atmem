@@ -5,8 +5,8 @@ description: Show the AtMem Context Receipts timeline of which agent was shown o
 
 # Who saw what
 
-1. Check receipts are on: `uvx --from atmem==2.5.0 atmem receipts status`
-2. Show the timeline: `uvx --from atmem==2.5.0 atmem receipts timeline`
+1. Check receipts are on: `uvx --from atmem==2.5.1 atmem receipts status`
+2. Show the timeline: `uvx --from atmem==2.5.1 atmem receipts timeline`
    Use `--json` before the subcommand to parse it, and `--db <path>` for a
    non-default database.
 3. Summarise for the user by agent: what each one read and wrote, and when.

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.0",
+  "version": "2.5.1",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.5.1",
+      "title": "AtMem 2.5.1 \u2014 Framework quick-start fix and Claude Code plugin",
+      "source": "docs/releases/v2.5.1.md"
+    },
     {
       "slug": "releases/2.5.0",
       "title": "AtMem 2.5.0 \u2014 Context Receipts and Trace",
