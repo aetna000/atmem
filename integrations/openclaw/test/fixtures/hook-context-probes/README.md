@@ -149,3 +149,17 @@ declaration probe only, not installed-runtime qualification or an expansion of
 native authorization. Missing identity/owner values must still fail closed.
 
 Snapshot SHA-256: `4c31336b507a9cfa772311c4acec96e619bad23aeedab7905ca5079cced403b1`.
+
+## OpenClaw 2026.12.5 review — 2026-12-08
+
+Source: the published npm archive `openclaw@2026.12.5` (released 2026-12-08).
+The locally packed archive's SHA-512 matches the official npm registry integrity:
+
+`sha512-r6rvwp671JYaM61j1x00OnFmsrEVTCJHnMKD73QP6ysyTKAQ/o5wpY3gqyqlUxtgYtv0pbbTE7CwIwjzTQGZXw==`
+
+Compared with the reviewed 2026.12.4 probe, the recorded shape is identical
+apart from the version. No governed task identity appears. Declaration probe
+only; native authorization is unchanged and missing identity/owner values must
+still fail closed.
+
+Snapshot SHA-256: `7ed6a6aedadfb977a37712de733fba6945547b8ba723f6f478cc638d7e3c40b3`.
