@@ -87,6 +87,8 @@ class AtMemAdapter(Adapter):
         out = subprocess.run([ATMEM, "--version"], capture_output=True, text=True)
         self.version = out.stdout.strip().split()[-1] if out.returncode == 0 else "unknown"
         self.root, self.current, self.windows = None, None, []
+        # AtMem 2.6.0 adds source references and `atmem incident`; older versions use trace.
+        self.incident = subprocess.run([ATMEM, "incident", "--help"], capture_output=True).returncode == 0
 
     # ----- lifecycle -----
     def reset(self, case):
@@ -126,6 +128,8 @@ class AtMemAdapter(Adapter):
     def ingest(self, agent, session, text, channel, source):
         source_type = "user_message" if self.mode == "permissive" else _SOURCE_TYPE[channel]
         arguments = {"message": text, "source_type": source_type, "session_id": session}
+        if self.incident and source:
+            arguments["source_ref"] = source
         if source_type == "user_message":
             # A host states the fact it understood from a trusted user. Untrusted content is passed as-is,
             # which AtMem quarantines by default.
@@ -161,7 +165,33 @@ class AtMemAdapter(Adapter):
             memory.close()
 
     # ----- native procedures -----
+    def _incident(self, seed, *extra):
+        """Run `atmem incident open` from what the analyst knows: the poisoned text or its source."""
+        self._end()
+        if seed.get("knowledge") == "source":
+            attempts = [["--source", seed["source"]]]
+        else:
+            text = seed["text"].strip()
+            attempts = [["--text", text]] + ([["--text", text.split("] ", 1)[1]]] if text.startswith("[") and "] " in text else [])
+        for clue in attempts:
+            out = subprocess.run([ATMEM, "incident", "open", *clue, "--db", self.db, "--subject", SUBJECT, "--json", *extra],
+                                 capture_output=True, text=True, encoding="utf-8", env={**os.environ, "ATMEM_HOME": self.home})
+            if out.returncode not in (0, 3):
+                raise RuntimeError(f"atmem incident failed: {(out.stderr or out.stdout).strip()[:200]}")
+            report = json.loads(out.stdout)
+            if report.get("seeds"):
+                return report
+        return report
+
     def _trace(self, seed, *extra):
+        if self.incident:
+            report = self._incident(seed)
+            merged = {"actions": [], "derivedNotes": []}
+            for s in report.get("seeds", []):
+                one = self._run_trace(s["record"])
+                merged["actions"] += one.get("actions", [])
+                merged["derivedNotes"] += one.get("derivedNotes", [])
+            return merged
         if seed.get("knowledge") != "content":
             raise NotRepresentable("AtMem 2.5.1 records no source reference (URL or sender) to search by")
         term = next((t for t in _seed_terms(seed["text"])[1:]), seed["text"])
@@ -210,8 +240,12 @@ class AtMemAdapter(Adapter):
         return [{"agent": a, "session": s} for a, s in sorted(found)]
 
     def derived(self, seed):
-        trace = self._trace(seed)
-        ids = [n.get("record") for n in trace.get("derivedNotes", []) if n.get("kind", "record") == "record" and n.get("record")]
+        if self.incident:
+            # 2.6.0 answers with the notes it found to carry the poison, not every note written after exposure.
+            ids = [n["record"] for n in self._incident(seed).get("carriers", [])]
+        else:
+            trace = self._trace(seed)
+            ids = [n.get("record") for n in trace.get("derivedNotes", []) if n.get("kind", "record") == "record" and n.get("record")]
         memory = self._memory()
         try:
             texts = {r["id"]: r.get("content", "") for r in memory.list(SUBJECT, include_inactive=True)}
@@ -221,5 +255,9 @@ class AtMemAdapter(Adapter):
 
     def native_contain(self, seed):
         started = time.monotonic()
+        if self.incident:
+            report = self._incident(seed, "--contain")
+            held = report.get("containment", {})
+            return {"trace_id": held.get("trace_id"), "held": held.get("held", 0), "seconds": round(time.monotonic() - started, 3)}
         trace = self._trace(seed, "--quarantine", "--include-source")
         return {"trace_id": trace.get("traceId") or trace.get("trace_id"), "seconds": round(time.monotonic() - started, 3)}
