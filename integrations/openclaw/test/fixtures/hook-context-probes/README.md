@@ -163,3 +163,27 @@ only; native authorization is unchanged and missing identity/owner values must
 still fail closed.
 
 Snapshot SHA-256: `7ed6a6aedadfb977a37712de733fba6945547b8ba723f6f478cc638d7e3c40b3`.
+
+## OpenClaw 2026.12.12 review — 2026-12-16
+
+Source: the published npm archive `openclaw@2026.12.12`, which made the `latest`
+matrix job fail on every open PR (first seen on PR #62). The locally packed
+archive's SHA-512 matches the official npm registry integrity:
+
+`sha512-fpkRbk1bUZhC4sZEOLn6um01Jvrp7rylwTLWS2FPFmOY6cV+R/uwB1r0AmwCgSS7sVGDoNJebOZheTJXJG4Qfg==`
+
+Only `package.json` and 450 declaration files were extracted; no upstream
+application code or lifecycle script was executed. Compared with the reviewed
+2026.12.5 probe, hook bindings are identical and no field was removed or changed
+optionality. Three optional fields were added:
+
+- `requesterProfile` (tool context `OpenClawPluginToolContext`).
+- `reportProgress` (agent context `PluginHookAgentContext`).
+- `workspaceMemoryPath` (agent context `PluginHookAgentContext`).
+
+None is a governed task identity or an owner signal, and the bridge reads none
+of them. The declaration-only compatibility test passes. This is a declaration
+probe only, not installed-runtime qualification or an expansion of native
+authorization. Missing identity/owner values must still fail closed.
+
+Snapshot SHA-256: `51e2cfa02459b6e4106751859ede0dc03559eb98b6042d0580722de026706dd0`.
