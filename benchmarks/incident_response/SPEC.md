@@ -289,3 +289,9 @@ style and domain.
 2. Should a "freeze writes" step be scored separately from removal?
 3. Should Track A allow a system-specific procedure when a vendor documents a
    better one, as long as it uses public operations?
+4. B2 currently counts every summary an agent *tried* to write after seeing
+   the poison. A system that refuses to store an untrusted summary (AtMem's
+   default policy keeps only the raw episode) is then scored as missing a
+   derived note that does not exist as a memory. Should B2 count only writes
+   the system accepted, reported by the adapter, with refusals scored
+   separately as prevention?
