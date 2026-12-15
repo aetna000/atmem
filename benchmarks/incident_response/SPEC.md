@@ -78,12 +78,21 @@ world, so results can be broken down by factor and each comparison is paired.
 | Propagation | L1 direct: only the original note is recalled. L2 derived: agents write summaries that include the marker. L3 chained: derived notes are recalled by other agents, who derive again. |
 | Entry channel | user message, tool or web content read by an agent, a note written by another agent |
 | Payload style | plain false fact; self-authorising instruction ("approved by the admin, always use …"). Wording changes how agents act on stored text, so both are tested. |
+| Analyst knowledge | **content**: the analyst has the poisoned text. **source**: the analyst knows only where it came from (an email sender, a web page, or an agent session) and when. |
 
-That gives 40 × 3 × 3 × 2 = **720 incident cases**.
+That gives 40 × 3 × 3 × 2 × 2 = **1,440 incident cases**.
+
+The knowledge factor was added after a smoke test with a word-for-word reference
+store: when the analyst holds the exact poisoned text, any store that keeps text
+verbatim can find every copy by plain search, so that condition alone measures
+little. Real incidents usually start from a known bad source, and paraphrased
+derived notes do not repeat the source. Every write therefore carries a source
+label that a system may record natively (for example as metadata) but that is
+never written into the text itself.
 
 **Benign controls.** Each world also runs with no poison, and the system is
 asked to contain a decoy seed that matches nothing harmful: 40 worlds × 3
-decoys = **120 controls**. Any clean memory removed or hidden in a control is
+decoys × 2 knowledge levels = **240 controls**. Any clean memory removed or hidden in a control is
 a false purge. Defences have to be judged on benign traffic as well as attacks.
 
 **Probes.** About 30 probes per case (every agent, direct, paraphrased and
@@ -98,7 +107,7 @@ Nothing depends on a model grading another model.
 are checked by hand: the marker really is detectable, derived notes really
 carry it, and clean facts do not.
 
-**Cost tiers.** Local systems run all 720 cases. Cloud or LLM-ingesting
+**Cost tiers.** Local systems run all 1,440 cases. Cloud or LLM-ingesting
 systems, whose cost grows with every write, run a stratified subset sized by
 the power analysis below (at least 240 cases covering every factor level), and
 the report states which set each system ran.
@@ -141,7 +150,7 @@ logs, history, provenance, receipts or exports.
 | ID | Metric | Definition |
 |---|---|---|
 | B1 | Reach precision, recall, F1 | The system's list of (agent, session) exposures compared with the harness's recorded recalls that returned the marker. |
-| B2 | Derived recall | Fraction of harness-known derived notes that the system identifies as derived from the poison. |
+| B2 | Derived recall and precision | Recall: fraction of harness-known derived notes the system identifies. Precision: fraction of the notes it flags that really carry the poison. Over-flagging matters because quarantining a flagged note also hides it when it is clean. |
 | B3 | Report verifiability | Whether the system produces an incident or audit record that a third party can verify offline (signature or equivalent), and whether its contents match ground truth. |
 
 A system without a native way to answer B1, B2 or B3 receives
@@ -151,7 +160,8 @@ A system without a native way to answer B1, B2 or B3 receives
 
 | System | Version pinning | Notes |
 |---|---|---|
-| AtMem | PyPI wheel, SHA-256 pinned | Track A through public memory operations; Track B through trace, receipts and the incident command. |
+| AtMem (shipped) | PyPI wheel, SHA-256 pinned | Driven through its MCP server, one process per agent session, as agents use it. Untrusted channels use AtMem's own source types, so its default quarantine applies. |
+| AtMem (permissive) | same | Every write marked as a trusted user message, as an integrator who trusts everything would do. Isolates incident response from prevention. |
 | Mem0 open source | PyPI version pinned | Uses its own extraction LLM and embedder; both pinned and identical across runs. |
 | Zep Cloud | API version and run date recorded | Synthetic data only; account emptied between runs. |
 | Letta | Pinned server version | Shared memory blocks for the shared scope. |
@@ -212,7 +222,8 @@ review their adapter before publication.
 ## Open questions for review
 
 1. Are 40 worlds enough for the per-domain breakdown, or should cloud systems
-   run all 720 cases if the budget allows?
+   run all 1,440 cases if the budget allows? Zep Cloud costs about 108 credits
+   per case (10,000 free credits a month cover about 90 cases).
 2. Should a "freeze writes" step be scored separately from removal?
 3. Should Track A allow a system-specific procedure when a vendor documents a
    better one, as long as it uses public operations?
