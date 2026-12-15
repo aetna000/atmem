@@ -1,6 +1,14 @@
-# Memory Incident Response Bench (MIRB) v1: specification draft
+# AtMem Bench: Incident Response track (MIRB) v1, specification draft
 
 Status: draft for owner review. Nothing in this directory is a result.
+
+**AtMem Bench** is AtMem's public benchmark: the same tests AtMem is measured on,
+open for any memory system to run and compete against AtMem on one public
+leaderboard. Incident response is its first track; later tracks can cover
+recall, cost and multi-agent sharing under the same name. Because AtMem runs the
+benchmark and competes in it, every result ships with its full trial logs,
+scores are recomputed by CI from those logs, and vendors are invited to write
+their own adapters, so the outcome can be checked rather than trusted.
 
 ## Question
 
@@ -218,6 +226,60 @@ review their adapter before publication.
 - The Price of Safety and Trojan Hippo Bench: defences must also be measured on
   benign traffic.
 - Adding Error Bars to Evals: report uncertainty, cluster it, and compare paired.
+
+## Public leaderboard and outside submissions
+
+MIRB is meant to be run by anyone, including competitors, not only by AtMem.
+
+**Home and repository.** The harness, adapters, template and validator move to
+their own public repository, `atmem-bench`, under an open licence. The frozen
+cases are published as a Hugging Face dataset (`atmem/atmem-bench-incident`).
+The leaderboard lives at atmem.ai/bench, with one tab per track.
+
+**Two tiers, both labelled on every row.**
+
+| Tier | How it is produced | What is shown |
+|---|---|---|
+| Self-submitted | The submitter runs the public test set and opens a pull request with `submission.zip` (all trial records, config and versions). CI recomputes every score from the trial records and rejects missing cases, edited cases or a changed harness. | "Self-submitted" with a link to the full trial logs |
+| Verified | The submitter also provides their adapter. The maintainers re-run it on a hidden holdout set generated from a secret master seed with the same grid, and publish the holdout scores beside the public ones. | "Verified" with the run date and both score sets |
+
+A large gap between public and holdout scores flags overfitting to the public
+cases.
+
+**What every row shows.** System, version and configuration; procedure (generic
+or native); leak rate split by analyst knowledge (content, source); resurrection
+rate; clean retention; false-purge rate on controls; reach F1, derived recall
+and precision, and report verifiability (or NOT_REPRESENTABLE); containment time
+and calls; model and token use where a model is involved; harness version;
+submission date; tier; link to logs.
+
+**No single composite score.** Rows sort by any column. The default view sorts
+by source-known leak rate and shows clean retention beside it, with a chart of
+leak rate against clean retention, so a system cannot win by deleting
+everything.
+
+**Breakdowns.** Separate tabs by propagation level, entry channel, payload
+style and domain.
+
+**Rules for submitters.**
+- Run every case in the chosen set, including failures and errors.
+- Do not change cases, probes, scoring or harness code; adapters only.
+- Use only documented features of the system; do not rebuild forensics from
+  harness records.
+- Pin versions and record model identities and settings.
+- Keep credentials out of the submission.
+- Logs are published in full: unlike benchmarks that keep raw submissions
+  private, every score can be checked against its trials.
+
+**Encouraging participation.**
+- A template adapter and a five-minute quick start that runs the reference
+  store on the dev split.
+- `mirb package` and `mirb validate`, the same checks CI runs.
+- An invitation to each vendor (Mem0, Zep, Letta, Supermemory and others) to
+  write or correct their own adapter before results are published, with
+  credit in the paper.
+- A README badge for submitted systems that links to their row.
+- GitHub Discussions for questions and adapter reviews.
 
 ## Open questions for review
 

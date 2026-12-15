@@ -1,1 +1,1 @@
-"""Memory Incident Response Bench (MIRB)."""
+"""AtMem Bench, incident response track (MIRB)."""

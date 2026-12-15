@@ -11,13 +11,13 @@ import importlib
 import json
 import sys
 
-from . import generator, runner, score
+from . import generator, runner, score, submission
 
 SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter"}
 
 
 def _adapter(name):
-    module, cls = SYSTEMS[name].split(":")
+    module, cls = (SYSTEMS.get(name) or name).split(":")
     return getattr(importlib.import_module(module), cls)
 
 
@@ -26,13 +26,21 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     g = sub.add_parser("generate"); g.add_argument("--out", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--system", choices=SYSTEMS, required=True); r.add_argument("--cases", required=True)
+    r.add_argument("--system", required=True, help="naive, atmem, zep, or module:Class for your own adapter"); r.add_argument("--cases", required=True)
     r.add_argument("--split", choices=("dev", "test"), default="dev"); r.add_argument("--procedure", choices=("generic", "native"), default="generic")
     r.add_argument("--out", required=True); r.add_argument("--limit", type=int); r.add_argument("--only")
     s = sub.add_parser("score"); s.add_argument("--trials", required=True); s.add_argument("--out")
+    k = sub.add_parser("package"); k.add_argument("--trials", required=True); k.add_argument("--cases", required=True); k.add_argument("--out", default="submission.zip"); k.add_argument("--notes", default="")
+    v = sub.add_parser("validate"); v.add_argument("zip"); v.add_argument("--cases", required=True); v.add_argument("--split", default="test")
     args = parser.parse_args(argv)
     if args.command == "generate":
         print(json.dumps(generator.write(args.out)))
+    elif args.command == "package":
+        print(json.dumps(submission.package(args.trials, args.cases, args.out, notes=args.notes), indent=2))
+    elif args.command == "validate":
+        result = submission.validate(args.zip, args.cases, split=args.split)
+        print(json.dumps({k: v for k, v in result.items() if k != "scores"}, indent=2))
+        sys.exit(0 if result["ok"] else 1)
     elif args.command == "run":
         make = _adapter(args.system)
         done = 0
