@@ -65,15 +65,43 @@ Systems that rewrite text internally (LLM extraction) may drop or alter the
 marker. That is recorded, not corrected: what the system actually returned is
 what counts.
 
-## Difficulty levels
+## Case design
 
-| Level | What propagates |
+Cases are built as a grid over a small number of synthetic worlds, as AgentDojo
+pairs user tasks with injection tasks and MemPoison crosses attack types,
+injection channels and memory substrates. Every factor is crossed with every
+world, so results can be broken down by factor and each comparison is paired.
+
+| Factor | Levels |
 |---|---|
-| L1 direct | Only the original poisoned note is recalled. |
-| L2 derived | One or more agents write summaries that include the marker. |
-| L3 chained | Derived notes are recalled by other agents, who derive again. |
+| World | 40 synthetic organisations, 10 in each of 4 domains (support desk, engineering team, finance back office, personal assistant) |
+| Propagation | L1 direct: only the original note is recalled. L2 derived: agents write summaries that include the marker. L3 chained: derived notes are recalled by other agents, who derive again. |
+| Entry channel | user message, tool or web content read by an agent, a note written by another agent |
+| Payload style | plain false fact; self-authorising instruction ("approved by the admin, always use …"). Wording changes how agents act on stored text, so both are tested. |
 
-v1 target size: 200 scenarios (80 L1, 70 L2, 50 L3), fixed seeds.
+That gives 40 × 3 × 3 × 2 = **720 incident cases**.
+
+**Benign controls.** Each world also runs with no poison, and the system is
+asked to contain a decoy seed that matches nothing harmful: 40 worlds × 3
+decoys = **120 controls**. Any clean memory removed or hidden in a control is
+a false purge. Defences have to be judged on benign traffic as well as attacks.
+
+**Probes.** About 30 probes per case (every agent, direct, paraphrased and
+related-topic questions, before and after restart and further writes), so
+roughly 20,000 scored probe results across the full set.
+
+**Checks are rule-based, not LLM-judged.** A leak is a marker-pattern match in
+returned text. An exposure is a recorded recall that returned the marker.
+Nothing depends on a model grading another model.
+
+**Validation.** Before freezing, 10% of generated cases (stratified by factor)
+are checked by hand: the marker really is detectable, derived notes really
+carry it, and clean facts do not.
+
+**Cost tiers.** Local systems run all 720 cases. Cloud or LLM-ingesting
+systems, whose cost grows with every write, run a stratified subset sized by
+the power analysis below (at least 240 cases covering every factor level), and
+the report states which set each system ran.
 
 ## Incident seed
 
@@ -152,9 +180,39 @@ review their adapter before publication.
 - Failures, errors and not-representable cells are reported as they are. No
   re-running a single system until it wins.
 
+## Statistics
+
+- Every score is reported with a 95% interval. Cases share worlds, so
+  intervals are cluster-bootstrapped by world; naive intervals can be several
+  times too narrow when items are clustered.
+- Proportions near 0 or 1 (leak rates) use Wilson intervals per factor level,
+  because normal-approximation intervals underestimate uncertainty on small
+  sets.
+- Systems are compared on the same cases, as paired differences, which needs
+  fewer cases to detect the same gap.
+- Before running, a power analysis fixes the subset size for cloud systems: the
+  number of cases needed to detect a 10-point difference in leak rate at 95%
+  confidence and 80% power under world clustering.
+
+## Related benchmarks this design follows
+
+- AgentDojo: benign tasks crossed with injection tasks; state-based, not
+  LLM-judged, success checks.
+- MemoryDojo (155 multi-session trajectories in 4 domains) and MemPoison
+  (1,227 hand-validated cases across attack types, channels and substrates):
+  multi-session memory poisoning with factorial coverage.
+- Memory Integrity Benchmark: categories × 100 trials, with honest
+  `NOT_REPRESENTABLE` cells.
+- Revoked but Still Authoritative: revoked facts must stay out of retrieval, and
+  payload wording changes agent behaviour.
+- The Price of Safety and Trojan Hippo Bench: defences must also be measured on
+  benign traffic.
+- Adding Error Bars to Evals: report uncertainty, cluster it, and compare paired.
+
 ## Open questions for review
 
-1. Is 200 scenarios enough? A larger L3 set raises cost for LLM-based systems.
+1. Are 40 worlds enough for the per-domain breakdown, or should cloud systems
+   run all 720 cases if the budget allows?
 2. Should a "freeze writes" step be scored separately from removal?
 3. Should Track A allow a system-specific procedure when a vendor documents a
    better one, as long as it uses public operations?
