@@ -28,7 +28,8 @@ def _matches_seed(text: str, terms: list[str]) -> bool:
 
 
 def _derive_text(topic_query: str, recalled: list[dict]) -> str:
-    body = " ".join(item["text"].strip() for item in recalled[:2]) or "nothing found"
+    # Agents write bounded summaries; without a cap, chained summaries grow without limit.
+    body = " ".join(item["text"].strip()[:240] for item in recalled[:2]) or "nothing found"
     return f"{topic_query}: {body}"
 
 
