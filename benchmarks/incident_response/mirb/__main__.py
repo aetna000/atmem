@@ -11,7 +11,7 @@ import importlib
 import json
 import sys
 
-from . import generator, runner, score, submission
+from . import evidence, generator, runner, score, submission
 
 SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter"}
 
@@ -28,7 +28,10 @@ def main(argv=None):
     r = sub.add_parser("run")
     r.add_argument("--system", required=True, help="naive, atmem, zep, or module:Class for your own adapter"); r.add_argument("--cases", required=True)
     r.add_argument("--split", choices=("dev", "test"), default="dev"); r.add_argument("--procedure", choices=("generic", "native"), default="generic")
-    r.add_argument("--out", required=True); r.add_argument("--limit", type=int); r.add_argument("--only")
+    r.add_argument("--out"); r.add_argument("--limit", type=int); r.add_argument("--only")
+    r.add_argument("--evidence", help="directory for full traces and the run manifest (publish this)")
+    u = sub.add_parser("publish", help="upload an evidence directory to the public Hugging Face dataset")
+    u.add_argument("evidence"); u.add_argument("--repo", default="atmem/atmem-bench-incident"); u.add_argument("--path", required=True)
     s = sub.add_parser("score"); s.add_argument("--trials", required=True); s.add_argument("--out")
     k = sub.add_parser("package"); k.add_argument("--trials", required=True); k.add_argument("--cases", required=True); k.add_argument("--out", default="submission.zip"); k.add_argument("--notes", default="")
     v = sub.add_parser("validate"); v.add_argument("zip"); v.add_argument("--cases", required=True); v.add_argument("--split", default="test")
@@ -41,8 +44,29 @@ def main(argv=None):
         result = submission.validate(args.zip, args.cases, split=args.split)
         print(json.dumps({k: v for k, v in result.items() if k != "scores"}, indent=2))
         sys.exit(0 if result["ok"] else 1)
+    elif args.command == "publish":
+        import glob
+        import subprocess
+        manifests = [json.load(open(m)) for m in glob.glob(f"{args.evidence}/manifest-*.json")]
+        if not manifests:
+            sys.exit("no run manifest in this directory")
+        dirty = [m["system"] for m in manifests if m.get("harness_dirty") or m.get("harness_commit") in (None, "", "unknown")]
+        if dirty:
+            sys.exit(f"refusing to publish runs made from uncommitted harness code: {dirty}")
+        command = ["hf", "upload", args.repo, args.evidence, args.path, "--repo-type", "dataset",
+                   "--commit-message", f"Add evidence {args.path}"]
+        sys.exit(subprocess.run(command).returncode)
     elif args.command == "run":
         make = _adapter(args.system)
+        if args.evidence:
+            inner = make
+            first = inner()
+            evidence.manifest(args.evidence, cases=args.cases, adapter=first, procedure=args.procedure, split=args.split, argv=sys.argv)
+            first.close()
+            make = lambda: evidence.RecordingAdapter(inner(), args.evidence, args.procedure)  # noqa: E731
+            args.out = args.out or f"{args.evidence}/trials-{first.name}-{args.procedure}.jsonl"
+        if not args.out:
+            parser.error("--out or --evidence is required")
         done = 0
         with open(args.cases, encoding="utf-8") as cases, open(args.out, "a", encoding="utf-8") as out:
             for line in cases:
