@@ -47,7 +47,12 @@ atmem receipts show RECEIPT_ID
 atmem trace RECORD_ID
 atmem trace RECORD_ID --quarantine
 atmem trace release TRACE_ID
+atmem incident open --text "words from the memory"
+atmem incident open --record RECORD_ID --contain
+atmem incident release INCIDENT_ID
 ```
+
+`atmem incident open` starts from a record ID, `--text` or `--source`, reports the agents shown the memory and the later notes that repeat it, and with `--contain` holds both out of retrieval. [Respond to a poisoned memory](context-receipts.md#respond-to-a-poisoned-memory)
 
 Take the receipt ID from the timeline and the memory record ID from `receipts show`. The owner can hold later notes out of retrieval. Add `--include-source` to hold the original too. Release uses the trace ID printed when the hold was placed. For offline verification, export a signed window to a new file with `atmem receipts export --since 24h -o bundle.json`, then run `atmem receipts verify bundle.json`. [Context Receipts and team Trace](context-receipts.md)
 
@@ -81,6 +86,6 @@ read-only, exact-session trace-error leads, not causal conclusions. See the
 [AtFlows guide](atflows.md) for limits and setup.
 
 ## Upgrade and recovery
-Follow the [2.5.1 release commands](../releases/v2.5.1.md) and
+Follow the [2.6.0 release commands](../releases/v2.6.0.md) and
 [portable Home recovery](../data-storage-and-backup.md).
 Run `atmem users --help` for account administration and local recovery commands.

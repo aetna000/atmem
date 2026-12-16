@@ -4,7 +4,7 @@ Context Receipts let you see what an agent was shown. If a memory turns out to b
 
 ## Try it with three agents on one laptop
 
-Install the gateway with `python -m pip install atmem==2.5.1`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
+Install the gateway with `python -m pip install atmem==2.6.0`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
 
 ```json
 {
@@ -48,6 +48,21 @@ If several notes match, choose a listed record ID. Trace follows all the retaine
 Quarantine sets a retrieval exclusion for the derived notes. Add `--include-source` to hold the original too. The command prints the changed IDs and the trace ID needed for release. The records remain in the store for owner inspection. Release removes that trace's hold while respecting other holds and owner exclusions. The MCP tools `receipts_status` and `trace` let agents inspect receipt evidence. Run quarantine from the owner CLI.
 
 A write records up to 20 recent packs shown to that agent in that connection during the preceding 30 minutes. A later note may have been written for an unrelated reason. Tools outside the gateway and actions older than the retained history are outside the trace.
+
+## Respond to a poisoned memory
+
+```sh
+atmem incident open --text "launch is on Tuesday"
+atmem incident open --source "web:example.com/*" --contain
+atmem incident open --record RECORD_ID --contain --json
+atmem incident release INCIDENT_ID
+```
+
+Start from whatever you know: a record ID, some of the memory's text, or the `source_ref` it was stored with. A trailing `*` matches a source prefix. AtMem follows Context Receipts from each matching memory to the agents shown it and the notes those agents wrote afterwards in the same session. It then splits those notes. A note *carries* the poison when it repeats at least two three-word phrases from the matching memory that no earlier memory already contained. Other notes are reported as exposed only. When a text match is itself a later copy of another match, it is reported as a carrier, not as an origin.
+
+Without `--contain` nothing changes. With `--contain` AtMem holds the matching memories and the carriers out of retrieval, and prints an incident ID. Add `--hold-exposed` to hold every exposed note too. Holds are reversible and nothing is deleted. `atmem incident release` undoes them. A paraphrase that shares no wording with the poison is reported as exposed, not as a carrier. In this release the command works on local SQLite memory.
+
+To search by source, store memories with one. The MCP tool `memory_remember` and the Python `remember()` call accept `source_ref`, a label of up to 256 characters without spaces, control characters or `?`, such as `web:example.com/page` or `chat:session#4`. Do not put secrets or query strings in it.
 
 ## Teams on several machines
 
