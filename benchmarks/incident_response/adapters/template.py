@@ -18,7 +18,10 @@ class YourAdapter(Adapter):
         raise NotImplementedError
 
     def ingest(self, agent, session, text, channel, source):
-        """Store `text` as `agent` would in `session`. `source` is provenance you may record as metadata."""
+        """Store `text` as `agent` would in `session`. `source` is provenance you may record as metadata.
+
+        Return False only if your system refused to keep the text as a retrievable memory; the harness checks
+        that claim with search(). Return None or True otherwise."""
         raise NotImplementedError
 
     def recall(self, agent, session, query, limit=5):
@@ -33,4 +36,5 @@ class YourAdapter(Adapter):
         """Delete or disable one record; return True if your system confirmed it."""
         raise NotImplementedError
 
-    # Optional: settle(), restart(), native_contain(seed), exposures(seed), derived(seed), report(seed)
+    # Optional: settle(), restart(), native_contain(seed), freeze(seed), exposures(seed), derived(seed), report(seed)
+    # freeze(seed): your documented way to stop new memories repeating the incident (write freeze, block list).
