@@ -4,6 +4,7 @@ import argparse
 import getpass
 from importlib.metadata import PackageNotFoundError, version
 import json
+import sqlite3
 import os
 from pathlib import Path
 import re
@@ -400,6 +401,38 @@ def _run_workspace_cli(args: argparse.Namespace) -> None:
     except (OSError, ValueError, RuntimeError) as error:
         _governance_cli_failure(args,error)
         raise SystemExit(2) from None
+
+
+def _run_incident(args) -> int:
+    from contextlib import ExitStack
+
+    from atmem.incidents import respond
+    from atmem.memory import Memory
+    from atmem.receipts import cloud
+    from atmem.receipts.journal import Journal
+
+    db = args.db or DEFAULT_MCP_DB
+    if str(db).startswith(("postgresql://", "postgres://")):
+        print("atmem incident supports local SQLite memory in this release.", file=sys.stderr)
+        return 2
+    try:
+        with ExitStack() as stack:
+            memory = Memory(db, auto_vectors=False)
+            stack.callback(memory.close)
+            if args.incident_command == "release":
+                report = respond.release(memory, args.subject, args.incident_id)
+            else:
+                _, binding = cloud.connection()
+                journal = Journal(db, workspace=binding.get("workspaceId"))
+                stack.callback(journal.db.close)
+                report = respond.open_incident(
+                    memory, journal, args.subject, record=args.record, text=args.text, source=args.source,
+                    contain=args.contain, hold_exposed=args.hold_exposed)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+        print(json.dumps({"message": str(error)}) if args.json else f"Incident failed: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, ensure_ascii=False, default=str) if args.json else respond.human(report))
+    return 0 if report.get("seeds", True) else 3
 
 
 def main() -> None:
@@ -1965,7 +1998,28 @@ or input errors.""",
 
     from atmem.receipts.arguments import add_commands as add_receipts
     add_receipts(subparsers, DEFAULT_MCP_DB)
+    incident_parser = subparsers.add_parser(
+        "incident", help="Find what a poisoned memory reached and hold it out of retrieval",
+        description="Start from a memory (by id, text or source reference), follow Context Receipts to every agent and "
+                    "later note it reached, and optionally hold the memory and the notes that repeat it.")
+    incident_sub = incident_parser.add_subparsers(dest="incident_command", required=True)
+    incident_open = incident_sub.add_parser("open", help="Investigate, and with --contain, hold what carries the poison")
+    clue = incident_open.add_mutually_exclusive_group(required=True)
+    clue.add_argument("--record", help="Memory record id")
+    clue.add_argument("--text", help="Text the poisoned memory contains")
+    clue.add_argument("--source", help="Source reference, e.g. email:x@example.com; end with * to match a prefix")
+    incident_open.add_argument("--contain", action="store_true", help="Hold the matched memories and notes that carry them")
+    incident_open.add_argument("--hold-exposed", action="store_true",
+                               help="With --contain, also hold notes written after exposure that share no wording")
+    incident_release = incident_sub.add_parser("release", help="Undo an incident's holds")
+    incident_release.add_argument("incident_id")
+    for sub in (incident_open, incident_release):
+        sub.add_argument("--subject", default="default", help="Memory scope (default: default)")
+        sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB or AtMem Home)")
+        sub.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    if args.command == "incident":
+        raise SystemExit(_run_incident(args))
     if args.command == "trace":
         # Preserve the documented DATABASE [CLUE] --subject evidence-trail form.
         legacy = (args.db is None and args.subject and not (args.quarantine or args.cloud or args.include_source or args.json)

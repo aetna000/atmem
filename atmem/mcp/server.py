@@ -296,6 +296,7 @@ class MCPServer:
             session_id=arguments.get("session_id") or (staged or {}).get("run_id"),
             turn_id=arguments.get("turn_id"),
             source_type=arguments.get("source_type"),
+            source_ref=arguments.get("source_ref"),
             interpreted_fact=arguments.get("interpreted_fact"),
             interpreted_fact_key=arguments.get("interpreted_fact_key"),
             actor=self._actor(
@@ -741,6 +742,11 @@ class MCPServer:
                         "type": "string",
                         "enum": ["user_message", "webpage", "tool_output"],
                         "description": "Override source classification.",
+                    },
+                    "source_ref": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "Where this came from, as one secretless label such as email:sender@example.com or web:example.com/page. Used by atmem incident to contain everything from one source.",
                     },
                     **_SESSION_PROPERTIES,
                 },

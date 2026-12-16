@@ -96,6 +96,21 @@ _RECORD_INTEGRITY_FIELDS = (
 )
 
 
+_SOURCE_REF = re.compile(r"[^\s\x00-\x1f\x7f]{1,256}")
+
+
+def _source_ref(value: Any) -> str | None:
+    """A secretless, single-token label naming where a memory came from."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or not _SOURCE_REF.fullmatch(value):
+        raise ValueError("source_ref must be 1-256 visible characters without spaces")
+    if "?" in value:
+        # Query strings often carry tokens; a source label never needs one.
+        raise ValueError("source_ref must not contain a query string")
+    return value
+
+
 def _record_integrity_sha256(record: dict[str, Any]) -> str:
     """Bind the agent-visible record row to one chained audit event."""
     return sha256_hex(canonical_json({
@@ -3190,11 +3205,13 @@ class Memory:
         raw: dict[str, Any] | None = None,
         interpreted_fact: str | None = None,
         interpreted_fact_key: str | None = None,
+        source_ref: str | None = None,
     ) -> dict[str, Any]:
         text = message if message is not None else fact
         if text is None:
             raise ValueError("remember() requires message or fact")
         turn = _turn_id(turn_id)
+        source_ref = _source_ref(source_ref)
         source = source_type or classify_source(text)
         if interpreted_fact is not None and source != "user_message":
             raise ValueError("interpreted facts require a trusted user message")
@@ -3204,6 +3221,8 @@ class Memory:
         if interpreted_fact_key is not None:
             screened_fields.append(interpreted_fact_key)
         screened_fields.extend(_screenable_metadata(raw or {}))
+        if source_ref is not None:
+            screened_fields.append(source_ref)
         reasons = tuple(
             dict.fromkeys(
                 reason
@@ -3288,7 +3307,7 @@ class Memory:
             turn_id=turn,
             message=text,
             source_type=source,
-            raw=raw or {},
+            raw={**(raw or {}), **({"source_ref": source_ref} if source_ref else {})},
         )
         self.store.append_audit_event(
             subject_id=subject_id,
@@ -3300,6 +3319,7 @@ class Memory:
                 "episode_id": episode_id,
                 "source_type": source,
                 "message_sha256": _sha256(text),
+                **({"source_ref": source_ref} if source_ref else {}),
             },
         )
 
@@ -3384,7 +3404,7 @@ class Memory:
                 status=status,
                 supersedes_id=old_records[0]["id"] if old_records else None,
                 fact_key=candidate.fact_key,
-                raw={},
+                raw={"source_ref": source_ref} if source_ref else {},
             )
             old_ids = [record["id"] for record in old_records]
             self.store.supersede_records(
