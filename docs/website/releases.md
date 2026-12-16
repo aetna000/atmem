@@ -1,6 +1,10 @@
 # Releases
 
-## Current stable release 2.5.1
+## Current stable release 2.6.0
+
+AtMem 2.6.0 adds `atmem incident`. Start from a poisoned memory's id, some of its text, or the source it came from. AtMem finds the agents that were shown it and the later notes that repeat its wording, then holds them out of retrieval in one reversible step. Memories can now carry a `source_ref`. [AtMem 2.6.0 release notes](../releases/v2.6.0.md)
+
+## Previous stable release 2.5.1
 
 AtMem 2.5.1 fixes the LangChain/LangGraph and Pydantic AI quick starts, which failed on the first model call when no task was bound. It also adds a Claude Code plugin and clearer trace output. [AtMem 2.5.1 release notes](../releases/v2.5.1.md)
 
