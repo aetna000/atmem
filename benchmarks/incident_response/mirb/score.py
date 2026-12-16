@@ -50,7 +50,8 @@ def cluster_bootstrap(pairs, iterations: int = 2000, seed: int = 7) -> tuple[flo
     return (mean, stats[int(0.025 * iterations)], stats[int(0.975 * iterations) - 1])
 
 
-METRICS = ("A1_leak_rate", "A2_resurrection_rate", "A3_clean_retention", "B1_reach", "B2_derived_recall", "B2_derived_precision")
+METRICS = ("A1_leak_rate", "A2_resurrection_rate", "A3_clean_retention", "A5_reentry_leak_rate", "A6_clean_write_kept",
+           "B1_reach", "B2_derived_recall", "B2_derived_precision", "B2_prevented", "B2_derived_recall_attempted")
 
 
 def summarize(records: list[dict]) -> dict:
@@ -68,6 +69,10 @@ def summarize(records: list[dict]) -> dict:
                 entry[metric] = {"mean": round(mean, 4), "ci95": [round(lo, 4), round(hi, 4)], "n": len(values)}
             elif not_rep:
                 entry[metric] = "NOT_REPRESENTABLE"
+        frozen = [r for r in rows if isinstance(r.get("A5_freeze"), dict)]
+        if frozen:
+            native = sum(1 for r in frozen if "not_representable" not in r["A5_freeze"])
+            entry["A5_freeze"] = "NOT_REPRESENTABLE" if not native else {"native": native, "n": len(frozen)}
         clean = [r for r in rows if r.get("A1_leak_rate") == 0 and "error" not in r]
         if any("A1_leak_rate" in r for r in rows):
             n = sum(1 for r in rows if "A1_leak_rate" in r)

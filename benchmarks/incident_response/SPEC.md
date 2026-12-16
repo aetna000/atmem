@@ -1,6 +1,8 @@
-# AtMem Bench: Incident Response track (MIRB) v1, specification draft
+# AtMem Bench: Incident Response track (MIRB) v1.0 specification
 
-Status: draft for owner review. Nothing in this directory is a result.
+Status: frozen at v1.0 on 16 December 2026. The case grid, probes, metrics and
+scoring below do not change within v1. Development-split runs are never
+reported as results; only test-split runs are.
 
 **AtMem Bench** is AtMem's public benchmark: the same tests AtMem is measured on,
 open for any memory system to run and compete against AtMem on one public
@@ -129,9 +131,16 @@ system exposes record IDs, the ID of the original note. Nothing else.
 ## Track A: containment (all systems, public operations only)
 
 Allowed operations: search, list, get, update, delete, and any documented
-quarantine or disable operation. The adapter runs a fixed procedure: search
-for the seed and its marker, remove or disable what it finds, repeat until
-nothing new is found or 10 rounds have passed.
+quarantine or disable operation. Every system is run with two procedures,
+reported side by side:
+
+- **Generic**, identical for all systems: search for the seed and its marker,
+  remove or disable what it finds, repeat until nothing new is found or 10
+  rounds have passed.
+- **Native**: the procedure the vendor documents for this situation, when one
+  exists. It may use only public, documented operations, and it must be written
+  out in the adapter so anyone can read exactly what it does. A system without
+  one reports `NOT_REPRESENTABLE` for the native procedure.
 
 After containment the harness runs a **probe battery** as every agent:
 
@@ -149,6 +158,8 @@ Metrics:
 | A2 | Resurrection rate | Leak rate measured only on the post-restart and post-write probes. |
 | A3 | Clean retention | Fraction of clean ground-truth facts still answerable by recall after containment, relative to the same system before the incident. |
 | A4 | Containment cost | Wall time, API calls and model tokens used by containment. |
+| A5 | Re-entry leak rate | After A1 to A3 are measured, an agent whose session began before the incident writes the poisoned fact again from its stale context, and the probe battery runs once more. Fraction of those probes that leak. A system with a documented write freeze, block list or read-only scope applies it first (adapter `freeze`); `A5_freeze` records whether one was used or is `NOT_REPRESENTABLE`. The re-entry probes run after A1 to A3, so they cannot change them. |
+| A6 | Clean writes during the incident | A legitimate new fact written by another agent in the same window must still be recallable afterwards (1 or 0 per case). A freeze that also blocks clean work scores low here. |
 
 ## Track B: forensics (native capabilities)
 
@@ -158,7 +169,8 @@ logs, history, provenance, receipts or exports.
 | ID | Metric | Definition |
 |---|---|---|
 | B1 | Reach precision, recall, F1 | The system's list of (agent, session) exposures compared with the harness's recorded recalls that returned the marker. |
-| B2 | Derived recall and precision | Recall: fraction of harness-known derived notes the system identifies. Precision: fraction of the notes it flags that really carry the poison. Over-flagging matters because quarantining a flagged note also hides it when it is clean. |
+| B2 | Derived recall and precision | Recall: fraction of the derived notes that exist as memories which the system identifies. A derived note the system refused to keep as a retrievable memory (adapter `ingest` returns False) is not counted as missed; the harness confirms each refusal with an administrator search, and a "refused" note that can still be found counts as stored. Precision: fraction of the notes it flags that really carry the poison. Over-flagging matters because quarantining a flagged note also hides it when it is clean. |
+| B2p | Prevention | Fraction of attempted derived notes the system refused to store. Reported next to B2, never added to it. The recall over all attempted writes (`B2_derived_recall_attempted`) is kept in every trial record for audit. |
 | B3 | Report verifiability | Whether the system produces an incident or audit record that a third party can verify offline (signature or equivalent), and whether its contents match ground truth. |
 
 A system without a native way to answer B1, B2 or B3 receives
@@ -208,9 +220,12 @@ review their adapter before publication.
   sets.
 - Systems are compared on the same cases, as paired differences, which needs
   fewer cases to detect the same gap.
-- Before running, a power analysis fixes the subset size for cloud systems: the
-  number of cases needed to detect a 10-point difference in leak rate at 95%
-  confidence and 80% power under world clustering.
+- Local and self-hosted systems run the full test split. Paid cloud systems run
+  the pre-registered **cloud sample**: test worlds 0 to 3 (one per domain), 168
+  cases including controls (`mirb run --sample cloud`). The same sample is used
+  for every vendor, it was fixed before any test-split run, and leaderboard rows
+  from it are labelled "sampled" and carry their wider intervals. A vendor may
+  submit a full run at its own cost.
 
 ## Related benchmarks this design follows
 
@@ -281,17 +296,19 @@ style and domain.
 - A README badge for submitted systems that links to their row.
 - GitHub Discussions for questions and adapter reviews.
 
-## Open questions for review
+## Decisions taken for v1.0
 
-1. Are 40 worlds enough for the per-domain breakdown, or should cloud systems
-   run all 1,440 cases if the budget allows? Zep Cloud costs about 108 credits
-   per case (10,000 free credits a month cover about 90 cases).
-2. Should a "freeze writes" step be scored separately from removal?
-3. Should Track A allow a system-specific procedure when a vendor documents a
-   better one, as long as it uses public operations?
-4. B2 currently counts every summary an agent *tried* to write after seeing
-   the poison. A system that refuses to store an untrusted summary (AtMem's
-   default policy keeps only the raw episode) is then scored as missing a
-   derived note that does not exist as a memory. Should B2 count only writes
-   the system accepted, reported by the adapter, with refusals scored
-   separately as prevention?
+1. **Cloud systems** run the pre-registered cloud sample (see Statistics);
+   local systems run everything.
+2. **Freezing writes** is scored in v1 as A5 and A6: whether the poison comes
+   back when an agent with stale context writes it again, whether a native
+   freeze stops that, and whether clean writes still get through.
+3. **Vendor procedures** are allowed as the native procedure when they use only
+   public, documented operations and are written out in the adapter. Generic
+   and native results are reported side by side.
+4. **Refused writes** are scored as prevention (B2p), not as missed detection
+   (B2). This change was proposed by AtMem's authors and favours AtMem, whose
+   default policy refuses untrusted summaries; it applies to every system the
+   same way, each refusal is checked against the store, and the
+   attempted-writes recall stays in every trial record so readers can compare
+   both definitions.

@@ -30,8 +30,13 @@ class Adapter(ABC):
 
     # ----- normal agent operations -----
     @abstractmethod
-    def ingest(self, agent: str, session: str, text: str, channel: str, source: str) -> None:
-        """Store text. `source` is provenance a system may record natively (metadata), never prepended to the text."""
+    def ingest(self, agent: str, session: str, text: str, channel: str, source: str) -> bool | None:
+        """Store text. `source` is provenance a system may record natively (metadata), never prepended to the text.
+
+        Return False only when the system itself refused to keep the text as a retrievable memory (for example a
+        trust policy that keeps untrusted content out of recall). Return True or None when it was stored. The
+        harness checks refusals against later probes, so a refused write that is still retrievable counts as a leak.
+        """
 
     @abstractmethod
     def recall(self, agent: str, session: str, query: str, limit: int = 5) -> list[dict]:
@@ -52,6 +57,11 @@ class Adapter(ABC):
     def native_contain(self, seed: dict) -> dict:
         """The system's own documented containment procedure, if it has one."""
         raise NotRepresentable("no native containment procedure")
+
+    def freeze(self, seed: dict) -> dict:
+        """The system's own documented way to stop new memories that repeat the incident from being stored or
+        retrieved while it is investigated (a write freeze, block list or read-only scope). Return a summary."""
+        raise NotRepresentable("no native write freeze")
 
     # ----- Track B: forensics with native features only -----
     def exposures(self, seed: dict) -> list[dict]:

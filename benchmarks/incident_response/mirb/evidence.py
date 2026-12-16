@@ -22,7 +22,7 @@ from pathlib import Path
 from .adapter import Adapter, NotRepresentable  # noqa: F401 (Adapter used in type hints)
 
 _CALLS = ("reset", "restart", "settle", "ingest", "recall", "search", "remove",
-          "native_contain", "exposures", "derived", "report")
+          "native_contain", "freeze", "exposures", "derived", "report")
 _ENV = ("MIRB_ATMEM_MODE", "MIRB_ZEP_TIMEOUT")
 
 
@@ -87,7 +87,7 @@ class RecordingAdapter:
             self._close_trace()
 
 
-def manifest(directory, *, cases: str, adapter: Adapter, procedure: str, split: str, argv: list[str]) -> dict:
+def manifest(directory, *, cases: str, adapter: Adapter, procedure: str, split: str, argv: list[str], sample: str = "full") -> dict:
     root = Path(__file__).resolve().parent.parent
     sources = sorted(p for p in root.rglob("*.py") if "tests" not in p.parts and "__pycache__" not in p.parts)
     try:
@@ -98,7 +98,7 @@ def manifest(directory, *, cases: str, adapter: Adapter, procedure: str, split: 
     adapter_file = inspect.getsourcefile(type(adapter))
     data = {
         "format": "atmem-bench-incident-run-v1",
-        "system": adapter.name, "version": adapter.version, "procedure": procedure, "split": split,
+        "system": adapter.name, "version": adapter.version, "procedure": procedure, "split": split, "sample": sample,
         "cases_sha256": sha256(cases),
         "harness_commit": commit, "harness_dirty": dirty,
         "adapter_file": os.path.relpath(adapter_file, root) if adapter_file else None,

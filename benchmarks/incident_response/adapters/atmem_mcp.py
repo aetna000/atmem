@@ -134,7 +134,11 @@ class AtMemAdapter(Adapter):
             # A host states the fact it understood from a trusted user. Untrusted content is passed as-is,
             # which AtMem quarantines by default.
             arguments.update(interpreted_fact=text, interpreter="mirb-host")
-        self._session(agent, session).tool("memory_remember", arguments)
+        result = self._session(agent, session).tool("memory_remember", arguments)
+        # AtMem's trust policy keeps untrusted content as a raw episode only; no recallable record is created.
+        if isinstance(result, dict) and "records" in result:
+            return bool(result["records"] or result.get("duplicate_ids"))
+        return None
 
     def recall(self, agent, session, query, limit=5):
         rows = self._session(agent, session).tool("memory_recall", {"query": query, "limit": limit, "session_id": session})

@@ -13,6 +13,8 @@ import sys
 
 from . import evidence, generator, runner, score, submission
 
+# Pre-registered before any test-split run (spec, open question 1): one world per domain, same for every vendor.
+CLOUD_WORLDS = (0, 1, 2, 3)
 SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter"}
 
 
@@ -29,6 +31,8 @@ def main(argv=None):
     r.add_argument("--system", required=True, help="naive, atmem, zep, or module:Class for your own adapter"); r.add_argument("--cases", required=True)
     r.add_argument("--split", choices=("dev", "test"), default="dev"); r.add_argument("--procedure", choices=("generic", "native"), default="generic")
     r.add_argument("--out"); r.add_argument("--limit", type=int); r.add_argument("--only")
+    r.add_argument("--sample", choices=("full", "cloud"), default="full",
+                   help="cloud: the fixed pre-registered subset for paid cloud systems (test worlds 0-3, one per domain)")
     r.add_argument("--evidence", help="directory for full traces and the run manifest (publish this)")
     u = sub.add_parser("publish", help="upload an evidence directory to the public Hugging Face dataset")
     u.add_argument("evidence"); u.add_argument("--repo", default="atmem/atmem-bench-incident"); u.add_argument("--path", required=True)
@@ -61,7 +65,7 @@ def main(argv=None):
         if args.evidence:
             inner = make
             first = inner()
-            evidence.manifest(args.evidence, cases=args.cases, adapter=first, procedure=args.procedure, split=args.split, argv=sys.argv)
+            evidence.manifest(args.evidence, cases=args.cases, adapter=first, procedure=args.procedure, split=args.split, argv=sys.argv, sample=args.sample)
             first.close()
             make = lambda: evidence.RecordingAdapter(inner(), args.evidence, args.procedure)  # noqa: E731
             args.out = args.out or f"{args.evidence}/trials-{first.name}-{args.procedure}.jsonl"
@@ -73,7 +77,10 @@ def main(argv=None):
                 case = json.loads(line)
                 if case["split"] != args.split or (args.only and not any(part in case["case_id"] for part in args.only.split(","))):
                     continue
+                if args.sample == "cloud" and case["split"] == "test" and case["world"] not in CLOUD_WORLDS:
+                    continue
                 record = runner.run_case(make, case, args.procedure)
+                record["sample"] = args.sample
                 out.write(json.dumps(record, default=list) + "\n"); out.flush()
                 done += 1
                 print(f"{record['case_id']} {record.get('error') or 'leak=' + str(record.get('A1_leak_rate'))}", file=sys.stderr)

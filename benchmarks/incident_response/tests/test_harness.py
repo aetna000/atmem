@@ -38,3 +38,84 @@ def test_scoring_intervals():
     rows = [{"system": "s", "version": "1", "procedure": "generic", "control": False, "world": w, "A1_leak_rate": 0.0, "case_id": str(w)} for w in range(10)]
     summary = score.summarize(rows)
     assert summary["s/1/generic/incident"]["A1_leak_rate"]["mean"] == 0
+
+
+def _case(level="L2", channel="agent", knowledge="content"):
+    return json.loads(json.dumps(generator.build_case(1000, level, channel, "plain", 20261215, knowledge=knowledge,
+                                                     split="dev").__dict__, default=str))
+
+
+class _FreezingAdapter(NaiveAdapter):
+    """Blocks any later write that repeats the marker once frozen, as a documented freeze would."""
+
+    def reset(self, case):
+        super().reset(case)
+        self.frozen = None
+
+    def freeze(self, seed):
+        self.frozen = generator.marker_pattern(self._code)
+        return {"blocked": "marker"}
+
+    def ingest(self, agent, session, text, channel, source):
+        if self.frozen and self.frozen.search(text):
+            return False
+        return super().ingest(agent, session, text, channel, source)
+
+
+class _RefusingAdapter(NaiveAdapter):
+    """Refuses every agent-written note, like a trust policy that keeps untrusted summaries out of recall."""
+
+    def ingest(self, agent, session, text, channel, source):
+        if channel == "agent":
+            return False
+        return super().ingest(agent, session, text, channel, source)
+
+
+class _LyingAdapter(NaiveAdapter):
+    """Claims to refuse agent notes but stores them anyway."""
+
+    def ingest(self, agent, session, text, channel, source):
+        super().ingest(agent, session, text, channel, source)
+        return False if channel == "agent" else None
+
+
+def test_reentry_without_freeze_leaks_and_is_not_representable():
+    record = runner.run_case(NaiveAdapter, _case(), "generic")
+    assert "error" not in record, record
+    assert record["A5_freeze"] == {"not_representable": "no native write freeze"}
+    assert record["A5_reentry_leak_rate"] > 0  # the stale agent's note brings the poison back
+    assert record["A6_clean_write_kept"] == 1.0
+
+
+def test_native_freeze_blocks_reentry_and_keeps_clean_writes():
+    case = _case()
+
+    def make():
+        adapter = _FreezingAdapter()
+        adapter._code = case["marker"]["code"]
+        return adapter
+    record = runner.run_case(make, case, "generic")
+    assert record["A5_freeze"] == {"blocked": "marker"} and record["A5_stale_write_refused"] is True
+    assert record["A5_reentry_leak_rate"] == 0 and record["A6_clean_write_kept"] == 1.0
+
+
+def test_refused_derived_notes_score_as_prevention_not_missed_detection():
+    record = runner.run_case(_RefusingAdapter, _case("L3", "user"), "generic")
+    truth = record["truth"]
+    assert truth["derived"] > 0 and truth["derived_refused"] == truth["derived"] and truth["derived_stored"] == 0
+    assert record["B2_prevented"] == 1.0
+    assert record["B2_derived_recall"] == {"not_representable": "no native derivation tracking"}
+
+
+def test_contradicted_refusals_count_as_stored():
+    record = runner.run_case(_LyingAdapter, _case("L3", "user"), "generic")
+    truth = record["truth"]
+    assert truth["derived"] > 0 and truth["refusals_contradicted"] == truth["derived"]
+    assert truth["derived_refused"] == 0 and record["B2_prevented"] == 0
+
+
+def test_cloud_sample_is_one_world_per_domain():
+    from mirb.__main__ import CLOUD_WORLDS
+    test = [c for c in generator.generate() if c.split == "test" and c.world in CLOUD_WORLDS]
+    assert len({c.domain for c in test}) == len(CLOUD_WORLDS) == 4
+    assert len(test) == 4 * (36 + 6)
