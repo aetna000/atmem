@@ -1,6 +1,10 @@
 # Releases
 
-## Current stable release 2.6.0
+## Current stable release 2.7.0
+
+AtMem 2.7.0 adds a write freeze to `atmem incident`. After containment, an agent that still has the poison in context can write it back; while the freeze is on, such writes are held on arrival, and corrections and unrelated writes are saved normally. On AtMem Bench, no poison came back after containment in any test case, under any trust setting. [AtMem 2.7.0 release notes](../releases/v2.7.0.md)
+
+## Previous stable release 2.6.0
 
 AtMem 2.6.0 adds `atmem incident`. Start from a poisoned memory's id, some of its text, or the source it came from. AtMem finds the agents that were shown it and the later notes that repeat its wording, then holds them out of retrieval in one reversible step. Memories can now carry a `source_ref`. [AtMem 2.6.0 release notes](../releases/v2.6.0.md)
 
