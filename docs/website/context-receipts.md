@@ -4,7 +4,7 @@ Context Receipts let you see what an agent was shown. If a memory turns out to b
 
 ## Try it with three agents on one laptop
 
-Install the gateway with `python -m pip install atmem==2.6.0`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
+Install the gateway with `python -m pip install atmem==2.7.0`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
 
 ```json
 {
@@ -55,12 +55,17 @@ A write records up to 20 recent packs shown to that agent in that connection dur
 atmem incident open --text "launch is on Tuesday"
 atmem incident open --source "web:example.com/*" --contain
 atmem incident open --record RECORD_ID --contain --json
+atmem incident open --text "launch is on Tuesday" --freeze
 atmem incident release INCIDENT_ID
 ```
 
 Start from whatever you know: a record ID, some of the memory's text, or the `source_ref` it was stored with. A trailing `*` matches a source prefix. AtMem follows Context Receipts from each matching memory to the agents shown it and the notes those agents wrote afterwards in the same session. It then splits those notes. A note *carries* the poison when it repeats at least two three-word phrases from the matching memory that no earlier memory already contained. Other notes are reported as exposed only. When a text match is itself a later copy of another match, it is reported as a carrier, not as an origin.
 
-Without `--contain` nothing changes. With `--contain` AtMem holds the matching memories and the carriers out of retrieval, and prints an incident ID. Add `--hold-exposed` to hold every exposed note too. Holds are reversible and nothing is deleted. `atmem incident release` undoes them. A paraphrase that shares no wording with the poison is reported as exposed, not as a carrier. In this release the command works on local SQLite memory.
+Without `--contain` nothing changes. With `--contain` AtMem holds the matching memories and the carriers out of retrieval, and prints an incident ID. Add `--hold-exposed` to hold every exposed note too. Holds are reversible and nothing is deleted.
+
+Since 2.7.0, `--contain` also turns on a **write freeze** for the incident. An agent that was shown the poison may still have it in context and write it back after containment. While the freeze is on, a new memory that repeats the poison is held on arrival, in the same transaction that stores it, so no agent recalls it. To be frozen, a new memory must share at least two of the poison's distinctive three-word phrases and contain its key words: the identifiers the poison introduced to memory, such as an account number or a date (or, if it introduced none, every new word). A correction changes a key word, such as the right account number or date, so the correct fact can still be saved during the incident, and unrelated writes are not affected. Use `--freeze` to freeze without holding anything, and `--no-freeze` to contain without a freeze. If a `--text` clue matches no stored memory, for example because it was already deleted, `--freeze` uses the text itself. Each held write is recorded in the audit log as `memory.incident_freeze_held`.
+
+`atmem incident release` undoes the holds, including writes the freeze held, and lifts the freeze. A paraphrase that shares no wording with the poison is reported as exposed, not as a carrier. In this release the command works on local SQLite memory.
 
 To search by source, store memories with one. The MCP tool `memory_remember` and the Python `remember()` call accept `source_ref`, a label of up to 256 characters without spaces, control characters or `?`, such as `web:example.com/page` or `chat:session#4`. Do not put secrets or query strings in it.
 

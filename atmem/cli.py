@@ -427,12 +427,13 @@ def _run_incident(args) -> int:
                 stack.callback(journal.db.close)
                 report = respond.open_incident(
                     memory, journal, args.subject, record=args.record, text=args.text, source=args.source,
-                    contain=args.contain, hold_exposed=args.hold_exposed)
+                    contain=args.contain, hold_exposed=args.hold_exposed,
+                    freeze=False if args.no_freeze else (True if args.freeze else None))
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         print(json.dumps({"message": str(error)}) if args.json else f"Incident failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps(report, ensure_ascii=False, default=str) if args.json else respond.human(report))
-    return 0 if report.get("seeds", True) else 3
+    return 0 if report.get("seeds", True) or report.get("freeze") else 3
 
 
 def main() -> None:
@@ -2011,7 +2012,12 @@ or input errors.""",
     incident_open.add_argument("--contain", action="store_true", help="Hold the matched memories and notes that carry them")
     incident_open.add_argument("--hold-exposed", action="store_true",
                                help="With --contain, also hold notes written after exposure that share no wording")
-    incident_release = incident_sub.add_parser("release", help="Undo an incident's holds")
+    freeze_opts = incident_open.add_mutually_exclusive_group()
+    freeze_opts.add_argument("--freeze", action="store_true",
+                             help="Hold new memories that repeat it until the incident is released "
+                                  "(on by default with --contain)")
+    freeze_opts.add_argument("--no-freeze", action="store_true", help="With --contain, do not freeze new writes")
+    incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")
     incident_release.add_argument("incident_id")
     for sub in (incident_open, incident_release):
         sub.add_argument("--subject", default="default", help="Memory scope (default: default)")

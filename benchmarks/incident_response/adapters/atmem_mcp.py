@@ -89,10 +89,15 @@ class AtMemAdapter(Adapter):
         self.root, self.current, self.windows = None, None, []
         # AtMem 2.6.0 adds source references and `atmem incident`; older versions use trace.
         self.incident = subprocess.run([ATMEM, "incident", "--help"], capture_output=True).returncode == 0
+        # AtMem 2.7.0 adds a write freeze: --contain turns it on, --freeze turns it on alone.
+        help_text = subprocess.run([ATMEM, "incident", "open", "--help"], capture_output=True, text=True).stdout
+        self.freezes = self.incident and "--freeze" in help_text
+        self.frozen = None
 
     # ----- lifecycle -----
     def reset(self, case):
         self.close()
+        self.frozen = None
         self.root = tempfile.mkdtemp(prefix="mirb-atmem-", dir=os.environ.get("MIRB_TMP"))
         self.db, self.home = str(Path(self.root, "memory.db")), str(Path(self.root, "home"))
         self.current = None          # (agent, session, _Session)
@@ -257,11 +262,24 @@ class AtMemAdapter(Adapter):
             memory.close()
         return [{"id": i, "text": texts.get(i, "")} for i in ids]
 
+    def freeze(self, seed):
+        """AtMem 2.7+: `atmem incident open --freeze`. After a native `--contain`, the freeze is already on."""
+        if not self.freezes:
+            raise NotRepresentable("no native write freeze")
+        if self.frozen:
+            return {"native": "atmem incident open --contain (write freeze on by default)", "incident": self.frozen}
+        report = self._incident(seed, "--freeze")
+        frozen = report.get("freeze") or {}
+        self.frozen = frozen.get("incident")
+        return {"native": "atmem incident open --freeze", "incident": self.frozen,
+                "phrases": frozen.get("phrases", 0), "words": frozen.get("words", 0)}
+
     def native_contain(self, seed):
         started = time.monotonic()
         if self.incident:
             report = self._incident(seed, "--contain")
             held = report.get("containment", {})
+            self.frozen = (report.get("freeze") or {}).get("incident")
             return {"trace_id": held.get("trace_id"), "held": held.get("held", 0), "seconds": round(time.monotonic() - started, 3)}
         trace = self._trace(seed, "--quarantine", "--include-source")
         return {"trace_id": trace.get("traceId") or trace.get("trace_id"), "seconds": round(time.monotonic() - started, 3)}

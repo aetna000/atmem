@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.6.0",
+  "version": "2.7.0",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.7.0",
+      "title": "AtMem 2.7.0 \u2014 Write freeze for memory incidents",
+      "source": "docs/releases/v2.7.0.md"
+    },
     {
       "slug": "releases/2.6.0",
       "title": "AtMem 2.6.0 \u2014 Incident response for poisoned memory",
