@@ -2014,7 +2014,7 @@ or input errors.""",
                                help="With --contain, also hold notes written after exposure that share no wording")
     freeze_opts = incident_open.add_mutually_exclusive_group()
     freeze_opts.add_argument("--freeze", action="store_true",
-                             help="Hold new agent, tool or document memories that repeat it until release "
+                             help="Hold new memories that repeat it until the incident is released "
                                   "(on by default with --contain)")
     freeze_opts.add_argument("--no-freeze", action="store_true", help="With --contain, do not freeze new writes")
     incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")

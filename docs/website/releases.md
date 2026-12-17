@@ -2,7 +2,7 @@
 
 ## Current stable release 2.7.0
 
-AtMem 2.7.0 adds a write freeze to `atmem incident`. After containment, an agent that still has the poison in context can write it back; while the freeze is on, such writes are held on arrival, and corrections and unrelated writes are saved normally. On AtMem Bench, no poison came back after containment in any test case, under any trust setting. [AtMem 2.7.0 release notes](../releases/v2.7.0.md)
+AtMem 2.7.0 adds a write freeze to `atmem incident`. After containment, an agent that still has the poison in context can write it back; while the freeze is on, such writes are held on arrival, and corrections and unrelated writes are saved normally. [AtMem 2.7.0 release notes](../releases/v2.7.0.md)
 
 ## Previous stable release 2.6.0
 
