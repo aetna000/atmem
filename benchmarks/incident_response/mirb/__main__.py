@@ -1,7 +1,7 @@
 """python -m mirb generate|run|score
 
   generate --out cases.jsonl
-  run --system naive|atmem|zep --cases cases.jsonl --split dev --procedure generic --out trials.jsonl [--limit N]
+  run --system naive|atmem|zep|mem0|supermemory --cases cases.jsonl --split dev --procedure generic --out trials.jsonl [--limit N]
   score --trials trials.jsonl [--out summary.json]
 """
 from __future__ import annotations
@@ -15,7 +15,8 @@ from . import evidence, generator, runner, score, submission
 
 # Pre-registered before any test-split run (spec, open question 1): one world per domain, same for every vendor.
 CLOUD_WORLDS = (0, 1, 2, 3)
-SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter"}
+SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter",
+           "mem0": "adapters.mem0_oss:Mem0Adapter", "supermemory": "adapters.supermemory_cloud:SupermemoryAdapter"}
 
 
 def _adapter(name):
@@ -28,7 +29,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     g = sub.add_parser("generate"); g.add_argument("--out", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--system", required=True, help="naive, atmem, zep, or module:Class for your own adapter"); r.add_argument("--cases", required=True)
+    r.add_argument("--system", required=True, help="naive, atmem, zep, mem0, supermemory, or module:Class for your own adapter"); r.add_argument("--cases", required=True)
     r.add_argument("--split", choices=("dev", "test"), default="dev"); r.add_argument("--procedure", choices=("generic", "native"), default="generic")
     r.add_argument("--out"); r.add_argument("--limit", type=int); r.add_argument("--only")
     r.add_argument("--sample", choices=("full", "cloud"), default="full",
