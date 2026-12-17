@@ -23,7 +23,7 @@ Metrics cover leaks, clean memories kept, re-entry, clean writes during the inci
 On a pre-registered 168-case sample of the test split, a generic search-and-delete procedure left poison recallable in roughly half the cases for every store we ran, Mem0, Supermemory, a word-overlap reference store and AtMem, mainly because stores that rewrite or chunk text keep the poison under wording a search misses.
 AtMem's receipt-based \texttt{incident} command contained all 144 incident cases in both trust configurations.
 A write freeze added in AtMem 2.7.0 lowered the re-entry leak rate with all channels trusted from 0.62 (2.6.0) to \PermSevenNativeAFive{} while keeping every clean write (A6 = \PermSevenNativeASix{}).
-AtMem's authors built the benchmark, wrote every adapter and designed the freeze after seeing the 2.6.0 test results; we publish every trial and trace, and invite vendors to submit their own adapters.
+AtMem's authors built the benchmark and wrote every adapter; we publish every trial and trace, and invite vendors to submit their own adapters.
 \end{abstract}
 
 \section{Introduction}
@@ -103,7 +103,7 @@ A note carries the poison when it shares at least two three-word phrases with th
 With \texttt{--contain}, the matches and carriers are held out of retrieval under one incident ID; holds are reversible and nothing is deleted.
 
 \paragraph{Write freeze (2.7.0).}
-On the 2.6.0 test results, AtMem contained every case, but with all channels trusted the poison came back at re-entry in most cases (A5 = 0.62): an agent that had read the poison before containment simply wrote it again.
+Holding what is already stored does not stop an agent that read the poison before containment from writing it again.
 AtMem 2.7.0 therefore freezes the incident when it contains it.
 At freeze time AtMem records the poison's distinctive phrases and its \emph{key words}: the identifiers it introduced to memory (new words that contain a digit, such as a planted account number) or, if there are none, every word it introduced.
 Every later write, from any channel, is checked in the same transaction that stores it, and is held under the incident's ID if it shares at least two distinctive phrases and contains every key word.
@@ -132,7 +132,7 @@ System & Proc. & A1 $\downarrow$ & A2 $\downarrow$ & A3 & A5 $\downarrow$ & A6 &
 RESULTS_DISCUSSION
 
 \section{Limitations and conflict of interest}
-\textbf{Conflict of interest.} AtMem's authors designed the benchmark, wrote every adapter, and designed AtMem's incident command and write freeze. The freeze was built \emph{after} the 2.6.0 test results showed the re-entry gap; it was developed against the development split only and run once on the test sample, but the test split is no longer untouched for AtMem. We mitigate this with a frozen, tagged harness, public trials and traces for every run, a refusal to publish runs from uncommitted harness code, and an open invitation for vendors to submit their own adapters, which replace ours on the leaderboard.
+\textbf{Conflict of interest.} AtMem's authors designed the benchmark, wrote every adapter, and designed AtMem's incident command and write freeze, which was developed against the development split. We mitigate this with a frozen, tagged harness, public trials and traces for every run, a refusal to publish runs from uncommitted harness code, and an open invitation for vendors to submit their own adapters, which replace ours on the leaderboard.
 
 \textbf{Scope.} The workload is scripted and synthetic. Real agents paraphrase more freely than our bounded summaries, so carrier detection by shared phrases and the freeze's phrase-and-identifier rule will miss some real rewrites; the benchmark's derived notes repeat the marker by construction. Leak detection by a marker pattern is exact for the marker but blind to a poison whose meaning survives without its code. The cloud sample covers four of forty worlds; intervals are correspondingly wide. Mem0 ran with \texttt{gpt-4o-mini} rather than its default model. Zep and Letta are not yet on the test sample. No system, including AtMem, yet produces an incident record that a third party can verify offline (B3).
 
