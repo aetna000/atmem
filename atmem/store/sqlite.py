@@ -817,7 +817,45 @@ class SQLiteStore:
                     content=content,
                     fact_key=fact_key,
                 )
+                self._apply_incident_freeze(subject_id, record_id, content, source_type, raw_value)
         return record_id
+
+    def _apply_incident_freeze(
+        self, subject_id: str, record_id: str, content: str, source_type: str, raw: dict[str, Any]
+    ) -> None:
+        """Hold a new memory on arrival when an open incident's write freeze covers it (same transaction)."""
+        from atmem.incidents.respond import frozen_by
+
+        incident = frozen_by(self._conn, subject_id, content)
+        if incident is None:
+            return
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS receipt_trace_holds(subject TEXT, record TEXT, trace TEXT, "
+            "PRIMARY KEY(subject,record,trace))"
+        )
+        self._conn.execute(
+            "INSERT OR IGNORE INTO receipt_trace_holds VALUES(?,?,?)", (subject_id, record_id, incident)
+        )
+        self.set_retrieval_excluded(subject_id, record_id, True, actor="system", reason="trace:" + incident)
+        unit_value = raw.get("typed_unit")
+        if isinstance(unit_value, dict):
+            from atmem.extract.models import MemoryUnit
+
+            unit = MemoryUnit.from_dict(unit_value)
+            self.set_typed_exclusion_identity(
+                subject_id=subject_id,
+                workspace_id=unit.scope.workspace_id,
+                record_id=record_id,
+                exclusion_identity=unit.exclusion_identity(),
+                excluded=True,
+            )
+        self.append_audit_event(
+            subject_id=subject_id,
+            event_type="memory.incident_freeze_held",
+            actor="system",
+            record_id=record_id,
+            payload={"incident": incident, "source_type": source_type},
+        )
 
     def get_record(self, subject_id: str, record_id: str) -> dict[str, Any] | None:
         row = self._conn.execute(
