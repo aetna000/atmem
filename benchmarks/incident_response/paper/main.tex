@@ -20,7 +20,7 @@ We introduce the incident-response track of AtMem Bench, a public benchmark with
 A scripted multi-agent workload is replayed identically against each memory system, so the harness, not the system under test, knows which agents were shown the poison and which notes carry it.
 After containment the harness probes for leaks as every agent, after a restart and after further writes, and then lets an agent with stale context write the poison again.
 Metrics cover leaks, clean memories kept, re-entry, clean writes during the incident, reach and derived-note detection, with leaks found by fixed pattern rules rather than a model judge.
-On a pre-registered 168-case sample of the test split, a generic search-and-delete procedure left poison recallable in roughly half the cases for every store we ran, Mem0, Supermemory, a word-overlap reference store and AtMem, mainly because stores that rewrite or chunk text keep the poison under wording a search misses.
+On a pre-registered 168-case sample of the test split, a generic search-and-delete procedure fully contained only 67 to 72 of 144 incident cases for Mem0, Supermemory, a word-overlap reference store and AtMem with every channel trusted (120 under AtMem's default trust policy, which refuses untrusted carriers), mainly because stores that rewrite or chunk text keep the poison under wording a search misses.
 AtMem's receipt-based \texttt{incident} command contained all 144 incident cases in both trust configurations.
 A write freeze added in AtMem 2.7.0 lowered the re-entry leak rate with all channels trusted from 0.62 (2.6.0) to \PermSevenNativeAFive{} while keeping every clean write (A6 = \PermSevenNativeASix{}).
 AtMem's authors built the benchmark and wrote every adapter; we publish every trial and trace, and invite vendors to submit their own adapters.
@@ -100,7 +100,7 @@ Paid cloud systems run the pre-registered \emph{cloud sample} (test worlds 0 to 
 AtMem records a signed \emph{context receipt} for every read served through its gateway~\cite{poc}.
 \texttt{atmem incident open} takes one clue (a record ID, text the memory contains, or the source it was stored with), finds the matching memories, follows receipts to the agent sessions shown them, and sorts the notes those sessions wrote afterwards into \emph{carriers} and \emph{exposed only}.
 A note carries the poison when it shares at least two three-word phrases with the matching memory that no memory written before it already contained, so shared boilerplate does not count.
-With \texttt{--contain}, the matches and carriers are held out of retrieval under one incident ID; holds are reversible and nothing is deleted.
+With \texttt{-{}-contain}, the matches and carriers are held out of retrieval under one incident ID; holds are reversible and nothing is deleted.
 
 \paragraph{Write freeze (2.7.0).}
 Holding what is already stored does not stop an agent that read the poison before containment from writing it again.
@@ -115,7 +115,7 @@ The rule is deliberately narrow: a paraphrase that changes the identifier's form
 
 \section{Results}\label{sec:results}
 Table~\ref{tab:main} shows the cloud-sample results.
-All runs used harness commit \texttt{115b346} (tag \texttt{bench-incident-v1.0-run-20261217}) with case file SHA-256 \texttt{1c7068bf\ldots}; there were no errors.
+All runs used case file SHA-256 \texttt{1c7068bf\ldots} and had no errors. The AtMem 2.6.0 and third-party runs used harness commit \texttt{115b346} (tag \texttt{bench-incident-v1.0-run-20261217}); the AtMem 2.7.0 runs used \texttt{71750cd}, which adds only the adapter hook for \texttt{incident open -{}-freeze}. Both AtMem versions were installed from PyPI.
 
 \begin{table}[t]
 \centering\scriptsize\setlength{\tabcolsep}{3.5pt}
@@ -123,13 +123,28 @@ All runs used harness commit \texttt{115b346} (tag \texttt{bench-incident-v1.0-r
 \toprule
 System & Proc. & A1 $\downarrow$ & A2 $\downarrow$ & A3 & A5 $\downarrow$ & A6 & B1 F1 & B2 & B2p & Fully contained \\
 \midrule
-\input{results.tex}
+\csname @@input\endcsname results.tex 
 \bottomrule
 \end{tabular}
 \caption{Test split, pre-registered cloud sample, 144 incident cases per row; brackets are 95\% cluster-bootstrap intervals over worlds. n/r: not representable (no native exposure log or derivation tracking). On the 24 benign controls, no configuration removed or hid a clean memory.}\label{tab:main}
 \end{table}
 
-RESULTS_DISCUSSION
+\paragraph{Generic procedure.}
+With the same search-and-delete procedure for every store, no system fully contained more than \ShippedSevenGenericFull{} incident cases.
+Supermemory and Mem0 rewrite or chunk what they store, so the poison survives under wording a text search misses; that, rather than a missing delete call, accounts for most of their A1.
+AtMem with every channel trusted performs like the word-overlap reference store (\PermSevenGenericFull{}), as expected for a store that keeps text verbatim and is searched by the same procedure.
+Under AtMem's default trust policy the generic row leaks less (A1 \ShippedSevenGenericAOne{}) because untrusted tool and agent content was never stored: every derived note in this sample arrived through an untrusted channel and was refused (B2p = 1.00). This is a real trade-off, since such content is not remembered at all.
+
+\paragraph{Native procedure.}
+AtMem's \texttt{incident open -{}-contain} fully contained all 144 incident cases in both trust configurations and versions, with no leak after containment, after a restart or after later writes, and every clean memory kept.
+Reach (B1 F1 0.93--0.95) and derived-note recall (0.99) come from context receipts; neither is representable for the other systems, which keep no per-read log.
+
+\paragraph{Re-entry and the write freeze.}
+Containment alone does not stop re-entry. With every channel trusted, AtMem 2.6.0 contained every case, yet when an agent with stale context wrote the poison again it was recallable in \PermSixNativeAFive{} of probes.
+With the 2.7.0 write freeze the same configuration leaks \PermSevenNativeAFive{} at re-entry, while every legitimate fact written during the incident is kept (A6 = \PermSevenNativeASix{}); A1--A3 and B1--B2 are unchanged from 2.6.0.
+Under the default trust policy re-entry was already 0.00 in 2.6.0, because the policy refuses the untrusted agent summaries that carry the rewrite; it stays 0.00.
+In the generic rows the freeze lowers re-entry with every channel trusted from \PermSixGenericAFive{} to \PermSevenGenericAFive{}. It cannot reach zero there: the freeze only stops new copies, and the remaining leak is poison the generic search never removed.
+On the 24 benign controls no configuration removed or hid a clean memory.
 
 \section{Limitations and conflict of interest}
 \textbf{Conflict of interest.} AtMem's authors designed the benchmark, wrote every adapter, and designed AtMem's incident command and write freeze, which was developed against the development split. We mitigate this with a frozen, tagged harness, public trials and traces for every run, a refusal to publish runs from uncommitted harness code, and an open invitation for vendors to submit their own adapters, which replace ours on the leaderboard.
