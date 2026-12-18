@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.7.0",
+  "version": "2.8.0",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.8.0",
+      "title": "AtMem 2.8.0 \u2014 Three jobs, Mem0-compatible, lighter install",
+      "source": "docs/releases/v2.8.0.md"
+    },
     {
       "slug": "releases/2.7.0",
       "title": "AtMem 2.7.0 \u2014 Write freeze for memory incidents",
@@ -80,6 +85,11 @@
       "slug": "releases/2.3.15b1",
       "title": "AtMem 2.3.15b1 \u2014 Governed RAG and verified feedback beta",
       "source": "docs/releases/v2.3.15b1.md"
+    },
+    {
+      "slug": "integrations/mem0-compatibility",
+      "title": "Switch from Mem0",
+      "source": "docs/mem0-compatibility.md"
     },
     {
       "slug": "integrations/governed-rag",

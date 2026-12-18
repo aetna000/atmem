@@ -1,6 +1,10 @@
 # Releases
 
-## Current stable release 2.7.0
+## Current stable release 2.8.0
+
+AtMem 2.8.0 focuses on three jobs: better recall, stopping poisoned memory, and keeping every agent under your control. Mem0 code works with a one-line import change. Facts are no longer dropped silently, recall understands paraphrases, and the default install needs only one dependency. AtBot, AtFlows, OpenClaw and Hermes are optional add-ons. [AtMem 2.8.0 release notes](../releases/v2.8.0.md)
+
+## Previous stable release 2.7.0
 
 AtMem 2.7.0 adds a write freeze to `atmem incident`. After containment, an agent that still has the poison in context can write it back; while the freeze is on, such writes are held on arrival, and corrections and unrelated writes are saved normally. [AtMem 2.7.0 release notes](../releases/v2.7.0.md)
 

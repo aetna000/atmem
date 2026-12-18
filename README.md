@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.aetna000/atmem -->
 
-[![Version 2.7.0](https://img.shields.io/badge/version-2.7.0-blue)](./docs/releases/v2.7.0.md)
+[![Version 2.8.0](https://img.shields.io/badge/version-2.8.0-blue)](./docs/releases/v2.8.0.md)
 [![CI](https://github.com/aetna000/atmem/actions/workflows/ci.yml/badge.svg)](https://github.com/aetna000/atmem/actions/workflows/ci.yml)
 
 **Shared memory for AI agent teams. Better recall. Poison stopped. Every agent under control.**
@@ -23,7 +23,7 @@ are their published results.
 ## Quick start
 
 ```bash
-python -m pip install --upgrade atmem==2.7.0
+python -m pip install --upgrade atmem==2.8.0
 ```
 
 **With an AtMem.ai account (recommended for teams).** Create a setup key at
@@ -43,16 +43,18 @@ as a command argument.
 atmem mcp --db ~/.atmem/memories.db --subject my-project
 ```
 
-Or use it from Python:
+Or use it from Python. Coming from Mem0? Change the import; the calls are the same:
 
 ```python
-from atmem import Memory
+from atmem import Memory  # was: from mem0 import Memory
 
-memory = Memory("memories.db")
-memory.remember("user-1", "My preferred editor is Vim.", session_id="s1")
-records = memory.recall("user-1", "preferred editor", limit=5)
-memory.close()
+m = Memory()
+m.add("I am allergic to peanuts.", user_id="alex", metadata={"category": "health"})
+hits = m.search("what food should I avoid?", filters={"user_id": "alex"})
+print(hits["results"][0]["memory"])  # I am allergic to peanuts.
 ```
+
+No API key, vector database or service needed. [Switch from Mem0](docs/mem0-compatibility.md)
 
 ## Stop a poisoned memory
 
@@ -112,7 +114,8 @@ Everything outside the three core jobs is opt-in:
 - [Integration guide and MCP tools](docs/integration-guide.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
-- [2.7.0 release notes](docs/releases/v2.7.0.md)
+- [2.8.0 release notes](docs/releases/v2.8.0.md)
+- [Switch from Mem0](docs/mem0-compatibility.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)
 
 ## License

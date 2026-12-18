@@ -25,7 +25,7 @@ After a release is published and qualified for your selected host, install its
 exact version in the intended environment, run `python -m pip check`, restart
 local MCP/companion processes and verify remember/recall and a denied private
 scope with test data. Use a separately identified agent for each key.
-AtBot compatibility is pinned by the AtMem distribution; bridge pins are explicit.
+AtBot compatibility is pinned by the `atbot` extra; bridge pins are explicit.
 No unattended upgrade is enabled by login or signup.
 
 Rollback requires both a compatible package version and a compatible data
@@ -46,7 +46,7 @@ that cache window.
 
 ## Release support
 
-AtMem 2.7.0 pairs with AtBot 0.1.3 and the OpenClaw bridge 2.7.0. Persisted-data
+AtMem 2.8.0 pairs with the optional AtBot 0.1.3 and the OpenClaw bridge 2.8.0. Persisted-data
 upgrade checks include 2.3.12 stable and 2.3.11b1. After upgrading OpenClaw, run `atmem openclaw memory status` and `atmem control verify`. On a gateway, use `atmem receipts status` to check issuance. Select a compatible version for
 each host/provider and preserve the supported backup path when updating agents.
 

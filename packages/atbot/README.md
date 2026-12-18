@@ -1,6 +1,6 @@
 # AtBot
 
-AtBot 0.1.3 is the local intelligence companion installed by AtMem 2.7.0.
+AtBot 0.1.3 is the optional local intelligence companion for AtMem 2.8.0 (`pip install "atmem[atbot]"`).
 Its providers run on your infrastructure. Command execution and remote egress
 require explicit configuration; AtMem retains authorization and memory ownership.
 

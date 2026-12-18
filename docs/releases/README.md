@@ -15,13 +15,13 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Stable releases
 
-### 2.8.0 · Upcoming
+### [2.8.0](v2.8.0.md) · 2026-12-19
 
-- AtMem now does three things well. It remembers better, stops bad memories, and keeps every agent under your control.
-- If you use Mem0, the same calls work here.
-- The default install is much smaller. AtBot, AtFlows, OpenClaw and Hermes are optional add-ons.
-- A short, simple set of tools for agents.
-- Full Windows support.
+- Using Mem0? Change one import line and your code works.
+- Things you tell it are always saved now, not quietly skipped.
+- It finds a memory even when you ask in different words.
+- Smaller install. AtBot, AtFlows, OpenClaw and Hermes are now optional.
+- Works fully on Windows, Mac and Linux.
 
 ### [2.7.0](v2.7.0.md) · 2026-12-17
 
