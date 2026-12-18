@@ -1,0 +1,373 @@
+"""``atmem history``: set up, search and manage session history."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import Any
+
+from .adapters import DISPLAY_NAMES, KNOWN_HOSTS
+from .adapters.base import KINDS
+
+
+def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
+    parser = subparsers.add_parser(
+        "history", help="Search your past Claude Code and Codex sessions; set up, exclude and forget",
+        description="Session history: AtMem reads your agent session files read-only, keeps a searchable index on "
+                    "this machine and lets your agents search it through MCP.")
+    commands = parser.add_subparsers(dest="history_command", required=True)
+
+    def common(command: argparse.ArgumentParser, *, json_flag: bool = True) -> argparse.ArgumentParser:
+        command.add_argument("--db", default=default_db, help="Memory database used for receipts and facts")
+        if json_flag:
+            command.add_argument("--json", action="store_true")
+        return command
+
+    common(commands.add_parser("status", help="What is indexed, per host"))
+    enable = common(commands.add_parser("enable", help="Say yes to indexing a host's sessions (read-only)"))
+    enable.add_argument("hosts", nargs="+", choices=KNOWN_HOSTS)
+    disable = common(commands.add_parser("disable", help="Stop indexing a host (use forget to remove its index)"))
+    disable.add_argument("hosts", nargs="+", choices=KNOWN_HOSTS)
+
+    sync = common(commands.add_parser("sync", help="Index new session turns now (one pass)"))
+    sync.add_argument("--host", choices=KNOWN_HOSTS)
+    sync.add_argument("--full", action="store_true", help="Read every session file again from the start")
+    sync.add_argument("--budget", type=float, default=None, help="Stop after this many seconds")
+
+    search = common(commands.add_parser("search", help="Search past sessions"))
+    search.add_argument("query", nargs="+")
+    search.add_argument("--host")
+    search.add_argument("--project")
+    search.add_argument("--kind", choices=sorted(KINDS))
+    search.add_argument("--since", help="7d, 12h, 30m or an ISO date")
+    search.add_argument("--file", help="Only turns that mention this file path")
+    search.add_argument("--limit", type=int, default=10)
+
+    read = common(commands.add_parser("read", help="Read a turn and the turns around it"))
+    read.add_argument("ref")
+    read.add_argument("--before", type=int, default=2)
+    read.add_argument("--after", type=int, default=5)
+    read.add_argument("--full", action="store_true")
+
+    sessions = common(commands.add_parser("sessions", help="List recent sessions"))
+    sessions.add_argument("--host")
+    sessions.add_argument("--project")
+    sessions.add_argument("--since")
+    sessions.add_argument("--limit", type=int, default=20)
+
+    brief = common(commands.add_parser("brief", help="Recent sessions in this project, for a session-start hook"),
+                   json_flag=False)
+    brief.add_argument("--host", choices=KNOWN_HOSTS)
+    brief.add_argument("--format", choices=("claude-hook", "codex-hook", "text"), default="text")
+    brief.add_argument("--sync", type=float, default=0.0, metavar="SECONDS",
+                       help="Index new turns first, for at most this many seconds")
+    brief.add_argument("--cwd", help="Project directory (default: from the hook input or the current directory)")
+
+    exclude = common(commands.add_parser("exclude", help="Leave projects, sessions or paths out of the index"))
+    exclude.add_argument("action", choices=("add", "list", "remove"))
+    target = exclude.add_mutually_exclusive_group()
+    target.add_argument("--project", help="Project directory or glob")
+    target.add_argument("--session", help="Session id (host:id or id)")
+    target.add_argument("--path", help="Session file path or glob")
+
+    forget = common(commands.add_parser("forget", help="Remove index rows (your session files are not touched)"))
+    which = forget.add_mutually_exclusive_group(required=True)
+    which.add_argument("--host", choices=KNOWN_HOSTS + ("api",))
+    which.add_argument("--session")
+    which.add_argument("--all", action="store_true")
+
+    connect = common(commands.add_parser("connect", help="Let Claude Code or Codex search this history"))
+    connect.add_argument("host", choices=("claude", "codex"))
+    mode = connect.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="Make the change (default: preview only)")
+    mode.add_argument("--restore", action="store_true", help="Undo a previous --apply")
+
+    hold = common(commands.add_parser("hold", help="Hold a turn out of every agent's search"))
+    hold.add_argument("ref")
+    hold.add_argument("--reason", default="held by the owner")
+    release = common(commands.add_parser("release", help="Release a held turn (by ref) or every turn an incident holds"))
+    release.add_argument("target")
+    return parser
+
+
+def _memory(args: argparse.Namespace) -> Any:
+    from atmem.memory import Memory
+
+    return Memory(args.db, auto_vectors=False)
+
+
+def _service(args: argparse.Namespace, memory: Any) -> Any:
+    from atmem.receipts.gateway import Recorder
+
+    from .api import HistoryService
+
+    recorder = Recorder()
+    recorder.agent = os.environ.get("ATMEM_AGENT_ID") or "cli"
+    return HistoryService(memory=memory, recorder=recorder)
+
+
+def _print(args: argparse.Namespace, value: Any, text: str) -> None:
+    if getattr(args, "json", False):
+        print(json.dumps(value, indent=2, ensure_ascii=False, default=str))
+    else:
+        print(text)
+
+
+def run(args: argparse.Namespace) -> int:
+    command = args.history_command
+    try:
+        if command in {"status", "enable", "disable", "exclude"}:
+            return _settings(args)
+        if command == "connect":
+            return _connect(args)
+        if command == "sync":
+            return _sync(args)
+        if command == "brief":
+            return _brief(args)
+        return _query(args)
+    except PermissionError as error:
+        print(f"Not allowed: {error}", file=sys.stderr)
+        return 2
+    except (LookupError, ValueError, OSError, RuntimeError) as error:
+        print(f"atmem history {command}: {error}", file=sys.stderr)
+        return 1
+
+
+def _settings(args: argparse.Namespace) -> int:
+    from .config import HistoryConfig
+    from .store import HistoryStore
+
+    config = HistoryConfig.load()
+    command = args.history_command
+    if command in {"enable", "disable"}:
+        for host in args.hosts:
+            config.set_consent(host, command == "enable")
+        config.save()
+        verb = "on" if command == "enable" else "off"
+        _print(args, {"hosts": args.hosts, "enabled": command == "enable"},
+               f"Session history {verb} for {', '.join(DISPLAY_NAMES.get(h, h) for h in args.hosts)}."
+               + (" Run `atmem history sync` to index now, or let `atmem mcp` do it in the background."
+                  if command == "enable" else " Existing index rows stay until `atmem history forget`."))
+        return 0
+    if command == "exclude":
+        lists = {"project": config.exclude_projects, "session": config.exclude_sessions, "path": config.exclude_paths}
+        if args.action == "list":
+            _print(args, lists, "\n".join(f"{kind}: {value}" for kind, values in lists.items() for value in values)
+                   or "Nothing excluded.")
+            return 0
+        kind = "project" if args.project else "session" if args.session else "path" if args.path else None
+        if kind is None:
+            raise ValueError("give --project, --session or --path")
+        value = getattr(args, kind)
+        if kind == "project":
+            value = os.path.abspath(os.path.expanduser(value)) if not any(c in value for c in "*?[") else value
+        target = lists[kind]
+        if args.action == "add" and value not in target:
+            target.append(value)
+        elif args.action == "remove" and value in target:
+            target.remove(value)
+        config.save()
+        _print(args, lists, f"{'Excluded' if args.action == 'add' else 'No longer excluded'}: {kind} {value}"
+               + ". The index catches up on the next sync.")
+        return 0
+    store = HistoryStore.open_default()
+    try:
+        status = store.status()
+    finally:
+        store.close()
+    status["consent"] = {host: config.hosts.get(host, {}) for host in config.hosts}
+    lines = []
+    for host in sorted(set(status["hosts"]) | set(config.hosts)):
+        info = status["hosts"].get(host, {})
+        state = "on" if config.consented(host) else "off" if config.decided(host) else "not set up"
+        lines.append(f"{DISPLAY_NAMES.get(host, host):12} {state:10} {info.get('sessions', 0)} sessions, "
+                     f"{info.get('turns', 0)} turns, last {info.get('last_turn') or '-'}")
+    lines.append(f"Held turns: {status['held_turns']}. Facts linked to turns: {status['linked_facts']}.")
+    if status["unknown_record_types"]:
+        lines.append("Record types this version does not read: "
+                     + ", ".join(f"{k} ({v})" for k, v in sorted(status["unknown_record_types"].items())))
+    lines.append(f"Index: {status['path']}")
+    _print(args, status, "\n".join(lines) if config.hosts else
+           "Session history is not set up. Run `atmem init` or `atmem history enable claude codex`.")
+    return 0
+
+
+def _connect(args: argparse.Namespace) -> int:
+    from . import connect
+
+    if args.restore:
+        report = connect.restore(args.host)
+        text = "\n".join(f"Restored {f.get('path', f['file'])} ({f.get('method', f.get('reason'))})"
+                         for f in report["files"])
+        if report.get("mcp"):
+            text += f"\nClaude Code MCP server: {report['mcp']['status']}"
+        _print(args, report, text)
+        return 0
+    if not args.apply:
+        report = connect.preview(args.host)
+        lines = [f"Preview for {DISPLAY_NAMES[args.host]} (nothing changed):"]
+        lines += [f"  {f['path']}: {'will change' if f['changes'] else 'already set up'}" for f in report["files"]]
+        if report.get("mcp"):
+            lines.append(f"  MCP server: {report['mcp']['command']}")
+        lines.append(f"Run `atmem history connect {args.host} --apply` to make the change; --restore undoes it.")
+        _print(args, report, "\n".join(lines))
+        return 0
+    report = connect.apply(args.host)
+    lines = [f"{DISPLAY_NAMES[args.host]} connected to session history."]
+    lines += [f"  {f['path']}: {'updated' if f['changed'] else 'already set up'}" for f in report["files"]]
+    if report.get("mcp"):
+        mcp = report["mcp"]
+        lines.append(f"  MCP server: {mcp['status']}" + (f" ({mcp.get('reason')})" if mcp.get("reason") else ""))
+        if mcp.get("manual"):
+            lines.append(f"  Add it yourself with: {mcp['manual']}")
+    lines.append(f"Undo with: atmem history connect {args.host} --restore")
+    _print(args, report, "\n".join(lines))
+    return 0
+
+
+def _sync(args: argparse.Namespace) -> int:
+    from .config import HistoryConfig
+    from .indexer import Indexer
+    from .store import HistoryStore
+
+    config = HistoryConfig.load()
+    if not config.consented_hosts():
+        print("Session history is not switched on. Run `atmem history enable claude codex` first.", file=sys.stderr)
+        return 2
+    store = HistoryStore.open_default()
+    memory_box: list[Any] = []
+
+    def open_memory() -> Any:
+        memory_box.append(_memory(args))
+        return memory_box[-1]
+
+    try:
+        report = Indexer(store, config, memory_factory=open_memory).sync(
+            hosts=[args.host] if args.host else None, full=args.full, budget_seconds=args.budget)
+    finally:
+        for memory in memory_box:
+            memory.close()
+        store.close()
+    if report.get("skipped"):
+        _print(args, report, f"Skipped: {report['reason']}.")
+        return 0
+    lines = []
+    for host, info in report["hosts"].items():
+        if "error" in info and "files" not in info:
+            lines.append(f"{DISPLAY_NAMES.get(host, host)}: {info['error']}")
+            continue
+        lines.append(f"{DISPLAY_NAMES.get(host, host)}: {info['files']} files, {info['changed']} changed, "
+                     f"{info['turns']} turns indexed, {info['facts']} facts, {info['held_on_arrival']} held on arrival"
+                     + (f", {info['removed']} removed" if info.get("removed") else ""))
+    if not report.get("complete", True):
+        lines.append("Stopped at the time budget; the next pass continues where this one stopped.")
+    _print(args, report, "\n".join(lines) or "Nothing to index.")
+    return 0
+
+
+def _brief(args: argparse.Namespace) -> int:
+    from . import brief
+    from .config import HistoryConfig
+
+    payload = brief.hook_input(sys.stdin) if args.format != "text" else {}
+    config = HistoryConfig.load()
+    host = args.host
+    if not config.consented_hosts() or (host and not config.consented(host)):
+        return 0
+    if args.sync and args.sync > 0:
+        from .indexer import Indexer
+        from .store import HistoryStore
+
+        store = HistoryStore.open_default()
+        try:
+            Indexer(store, config).sync(hosts=[host] if host else None, budget_seconds=args.sync)
+        except (OSError, ValueError, RuntimeError):
+            pass
+        finally:
+            store.close()
+    memory = _memory(args)
+    service = _service(args, memory)
+    try:
+        text = brief.compose(service, host=host, cwd=args.cwd or payload.get("cwd") or os.getcwd(),
+                             session_id=payload.get("session_id"), source=payload.get("source"))
+    finally:
+        service.recorder.finish()
+        service.close()
+        memory.close()
+    out = brief.render(text, args.format)
+    if out:
+        print(out)
+    return 0
+
+
+def _query(args: argparse.Namespace) -> int:
+    command = args.history_command
+    if command == "forget":
+        from .store import HistoryStore
+
+        store = HistoryStore.open_default()
+        try:
+            result = store.forget(host=args.host, session=args.session, everything=args.all)
+        finally:
+            store.close()
+        _print(args, result, f"Removed {result['sessions']} sessions and {result['turns']} turns from the index. "
+               "Your session files were not touched.")
+        return 0
+    memory = _memory(args)
+    service = _service(args, memory)
+    try:
+        if command == "search":
+            result = service.search(" ".join(args.query), host=args.host, project=args.project, kind=args.kind,
+                                    since=args.since, file=args.file, limit=args.limit)
+            lines = []
+            for hit in result["results"]:
+                lines.append(f"{hit['ref']}  {hit['kind']}  {(hit['ts'] or '')[:16]}  {hit['project'] or ''}")
+                lines.append(f"    {hit['snippet']}")
+            _print(args, result, "\n".join(lines) or "No matching turns.")
+        elif command == "read":
+            result = service.read(args.ref, before=args.before, after=args.after, full=args.full)
+            session = result["session"]
+            lines = [f"{session['host']} session {session['session']}  {session.get('title') or ''}  "
+                     f"{session.get('project') or ''}"]
+            for turn in result["turns"]:
+                marker = ">" if turn["target"] else " "
+                label = turn["kind"] + (f" {turn['tool_name']}" if turn["tool_name"] else "")
+                text = "[held by an incident]" if turn["held"] else turn["text"]
+                lines.append(f"{marker} {turn['ref']}  {label}  {(turn['ts'] or '')[:19]}\n    "
+                             + text.replace("\n", "\n    "))
+            _print(args, result, "\n".join(lines))
+        elif command == "sessions":
+            result = service.sessions(host=args.host, project=args.project, since=args.since, limit=args.limit)
+            lines = [f"{s['ref']}  {(s['ended_at'] or s['started_at'] or '')[:16]}  {s['turns']:5d} turns  "
+                     f"{s['title'] or ''}  {s['project'] or ''}" for s in result["sessions"]]
+            _print(args, result, "\n".join(lines) or "No sessions indexed yet.")
+        elif command == "hold":
+            import uuid
+
+            target = service.store.resolve_ref(args.ref)
+            incident = "hold_" + uuid.uuid4().hex[:12]
+            with service.store.transaction():
+                service.store.hold([target["turn_id"]], incident, actor="owner", reason=args.reason)
+            result = {"turn_id": target["turn_id"], "incident": incident}
+            _print(args, result, f"Held {args.ref} out of every agent's search. Undo with: "
+                                 f"atmem history release {incident}")
+        elif command == "release":
+            store = service.store
+            with store.transaction():
+                if args.target.startswith("ht_") or args.target.count(":") >= 2:
+                    target = store.resolve_ref(args.target)
+                    released = store.db.execute("DELETE FROM history_holds WHERE turn_id=?",
+                                                (target["turn_id"],)).rowcount
+                else:
+                    released = len(store.release(args.target))
+            result = {"released": released}
+            _print(args, result, f"Released {released} hold(s).")
+        else:  # pragma: no cover - argparse restricts commands
+            raise ValueError(command)
+    finally:
+        service.recorder.finish()
+        service.close()
+        memory.close()
+    return 0

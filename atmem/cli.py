@@ -416,16 +416,19 @@ def _run_incident(args) -> int:
         with ExitStack() as stack:
             memory = Memory(db, auto_vectors=False)
             stack.callback(memory.close)
+            history = respond.open_history()
+            if history is not None:
+                stack.callback(history.close)
             if args.incident_command == "release":
-                report = respond.release(memory, args.subject, args.incident_id)
+                report = respond.release(memory, args.subject, args.incident_id, history=history)
             else:
                 _, binding = cloud.connection()
                 journal = Journal(db, workspace=binding.get("workspaceId"))
                 stack.callback(journal.db.close)
                 report = respond.open_incident(
                     memory, journal, args.subject, record=args.record, text=args.text, source=args.source,
-                    contain=args.contain, hold_exposed=args.hold_exposed,
-                    freeze=False if args.no_freeze else (True if args.freeze else None))
+                    turn=args.turn, contain=args.contain, hold_exposed=args.hold_exposed,
+                    freeze=False if args.no_freeze else (True if args.freeze else None), history=history)
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         print(json.dumps({"message": str(error)}) if args.json else f"Incident failed: {error}", file=sys.stderr)
         return 1
@@ -441,7 +444,7 @@ def _user_home() -> Path:
 
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
-    "search", "list", "forget", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+    "search", "list", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
 )
 
 
@@ -643,6 +646,13 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
         help="Select the next onboarding path; Code remains disabled until explicitly configured and enabled",
     )
     init_parser.add_argument("--port", type=int, default=None)
+    init_parser.add_argument(
+        "--history", choices=("yes", "no"), default=None,
+        help="Index Claude Code and Codex session history read-only and let them search it "
+             "(asked per host when interactive; required to set it up non-interactively)",
+    )
+    init_parser.add_argument("--no-history-connect", action="store_true",
+                             help="With --history yes, do not add the MCP server and hooks to the hosts")
     init_parser.add_argument("--with-atflows", action="store_true", help="Explicitly start the optional installed AtFlows companion; excluded from agent-first memory setup")
     init_parser.add_argument(
         "--no-open",
@@ -2052,6 +2062,8 @@ or input errors.""",
 
     from atmem.receipts.arguments import add_commands as add_receipts
     add_receipts(subparsers, DEFAULT_MCP_DB)
+    from atmem.history.cli import add_commands as add_history
+    add_history(subparsers, DEFAULT_MCP_DB)
     incident_parser = subparsers.add_parser(
         "incident", help="Find what a poisoned memory reached and hold it out of retrieval",
         description="Start from a memory (by id, text or source reference), follow Context Receipts to every agent and "
@@ -2062,6 +2074,7 @@ or input errors.""",
     clue.add_argument("--record", help="Memory record id")
     clue.add_argument("--text", help="Text the poisoned memory contains")
     clue.add_argument("--source", help="Source reference, e.g. email:x@example.com; end with * to match a prefix")
+    clue.add_argument("--turn", help="A session-history turn (ref such as codex:1a2b3c4d:12, or ht_ id)")
     incident_open.add_argument("--contain", action="store_true", help="Hold the matched memories and notes that carry them")
     incident_open.add_argument("--hold-exposed", action="store_true",
                                help="With --contain, also hold notes written after exposure that share no wording")
@@ -2080,6 +2093,9 @@ or input errors.""",
     args = parser.parse_args()
     if args.command == "incident":
         raise SystemExit(_run_incident(args))
+    if args.command == "history":
+        from atmem.history.cli import run as run_history
+        raise SystemExit(run_history(args))
     if args.command == "trace":
         # Preserve the documented DATABASE [CLUE] --subject evidence-trail form.
         legacy = (args.db is None and args.subject and not (args.quarantine or args.cloud or args.include_source or args.json)
@@ -2420,12 +2436,23 @@ or input errors.""",
         from atmem.mcp import MCPServer
 
         memory = Memory(args.db, retain_query_text=args.retain_query_text)
-        MCPServer(
+        server = MCPServer(
             memory,
             default_subject=args.subject,
             checkpoints_path=args.checkpoints,
             tool_set=args.tools,
-        ).serve()
+        )
+        indexer = None
+        if not str(args.db).startswith(("postgresql://", "postgres://")):
+            # Session history indexes in the background only after the user said yes to a host.
+            from atmem.history.indexer import start_background
+
+            indexer = start_background(db_path=args.db)
+        try:
+            server.serve()
+        finally:
+            if indexer is not None:
+                indexer.stop()
         return
 
     memory = Memory(args.path)
@@ -5129,6 +5156,39 @@ def _run_household(args: argparse.Namespace) -> None:
     print(f"  Encrypted   {'yes' if status['encrypted_header'] else 'not verified'}")
 
 
+def _init_history(args: argparse.Namespace) -> dict[str, Any]:
+    """Session history consent: asked per detected host, or taken from --history yes|no."""
+    from atmem.history.connect import setup_history
+
+    interactive = not args.json and sys.stdin.isatty() and getattr(args, "history", None) is None
+    if interactive:
+        print("\nSession history")
+    try:
+        return setup_history(getattr(args, "history", None), interactive=interactive,
+                             connect=not getattr(args, "no_history_connect", False))
+    except (OSError, ValueError, RuntimeError) as error:
+        return {"error": str(error)}
+
+
+def _print_init_history(history: dict[str, Any]) -> None:
+    from atmem.history.adapters import DISPLAY_NAMES
+
+    if history.get("error"):
+        print(f"\nSession history: {history['error']}")
+        return
+    if history.get("note"):
+        print(f"\nSession history: {history['note']}")
+        return
+    print("\nSession history")
+    for host in history.get("enabled", []):
+        connected = history.get("connected", {}).get(host, {})
+        tail = (" connected; it can search its past sessions now" if connected.get("applied")
+                else " (connect later with `atmem history connect " + host + " --apply`)" if host in {"claude", "codex"} else "")
+        print(f"  {DISPLAY_NAMES.get(host, host):18} on{tail}")
+    for host in history.get("declined", []):
+        print(f"  {DISPLAY_NAMES.get(host, host):18} off")
+
+
 def _run_identity_init(args: argparse.Namespace) -> None:
     from atmem.control.atbot_service import AtBotServiceManager
     from atmem.dashboard_daemon import _open_default_browser, manage_dashboard_daemon
@@ -5174,9 +5234,11 @@ def _run_identity_init(args: argparse.Namespace) -> None:
             "next_action": "atmem code setup --project . --host codex",
             "note": "Preview the target host, then configure and enable it explicitly; no hook was installed by init.",
         }
+    report["history"] = _init_history(args)
     if args.json:
         _print(report)
         return
+    _print_init_history(report["history"])
     print("\nLocal dashboards")
     print(f"  AtMem              {daemon.get('url') if daemon.get('running') else 'not running'}")
     if flows.get("requested"):
