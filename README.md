@@ -111,6 +111,7 @@ Everything outside the three core jobs is opt-in:
 - [Full guide](docs/guide.md): every command, integration and option
 - [Integration guide and MCP tools](docs/integration-guide.md)
 - [Context Receipts](docs/website/context-receipts.md)
+- [Every release and what it brings](docs/releases/README.md)
 - [2.7.0 release notes](docs/releases/v2.7.0.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)
 
