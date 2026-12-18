@@ -223,3 +223,59 @@ def test_time_budget_stops_early_and_resumes(hist, budget):
     assert report["complete"] is False
     indexer.sync()
     assert len(turns(indexer.store)) == 29
+
+
+def test_mcp_background_indexer_follows_new_turns(hist):
+    import time
+
+    from atmem.history.indexer import BackgroundIndexer, start_background
+
+    assert start_background() is None  # no consent, no thread
+    hist.consent("claude")
+    worker = BackgroundIndexer(db_path=hist.root / "m.db", interval=0.1).start()
+    try:
+        store = HistoryStore.open_default()
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and len(turns(store)) < 15:
+            time.sleep(0.1)
+        assert len(turns(store)) == 15
+        hist.write(hist.claude_file, [hist.user("a live prompt about the sandpiper")])
+        while time.monotonic() < deadline and not [t for t in turns(store) if "sandpiper" in t["content"]]:
+            time.sleep(0.1)
+        assert [t for t in turns(store) if "sandpiper" in t["content"]]
+        # While it runs, a one-off sync from another process skips instead of competing.
+        assert hist.indexer().sync()["skipped"] is True
+        store.close()
+    finally:
+        worker.stop()
+    assert worker.passes >= 2 and not worker.thread.is_alive()
+
+
+def test_index_is_owner_only_and_encrypted_with_the_household(hist, monkeypatch):
+    import stat
+
+    pytest.importorskip("sqlcipher3")
+    from atmem.core.storage import HouseholdPolicy
+
+    hist.consent("claude")
+    database = hist.root / "home" / "memory" / "memories.db"
+    database.parent.mkdir(parents=True, exist_ok=True)
+    HouseholdPolicy(str(database), database.parent / (database.name + ".encryption.json"), None, "encrypted", "file",
+                    "key-1", "salt-1").write()
+    monkeypatch.setenv("ATMEM_DB_KEY", "ab" * 32)
+    store = HistoryStore.open_default()
+    hist.indexer(store=store).sync()
+    assert len(turns(store)) == 15
+    store.close()
+    raw = store.path.read_bytes()
+    assert not raw.startswith(b"SQLite format 3") and b"falcon" not in raw
+    if os.name != "nt":
+        assert stat.S_IMODE(store.path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(store.path.parent.stat().st_mode) == 0o700
+    else:
+        from atmem.private_paths import private_path
+
+        assert private_path(store.path)
+    reopened = HistoryStore.open_default()
+    assert len(turns(reopened)) == 15
+    reopened.close()
