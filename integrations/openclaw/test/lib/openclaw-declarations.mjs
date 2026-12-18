@@ -63,7 +63,8 @@ export function ensureDeclarations(version = pinnedVersion()) {
     if (actual !== expected) throw new Error(`openclaw@${version} tarball integrity mismatch`);
     const extracted = path.join(work, "x");
     mkdirSync(extracted);
-    execFileSync("tar", ["-xzf", archive, "-C", extracted]);
+    // Relative paths: GNU tar (e.g. Git Bash on Windows) reads "C:\..." as a remote host.
+    execFileSync("tar", ["-xzf", path.basename(archive), "-C", "x"], { cwd: work });
     rmSync(root, { recursive: true, force: true });
     mkdirSync(target, { recursive: true });
     copyDeclarations(path.join(extracted, "package"), target);
