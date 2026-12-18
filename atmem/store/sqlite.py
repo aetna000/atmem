@@ -43,6 +43,9 @@ class SQLiteStore:
             self._household_lock.close()
             raise
         self._conn.row_factory = row_factory_for(self.policy)
+        from atmem.filters import register_sql_functions
+
+        register_sql_functions(self._conn)
         self._receipt_memory = None
         self._transaction_depth = 0
         self._fts_enabled = False
@@ -4102,19 +4105,68 @@ class SQLiteStore:
         subject_id: str,
         *,
         statuses: tuple[str, ...] | None = ("active",),
+        filters: dict[str, Any] | None = None,
+        unexpired_at: str | None = None,
     ) -> list[dict[str, Any]]:
+        """List a subject's records, optionally filtered and TTL-bounded.
+
+        ``filters`` uses the Mem0-compatible grammar in :mod:`atmem.filters`;
+        ``unexpired_at`` (an ISO timestamp) hides records whose ``expires_at``
+        is at or before it.
+        """
         params: list[Any] = [subject_id]
         status_clause = ""
         if statuses is not None:
             status_clause = f"AND status IN ({','.join('?' for _ in statuses)})"
             params.extend(statuses)
+        extra_clause, extra_params = _record_visibility_clause(filters, unexpired_at)
+        params.extend(extra_params)
         rows = self._conn.execute(
             f"""
             SELECT * FROM records
-            WHERE subject_id = ? {status_clause}
+            WHERE subject_id = ? {status_clause} {extra_clause}
             ORDER BY created_at ASC, id ASC
             """,
             params,
+        ).fetchall()
+        return [_record_from_row(row) for row in rows]
+
+    def find_record(self, record_id: str) -> dict[str, Any] | None:
+        """Look up one record by id across subjects (ids are globally unique)."""
+        row = self._conn.execute(
+            "SELECT * FROM records WHERE id = ?", (record_id,)
+        ).fetchone()
+        return _record_from_row(row) if row else None
+
+    def record_subject_ids(self) -> list[str]:
+        """Subjects that own at least one non-tombstoned record."""
+        rows = self._conn.execute(
+            "SELECT DISTINCT subject_id FROM records WHERE status != 'tombstoned' "
+            "ORDER BY subject_id"
+        ).fetchall()
+        return [str(row["subject_id"]) for row in rows]
+
+    def records_superseded_by(self, subject_id: str, record_id: str) -> list[dict[str, Any]]:
+        """Earlier versions whose lifecycle names ``record_id`` as their successor."""
+        rows = self._conn.execute(
+            "SELECT * FROM records WHERE subject_id = ? AND instr(raw, ?) > 0",
+            (subject_id, record_id),
+        ).fetchall()
+        records = [_record_from_row(row) for row in rows]
+        return [
+            record for record in records
+            if (record.get("raw") or {}).get("superseded_by_id") == record_id
+        ]
+
+    def records_superseding(self, subject_id: str, record_id: str) -> list[dict[str, Any]]:
+        """Records that name ``record_id`` as the version they replaced."""
+        rows = self._conn.execute(
+            """
+            SELECT * FROM records
+            WHERE subject_id = ? AND supersedes_id = ?
+            ORDER BY created_at ASC, id ASC
+            """,
+            (subject_id, record_id),
         ).fetchall()
         return [_record_from_row(row) for row in rows]
 
@@ -4136,8 +4188,17 @@ class SQLiteStore:
         terms: list[str],
         *,
         limit: int = 200,
+        filters: dict[str, Any] | None = None,
+        unexpired_at: str | None = None,
+        nominate_terms: list[str] | None = None,
     ) -> tuple[list[dict[str, Any]], dict[str, float]]:
         """Bound recall work to FTS, keyed-fact, and recent active candidates.
+
+        ``filters`` and ``unexpired_at`` are applied inside every candidate
+        query, before the candidate cap, so a narrow filter never loses a
+        matching record to unrelated ones. ``nominate_terms`` (for example
+        paraphrase expansions) may add FTS candidates without contributing to
+        the returned relevance scores.
 
         ``records_fts`` indexes human-readable content, while ``fact_key`` is
         deliberately kept as structured metadata.  A query such as "use my
@@ -4145,18 +4206,36 @@ class SQLiteStore:
         phrased as "45 years old" and other query words produce FTS matches.
         """
         limit = max(1, min(int(limit), 2000))
-        scores = self.fts_match_scores(subject_id, terms, limit=limit)
+        extra_clause, extra_params = _record_visibility_clause(filters, unexpired_at)
+        # A filter can discard many top FTS hits; rank the whole subject then.
+        fts_limit = None if filters else limit
+        scores = self.fts_match_scores(subject_id, terms, limit=fts_limit)
         matched_ids = list(scores)
+        if nominate_terms:
+            known_terms = set(terms)
+            extra_terms = [term for term in nominate_terms if term not in known_terms]
+            nominated = self.fts_match_scores(subject_id, extra_terms, limit=limit)
+            matched_ids.extend(
+                record_id for record_id in nominated if record_id not in scores
+            )
         rows: list[sqlite3.Row] = []
-        if matched_ids:
-            placeholders = ",".join("?" for _ in matched_ids)
+        for start in range(0, len(matched_ids), 500):
+            chunk = matched_ids[start : start + 500]
+            placeholders = ",".join("?" for _ in chunk)
             rows.extend(
                 self._conn.execute(
                     f"SELECT * FROM records WHERE subject_id = ? AND status = 'active' "
-                    f"AND id IN ({placeholders})",
-                    (subject_id, *matched_ids),
+                    f"AND id IN ({placeholders}) {extra_clause}",
+                    (subject_id, *chunk, *extra_params),
                 ).fetchall()
             )
+        if len(rows) > limit:
+            order = {record_id: index for index, record_id in enumerate(matched_ids)}
+            rows.sort(key=lambda row: order.get(str(row["id"]), len(order)))
+            del rows[limit:]
+        if extra_clause or len(rows) != len(scores):
+            kept = {str(row["id"]) for row in rows}
+            scores = {key: value for key, value in scores.items() if key in kept}
         seen = {str(row["id"]) for row in rows}
         normalized_terms = {
             term.strip().lower() for term in terms if term.strip()
@@ -4167,9 +4246,10 @@ class SQLiteStore:
                 SELECT * FROM records
                 WHERE subject_id = ? AND status = 'active'
                   AND fact_key IS NOT NULL AND fact_key != ''
+                  {extra_clause}
                 ORDER BY created_at DESC, id DESC
-                """,
-                (subject_id,),
+                """.format(extra_clause=extra_clause),
+                (subject_id, *extra_params),
             ).fetchall()
             keyed_ids: set[str] = set()
             for row in keyed:
@@ -4203,11 +4283,11 @@ class SQLiteStore:
             recent = self._conn.execute(
                 """
                 SELECT * FROM records
-                WHERE subject_id = ? AND status = 'active'
+                WHERE subject_id = ? AND status = 'active' {extra_clause}
                 ORDER BY created_at DESC, id DESC
                 LIMIT ?
-                """,
-                (subject_id, limit + len(seen)),
+                """.format(extra_clause=extra_clause),
+                (subject_id, *extra_params, limit + len(seen)),
             ).fetchall()
             for row in recent:
                 if str(row["id"]) not in seen:
@@ -7639,6 +7719,26 @@ def _session_binding_from_row(row: Any) -> dict[str, Any]:
     value = dict(row)
     value["evidence"] = _load_json(value.get("evidence"), [])
     return value
+
+
+def _record_visibility_clause(
+    filters: dict[str, Any] | None, unexpired_at: str | None
+) -> tuple[str, list[Any]]:
+    """SQL (prefixed with AND) for caller filters and TTL expiry on records."""
+    from atmem.filters import SQL_FILTER_CLAUSE, SQL_UNEXPIRED_CLAUSE, filters_json
+
+    clauses: list[str] = []
+    params: list[Any] = []
+    if unexpired_at:
+        clauses.append(SQL_UNEXPIRED_CLAUSE)
+        params.append(unexpired_at)
+    encoded = filters_json(filters)
+    if encoded:
+        clauses.append(SQL_FILTER_CLAUSE)
+        params.append(encoded)
+    if not clauses:
+        return "", []
+    return "AND " + " AND ".join(clauses), params
 
 
 def utc_now() -> str:

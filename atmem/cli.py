@@ -33,13 +33,12 @@ _CLI_HOME = _selected_home_from_argv(sys.argv[1:])
 if _CLI_HOME:
     os.environ["ATMEM_HOME"] = _CLI_HOME
 
-from atmem.memory import Memory
+from atmem.memory import Memory, default_database_path
 from atmem.home import HomeService
 from atmem.home.layout import compatible_home_path
 
-DEFAULT_MCP_DB = os.environ.get(
-    "ATMEM_DB", str(compatible_home_path("memory/memories.db", "memories.db"))
-)
+# One default store for `Memory()`, `atmem mcp` and the dashboard.
+DEFAULT_MCP_DB = str(default_database_path())
 
 
 def _installed_version() -> str:
@@ -436,9 +435,28 @@ def _run_incident(args) -> int:
 
 
 CORE_COMMANDS = (
-    "setup", "connect", "login", "mcp", "remember", "recall", "search", "forget",
-    "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+    "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
+    "search", "list", "forget", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
 )
+
+
+def _json_object_argument(value: str) -> dict[str, Any]:
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise argparse.ArgumentTypeError(f"not valid JSON: {exc.msg}") from exc
+    if not isinstance(parsed, dict):
+        raise argparse.ArgumentTypeError("expected a JSON object")
+    return parsed
+
+
+def _add_record_filter_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--filters", type=_json_object_argument, default=None,
+        help='Mem0-style JSON filters, e.g. \'{"category": "food", "priority": {"gte": 2}}\'',
+    )
+    command.add_argument("--agent-id", default=None, help="Only memories of this agent")
+    command.add_argument("--run-id", default=None, help="Only memories from this run/session")
 
 
 def _focus_help(parser: argparse.ArgumentParser, subparsers: Any) -> None:
@@ -1051,6 +1069,22 @@ External evaluation:
         default=None,
         help="Override source classification (user_message, webpage, tool_output)",
     )
+    remember_parser.add_argument(
+        "--metadata", type=_json_object_argument, default=None,
+        help='JSON object stored with the memory, e.g. \'{"category": "food"}\'',
+    )
+    remember_parser.add_argument("--agent-id", default=None, help="Agent that owns the memory")
+    remember_parser.add_argument(
+        "--run-id", default=None, help="Run/session id (same as --session)"
+    )
+    remember_parser.add_argument(
+        "--expires-at", default=None,
+        help="ISO-8601 time or YYYY-MM-DD date after which the memory is hidden",
+    )
+    remember_parser.add_argument(
+        "--no-infer", action="store_true",
+        help="Store the message verbatim instead of extracting facts",
+    )
 
     observe_parser = subparsers.add_parser(
         "observe",
@@ -1078,6 +1112,7 @@ External evaluation:
     recall_parser.add_argument(
         "--graph", action="store_true", help="Blend bounded graph seed-and-spread recall"
     )
+    _add_record_filter_arguments(recall_parser)
 
     graph_backfill_parser = subparsers.add_parser(
         "graph-backfill", help="Build the derived graph index from canonical records"
@@ -1513,6 +1548,7 @@ or input errors.""",
     list_parser.add_argument(
         "--all", action="store_true", help="Include superseded/quarantined/tombstoned"
     )
+    _add_record_filter_arguments(list_parser)
 
     memories_parser = subparsers.add_parser(
         "memories", help="Browse and search a user's memories without recording a recall"
@@ -2396,6 +2432,11 @@ or input errors.""",
             session_id=args.session,
             turn_id=args.turn,
             source_type=args.source_type,
+            metadata=args.metadata,
+            agent_id=args.agent_id,
+            run_id=args.run_id,
+            expires_at=args.expires_at,
+            infer=not args.no_infer,
         )
         _print(result)
     elif args.command == "observe":
@@ -2426,6 +2467,9 @@ or input errors.""",
                 limit=args.limit,
                 min_score=args.min_score,
                 use_graph=args.graph,
+                filters=args.filters,
+                agent_id=args.agent_id,
+                run_id=args.run_id,
             )
         )
     elif args.command == "graph-backfill":
@@ -2466,7 +2510,15 @@ or input errors.""",
         memory.optimize()
         _print({"optimized": True})
     elif args.command == "list":
-        _print(memory.list(args.subject_id, include_inactive=args.all))
+        _print(
+            memory.list(
+                args.subject_id,
+                include_inactive=args.all,
+                filters=args.filters,
+                agent_id=args.agent_id,
+                run_id=args.run_id,
+            )
+        )
     elif args.command == "memories":
         from atmem.investigate import format_memories, search_evidence
 

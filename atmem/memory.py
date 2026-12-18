@@ -9,19 +9,28 @@ import os
 import re
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator, TypeVar
 import uuid
+from urllib.parse import urlparse
 
 from atmem.core.canonical import canonical_json, sha256_hex
 from atmem.core.storage import HouseholdPolicy
+from atmem.filters import (
+    matches as _filter_matches,
+    normalize_filters,
+    record_view as _filter_record_view,
+    scope_filter,
+)
+from atmem.mem0_compat import Mem0CompatibleAPI
 from atmem.core.policy import (
     TRUST_TIER_UNTRUSTED,
     classify_source,
     find_duplicate,
     forget_needle,
     initial_status,
+    is_forget_request,
     normalize_content,
     trust_tier_for_source,
 )
@@ -37,6 +46,13 @@ from atmem.retrieve import (
     token_overlap_components,
 )
 from atmem.retrieve.rank import RECENCY_WEIGHT, TEXT_WEIGHT, TRUST_WEIGHT, decide_retrieval
+from atmem.retrieve.paraphrase import (
+    PARAPHRASE_VERSION,
+    content_terms as _paraphrase_terms,
+    expansion_terms as _paraphrase_expansions,
+    paraphrase_score,
+    topic_tokens as _topic_tokens,
+)
 from atmem.store import SQLiteStore
 from atmem.store.sqlite import utc_now
 
@@ -56,9 +72,154 @@ _VECTOR_MUTATIONS = {
     "correct_record",
     "forget",
     "forget_record",
+    "forget_records",
     "promote",
     "reject",
 }
+
+
+_SEMANTIC_FLOOR = 0.4
+_SEMANTIC_SPAN = 0.45
+_MAX_METADATA_BYTES = 16_384
+_MAX_VERBATIM_CHARS = 8_000
+_AGENT_ID_RE = re.compile(r"[^\x00-\x1f\x7f]{1,256}")
+_QUESTION_RE = re.compile(
+    r"^\s*(?:am|are|is|do|does|did|can|could|should|would|will|what|which|who|"
+    r"whom|whose|where|when|why|how)\b",
+    re.I,
+)
+# A message that opens with one of these is a task for the assistant, not a
+# statement about the user or their world ("Write a haiku", "Please fix it").
+_REQUEST_RE = re.compile(
+    r"^\s*(?:please|pls|help|write|fix|refactor|explain|show|create|make|give|"
+    r"tell|find|list|summari[sz]e|translate|generate|run|open|check|draft|review|"
+    r"rewrite|implement|debug|compute|calculate|search|look\s+up|describe|"
+    r"compare|convert|send|book|order|let'?s)\b",
+    re.I,
+)
+_ACKNOWLEDGEMENTS = frozenset(
+    """
+    ok okay k kk thanks thank thx ty cheers yes yeah yep yup no nope nah sure
+    cool great nice awesome perfect fine good hi hello hey bye goodbye lol
+    haha hmm hm wow oh ah right alright noted got
+    """.split()
+)
+
+
+def _now() -> datetime:
+    """Current UTC time; a single seam so TTL behaviour is testable."""
+    return datetime.now(timezone.utc)
+
+
+def _now_iso() -> str:
+    return _now().isoformat(timespec="microseconds")
+
+
+def default_database_path() -> Path:
+    """The database `Memory()` opens by default: ``$ATMEM_DB`` or AtMem Home.
+
+    This is the same file `atmem mcp` uses, so Python code, the CLI, the MCP
+    server and the dashboard all see one memory store unless told otherwise.
+    """
+    configured = os.environ.get("ATMEM_DB")
+    if configured:
+        return Path(configured).expanduser()
+    from atmem.home.layout import compatible_home_path
+
+    return compatible_home_path("memory/memories.db", "memories.db")
+
+
+def _normalize_expiry(expires_at: Any, expiration_date: Any) -> str | None:
+    """Return a canonical UTC ISO timestamp for a TTL, or None.
+
+    Accepts a timezone-aware or naive (UTC) ``datetime``, a ``date`` or a
+    ``YYYY-MM-DD`` string (the memory stays valid through that whole UTC
+    day, like Mem0's ``expiration_date``), an ISO-8601 string, or a
+    ``timedelta`` relative to now.
+    """
+    if expires_at is not None and expiration_date is not None and expires_at != expiration_date:
+        raise ValueError("give expires_at or expiration_date, not both")
+    value = expires_at if expires_at is not None else expiration_date
+    if value is None or value == "":
+        return None
+    now = _now()
+    if isinstance(value, timedelta):
+        moment = now + value
+    elif isinstance(value, datetime):
+        moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    elif isinstance(value, date):
+        moment = datetime.combine(value + timedelta(days=1), datetime.min.time(), timezone.utc)
+    elif isinstance(value, str):
+        text = value.strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            day = date.fromisoformat(text)
+            moment = datetime.combine(day + timedelta(days=1), datetime.min.time(), timezone.utc)
+        else:
+            try:
+                moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError(f"expires_at is not an ISO-8601 date or time: {value!r}") from exc
+            if moment.tzinfo is None:
+                moment = moment.replace(tzinfo=timezone.utc)
+    else:
+        raise ValueError("expires_at must be a datetime, date, timedelta or ISO-8601 string")
+    if moment <= now:
+        raise ValueError("expires_at must be in the future")
+    return moment.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _normalize_metadata(metadata: Any) -> dict[str, Any] | None:
+    if metadata is None:
+        return None
+    if not isinstance(metadata, dict):
+        raise ValueError("metadata must be a JSON object")
+    if not metadata:
+        return None
+    if any(not isinstance(key, str) or not key for key in metadata):
+        raise ValueError("metadata keys must be non-empty strings")
+    try:
+        encoded = canonical_json(metadata)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("metadata must be JSON-serializable") from exc
+    if len(encoded.encode("utf-8")) > _MAX_METADATA_BYTES:
+        raise ValueError("metadata exceeds 16 KiB")
+    return json.loads(encoded)
+
+
+def _normalize_agent_id(agent_id: Any) -> str | None:
+    if agent_id is None or agent_id == "":
+        return None
+    if not isinstance(agent_id, str) or not _AGENT_ID_RE.fullmatch(agent_id):
+        raise ValueError("agent_id must be 1-256 printable characters")
+    return agent_id
+
+
+def _verbatim_skip_reason(text: str) -> str | None:
+    """Why ordinary user text should not become a verbatim memory, or None."""
+    stripped = text.strip()
+    if not stripped:
+        return "empty_message"
+    if is_forget_request(stripped):
+        return "forget_request"
+    if stripped.endswith("?") or _QUESTION_RE.match(stripped):
+        return "question_not_stored"
+    if _REQUEST_RE.match(stripped):
+        return "request_not_stored"
+    terms = [
+        term for term in _paraphrase_terms(stripped)
+        if term not in _ACKNOWLEDGEMENTS
+    ]
+    words = re.findall(r"[^\W_]+", stripped.lower())
+    if not terms or all(word in _ACKNOWLEDGEMENTS for word in words):
+        return "no_memorable_content"
+    if len(stripped) > _MAX_VERBATIM_CHARS:
+        return "too_long_for_verbatim_memory"
+    return None
+
+
+def _semantic_relevance(similarity: float) -> float:
+    """Map raw cosine similarity onto AtMem's absolute ``[0, 1]`` relevance."""
+    return round(max(0.0, min(1.0, (similarity - _SEMANTIC_FLOOR) / _SEMANTIC_SPAN)), 6)
 
 
 def _screenable_metadata(value: Any) -> Iterator[str]:
@@ -163,7 +324,7 @@ def _atomic(method: Callable[..., _T]) -> Callable[..., _T]:
     return wrapped
 
 
-class Memory:
+class Memory(Mem0CompatibleAPI):
     """Embedded auditable memory engine.
 
     Core extraction stays deterministic. A trusted host may instead submit an
@@ -180,11 +341,16 @@ class Memory:
     - every mutation and every recall lands in the hash-linked audit log,
     - the audit plane stores digests and structural metadata, never message
       text, fact values, or query text (unless `retain_query_text=True`).
+
+    ``Memory()`` with no path opens the default AtMem Home database (the same
+    file as ``atmem mcp``); pass ``":memory:"`` for an ephemeral store. The
+    class also exposes the Mem0-compatible ``add/search/get/get_all/update/
+    delete/delete_all/history/reset`` API (see :mod:`atmem.mem0_compat`).
     """
 
     def __init__(
         self,
-        path: str | Path = ":memory:",
+        path: str | Path | None = None,
         *,
         retain_query_text: bool = False,
         graph_recall: bool = False,
@@ -193,7 +359,27 @@ class Memory:
         auto_vectors: bool = True,
         review_authorities: tuple[dict[str, Any], ...] = (),
         allow_insecure_typed_development: bool = False,
+        extractor: str | None = None,
+        llm_extractor: Any = None,
     ) -> None:
+        if path is None:
+            path = default_database_path()
+        selected_extractor = (
+            extractor
+            if extractor is not None
+            else (os.environ.get("ATMEM_EXTRACTOR") or "rules")
+        ).strip().lower()
+        if selected_extractor not in {"rules", "llm"}:
+            raise ValueError("extractor must be 'rules' or 'llm'")
+        self.extractor = selected_extractor
+        self._llm_extractor = None
+        if selected_extractor == "llm" or llm_extractor is not None:
+            from atmem.extract.llm import LLMExtractor
+
+            # Explicit opt-in only: memory text leaves the machine solely when
+            # the caller chose the LLM extractor and configured its endpoint.
+            self._llm_extractor = llm_extractor or LLMExtractor.from_environment()
+            self.extractor = "llm"
         self.policy = policy or HouseholdPolicy.load(path)
         self.store = SQLiteStore(path, policy=self.policy)
         self.graph = GraphIndex(self.store)
@@ -3206,12 +3392,52 @@ class Memory:
         interpreted_fact: str | None = None,
         interpreted_fact_key: str | None = None,
         source_ref: str | None = None,
+        metadata: dict[str, Any] | None = None,
+        agent_id: str | None = None,
+        run_id: str | None = None,
+        expires_at: Any = None,
+        expiration_date: Any = None,
+        infer: bool = True,
+        _interpreted_facts: list[tuple[str, str | None]] | None = None,
     ) -> dict[str, Any]:
+        """Admit one message (or explicit ``fact``) into memory.
+
+        Every result states what happened in ``outcome`` (``stored``,
+        ``updated``, ``quarantined``, ``duplicate``, ``skipped`` or
+        ``refused``) with a machine-readable ``reason`` and the ``extraction``
+        path used. Rule-extracted facts supersede by fact slot. Trusted
+        statements the rules do not recognise are stored verbatim
+        (``extraction="verbatim"``) instead of being dropped; questions,
+        forget requests and bare acknowledgements are skipped with a reason.
+        ``infer=False`` stores the text verbatim without extraction (Mem0
+        semantics). ``metadata``, ``agent_id``, ``run_id`` (an alias of
+        ``session_id``) and ``expires_at``/``expiration_date`` are stored on
+        every record this call creates and can be used in ``filters``.
+        """
+        if run_id is not None:
+            if session_id is not None and session_id != run_id:
+                raise ValueError("run_id and session_id name different sessions")
+            session_id = run_id
         text = message if message is not None else fact
         if text is None:
             raise ValueError("remember() requires message or fact")
+        explicit_fact = message is None and fact is not None
+        if message is not None and fact is not None and interpreted_fact is None:
+            # An explicit fact paired with its source message is the caller's
+            # interpretation of that message.
+            interpreted_fact = fact
         turn = _turn_id(turn_id)
         source_ref = _source_ref(source_ref)
+        record_metadata = _normalize_metadata(metadata)
+        record_agent_id = _normalize_agent_id(agent_id)
+        record_expires_at = _normalize_expiry(expires_at, expiration_date)
+        record_extra: dict[str, Any] = {}
+        if record_metadata:
+            record_extra["metadata"] = record_metadata
+        if record_agent_id:
+            record_extra["agent_id"] = record_agent_id
+        if record_expires_at:
+            record_extra["expires_at"] = record_expires_at
         source = source_type or classify_source(text)
         if interpreted_fact is not None and source != "user_message":
             raise ValueError("interpreted facts require a trusted user message")
@@ -3220,7 +3446,14 @@ class Memory:
             screened_fields.append(interpreted_fact)
         if interpreted_fact_key is not None:
             screened_fields.append(interpreted_fact_key)
+        for interpreted_text, interpreted_key in _interpreted_facts or ():
+            screened_fields.append(interpreted_text)
+            if interpreted_key:
+                screened_fields.append(interpreted_key)
         screened_fields.extend(_screenable_metadata(raw or {}))
+        screened_fields.extend(_screenable_metadata(record_metadata or {}))
+        if record_agent_id is not None:
+            screened_fields.append(record_agent_id)
         if source_ref is not None:
             screened_fields.append(source_ref)
         reasons = tuple(
@@ -3254,6 +3487,10 @@ class Memory:
                 "records": [],
                 "duplicate_ids": [],
                 "refused": list(reasons),
+                "outcome": "refused",
+                "reason": "screening_refused",
+                "extraction": None,
+                "events": [],
             }
         interpreted_candidate: CandidateFact | None = None
         if interpreted_fact is not None:
@@ -3300,6 +3537,10 @@ class Memory:
                     "episode_id": None,
                     "records": [],
                     "duplicate_ids": [duplicate["id"]],
+                    "outcome": "duplicate",
+                    "reason": "exact_duplicate",
+                    "extraction": "interpreted",
+                    "events": [],
                 }
         episode_id = self.store.insert_episode(
             subject_id=subject_id,
@@ -3347,21 +3588,67 @@ class Memory:
                     "fact_key": interpreted_candidate.fact_key,
                 },
             )
-        else:
-            candidates = extract_facts(text, source_type=source)
-        if force and not candidates and source == "user_message":
+        elif _interpreted_facts:
             candidates = [
                 CandidateFact(
-                    content=_explicit_note(text),
-                    confidence=0.7,
+                    content=_explicit_note(fact_text),
+                    confidence=0.9,
+                    source_type=source,
+                    trust_tier=trust_tier_for_source(source),
+                    fact_key=normalize_content(fact_key) if fact_key else None,
+                    scope="llm_interpreted",
+                )
+                for fact_text, fact_key in _interpreted_facts
+            ]
+        elif not infer:
+            # Mem0 ``infer=False``: keep the caller's text exactly, still
+            # subject to screening, trust tiers and quarantine.
+            verbatim = text.strip()
+            candidates = [
+                CandidateFact(
+                    content=verbatim,
+                    confidence=0.7 if source == "user_message" else 0.3,
                     source_type=source,
                     trust_tier=trust_tier_for_source(source),
                     fact_key=None,
                     scope="user_note",
                 )
-            ]
+            ] if verbatim else []
+        else:
+            candidates = extract_facts(text, source_type=source)
+        extraction = (
+            "interpreted"
+            if interpreted_fact is not None
+            else "llm"
+            if _interpreted_facts
+            else "verbatim"
+            if not infer
+            else "rules"
+        )
+        skip_reason: str | None = None
+        if not candidates and source == "user_message":
+            skip_reason = (
+                None if (force or explicit_fact) else _verbatim_skip_reason(text)
+            )
+            if skip_reason is None and text.strip():
+                # No silent drops: a trusted statement the deterministic rules
+                # do not recognise is kept verbatim as an unkeyed note.
+                candidates = [
+                    CandidateFact(
+                        content=_explicit_note(text),
+                        confidence=0.7,
+                        source_type=source,
+                        trust_tier=trust_tier_for_source(source),
+                        fact_key=None,
+                        scope="user_note",
+                    )
+                ]
+                extraction = "verbatim"
+            elif skip_reason is None:
+                skip_reason = "empty_message"
         records: list[dict[str, Any]] = []
         duplicate_ids: list[str] = []
+        events: list[dict[str, Any]] = []
         for candidate in candidates:
             status = initial_status(candidate.trust_tier)
             # A trusted statement only dedupes against active records — a
@@ -3404,9 +3691,23 @@ class Memory:
                 status=status,
                 supersedes_id=old_records[0]["id"] if old_records else None,
                 fact_key=candidate.fact_key,
-                raw={"source_ref": source_ref} if source_ref else {},
+                raw={
+                    **({"source_ref": source_ref} if source_ref else {}),
+                    **record_extra,
+                },
             )
             old_ids = [record["id"] for record in old_records]
+            events.append(
+                {
+                    "record_id": record_id,
+                    "event": "UPDATE" if old_ids else "ADD",
+                    "status": status,
+                    "previous_record_ids": old_ids,
+                    "previous_memory": (
+                        old_records[0].get("content") if old_records else None
+                    ),
+                }
+            )
             self.store.supersede_records(
                 subject_id=subject_id,
                 record_ids=old_ids,
@@ -3461,6 +3762,7 @@ class Memory:
             records.append(stored_record)
 
         if not candidates and source != "user_message":
+            skip_reason = "untrusted_source_no_fact"
             self.store.append_audit_event(
                 subject_id=subject_id,
                 event_type="memory.untrusted_source_ignored",
@@ -3469,11 +3771,47 @@ class Memory:
                 turn_id=turn,
                 payload={"episode_id": episode_id, "source_type": source},
             )
+        elif skip_reason is not None and not candidates:
+            self.store.append_audit_event(
+                subject_id=subject_id,
+                event_type="memory.message_not_stored",
+                actor="system",
+                session_id=session_id,
+                turn_id=turn,
+                payload={"episode_id": episode_id, "reason": skip_reason},
+            )
 
+        if records:
+            if any(event["event"] == "UPDATE" for event in events):
+                outcome, reason = "updated", "superseded_fact_slot"
+            elif all(record["status"] == "quarantined" for record in records):
+                outcome, reason = "quarantined", "untrusted_source"
+            else:
+                outcome = "stored"
+                reason = {
+                    "rules": "rule_extracted",
+                    "verbatim": (
+                        "explicit_fact"
+                        if explicit_fact
+                        else "verbatim_requested"
+                        if (not infer or force)
+                        else "verbatim_fallback"
+                    ),
+                    "interpreted": "interpreted_fact",
+                    "llm": "llm_extracted",
+                }[extraction]
+        elif duplicate_ids:
+            outcome, reason = "duplicate", "exact_duplicate"
+        else:
+            outcome, reason = "skipped", skip_reason or "no_memorable_content"
         return {
             "episode_id": episode_id,
             "records": records,
             "duplicate_ids": duplicate_ids,
+            "outcome": outcome,
+            "reason": reason,
+            "extraction": extraction,
+            "events": events,
         }
 
     @_atomic
@@ -3680,14 +4018,45 @@ class Memory:
         min_score: float | None = None,
         use_graph: bool | None = None,
         include_scores: bool = False,
+        filters: dict[str, Any] | None = None,
+        agent_id: str | None = None,
+        run_id: str | None = None,
+        include_expired: bool = False,
         _evidence: dict[str, Any] | None = None,
+        _relevance: dict[str, float] | None = None,
     ) -> list[dict[str, Any]]:
-        """Top-k recall over bounded active record and optional graph candidates."""
+        """Top-k recall over bounded active record and optional graph candidates.
+
+        Text relevance fuses lexical FTS with an absolute relevance channel:
+        a verified local embedding epoch when one is active (see
+        ``atmem semantic setup``), plus dependency-free paraphrase coverage.
+        ``filters`` (Mem0 grammar, see :mod:`atmem.filters`), ``agent_id``
+        and ``run_id`` narrow candidates before ranking; expired records are
+        excluded unless ``include_expired``. Without ``min_score`` recall keeps
+        its top-k contract and returns the best candidates even when weak.
+        """
+        normalized_filters = normalize_filters(
+            scope_filter(filters, agent_id=agent_id, run_id=run_id)
+        )
+        unexpired_at = None if include_expired else _now_iso()
         active_records, fts_scores = self.store.recall_candidates(
             subject_id,
-            query_tokens(query),
+            _topic_tokens(query_tokens(query)),
             limit=self.recall_candidate_limit,
+            filters=normalized_filters,
+            unexpired_at=unexpired_at,
+            nominate_terms=_paraphrase_expansions(query),
         )
+
+        def visible(record: dict[str, Any]) -> bool:
+            if record.get("status") != "active" or record["subject_id"] != subject_id:
+                return False
+            view = _filter_record_view(record)
+            expires = view.get("expires_at")
+            if unexpired_at and isinstance(expires, str) and expires <= unexpired_at:
+                return False
+            return _filter_matches(normalized_filters, view)
+
         excluded_ids = self.store.excluded_record_ids(subject_id)
         if excluded_ids:
             active_records = [
@@ -3718,18 +4087,48 @@ class Memory:
                 if record_id in candidate_ids:
                     continue
                 record = self.store.get_record(subject_id, record_id)
-                if (
-                    record is not None
-                    and record["subject_id"] == subject_id
-                    and record["status"] == "active"
-                ):
+                if record is not None and visible(record):
                     active_records.append(record)
                     candidate_ids.add(record_id)
+
+        semantic_similarity, semantic_provider = self._semantic_similarities(
+            subject_id, query
+        )
+        if semantic_similarity:
+            candidate_ids = {str(record["id"]) for record in active_records}
+            missing = [
+                record_id for record_id in semantic_similarity
+                if record_id not in candidate_ids and record_id not in excluded_ids
+            ]
+            if missing:
+                nominated = self.store.get_records(subject_id, missing)
+                for record_id in missing:
+                    record = nominated.get(record_id)
+                    if record is not None and visible(record):
+                        active_records.append(record)
+        paraphrase_by_record: dict[str, float] = {}
+        semantic_by_record: dict[str, float] = {}
+        channel_scores: dict[str, float] = {}
+        for record in active_records:
+            record_id = str(record["id"])
+            document = " ".join(
+                (
+                    str(record.get("content") or ""),
+                    str(record.get("fact_key") or "").replace("_", " "),
+                )
+            )
+            paraphrase = paraphrase_score(query, document)
+            semantic = _semantic_relevance(semantic_similarity.get(record_id, 0.0))
+            paraphrase_by_record[record_id] = paraphrase
+            if record_id in semantic_similarity:
+                semantic_by_record[record_id] = semantic
+            channel_scores[record_id] = max(paraphrase, semantic)
 
         lexical_scored = rank_records(
             query,
             active_records,
             fts_scores=fts_scores if fts_scores else None,
+            extra_text_scores=channel_scores,
         )
         lexical_by_record = {str(item.record["id"]): item for item in lexical_scored}
         lexical_rank = {
@@ -3795,6 +4194,8 @@ class Memory:
                 "created_at": item.record["created_at"],
                 "status": item.record["status"],
                 "source_type": item.record["source_type"],
+                "paraphrase_score": paraphrase_by_record.get(record_id, 0.0),
+                "semantic_score": semantic_by_record.get(record_id),
                 "above_threshold": min_score is None or item.score >= min_score,
                 "returned": record_id in returned_id_set,
             }
@@ -3833,6 +4234,14 @@ class Memory:
             "rrf_rank_constant": _RRF_RANK_CONSTANT,
             "graph_rrf_weight": _GRAPH_RRF_WEIGHT,
             "candidate_log_window": _CANDIDATE_LOG_WINDOW,
+            "paraphrase_version": PARAPHRASE_VERSION,
+            "semantic_provider": semantic_provider,
+            "filters_sha256": (
+                _sha256(canonical_json(normalized_filters))
+                if normalized_filters
+                else None
+            ),
+            "include_expired": include_expired,
         }
         query_sha256 = _sha256(query)
         retained_query = query if self.retain_query_text else ""
@@ -3889,6 +4298,11 @@ class Memory:
                 "candidate_cap": self.recall_candidate_limit,
             },
         )
+        if _relevance is not None:
+            for item in returned:
+                _relevance[str(item.record["id"])] = channel_scores.get(
+                    str(item.record["id"]), 0.0
+                )
         results: list[dict[str, Any]] = []
         for item in returned:
             record = dict(item.record)
@@ -3914,11 +4328,81 @@ class Memory:
         subject_id: str,
         *,
         include_inactive: bool = False,
+        filters: dict[str, Any] | None = None,
+        agent_id: str | None = None,
+        run_id: str | None = None,
+        include_expired: bool = False,
     ) -> list[dict[str, Any]]:
+        """A subject's records, oldest first; expired records are hidden by default."""
         statuses = None if include_inactive else ("active",)
-        return self._attach_media_provenance(
-            subject_id, self.store.list_records(subject_id, statuses=statuses)
+        normalized_filters = normalize_filters(
+            scope_filter(filters, agent_id=agent_id, run_id=run_id)
         )
+        return self._attach_media_provenance(
+            subject_id,
+            self.store.list_records(
+                subject_id,
+                statuses=statuses,
+                filters=normalized_filters,
+                unexpired_at=None if include_expired or include_inactive else _now_iso(),
+            ),
+        )
+
+    def _semantic_similarities(
+        self, subject_id: str, query: str
+    ) -> tuple[dict[str, float], str | None]:
+        """Cosine similarity per record from a verified local embedding epoch.
+
+        Used only when ``atmem semantic setup`` activated a production epoch
+        for this subject (sentence-transformers, or a local Ollama the
+        operator consented to). The deterministic hashing epoch is diagnostic
+        and is skipped; an epoch bound to a remote endpoint is never queried
+        automatically, so recall never sends memory or query text off the
+        machine on its own.
+        """
+        if self.store.path == ":memory:":
+            return {}, None
+        from atmem.semantic import SemanticIndex, default_index_path
+
+        index_path = default_index_path(self.store.path)
+        if not index_path.exists():
+            return {}, None
+        index = SemanticIndex(index_path, policy=self.policy)
+        try:
+            epoch = index.active_epoch(subject_id)
+            if not epoch:
+                return {}, None
+            identity = epoch.get("identity") or {}
+            provider = str(identity.get("provider") or "")
+            if provider in {"hashing", "hashing-diagnostic", "hash", "deterministic-hashing"}:
+                return {}, None
+            endpoint = str(identity.get("endpoint") or "")
+            host = urlparse(endpoint).hostname if endpoint else None
+            if (endpoint and host not in {"127.0.0.1", "localhost", "::1"}) or (
+                provider == "openai-compatible" and not endpoint
+            ):
+                return {}, None
+            try:
+                embedder = _embedder_for_epoch(epoch)
+                matches = index.search(
+                    self,
+                    subject_id,
+                    query,
+                    embedder,
+                    statuses=("active",),
+                    limit=self.recall_candidate_limit,
+                    min_similarity=0.0,
+                )
+            except Exception:
+                # A missing runtime, stopped Ollama, stale or remote epoch is a
+                # derived-index miss; lexical and paraphrase recall continue.
+                return {}, None
+            return (
+                {str(row["record_id"]): float(row["similarity"]) for row in matches},
+                provider,
+            )
+        finally:
+            index.close()
 
     @_atomic
     def set_retrieval_excluded(
@@ -3969,18 +4453,32 @@ class Memory:
         *,
         reason: str = "",
         actor: str = "user",
+        metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """Replace one active record with corrected text (supersede, never overwrite).
+
+        The replacement keeps the old record's agent, run/session and TTL;
+        its metadata is ``metadata`` when given, else the old metadata.
+        """
         old = self.store.get_record(subject_id, record_id)
         if old is None or old.get("status") != "active":
             raise ValueError(f"record {record_id} is not active for {subject_id}")
         corrected = corrected_text.strip()
         if not corrected or corrected == str(old.get("content") or "").strip():
             raise ValueError("corrected memory must be non-empty and different")
+        old_raw = old.get("raw") or {}
+        old_expiry = old_raw.get("expires_at")
+        if isinstance(old_expiry, str) and old_expiry <= _now_iso():
+            raise ValueError(f"record {record_id} has expired")
         result = self.remember(
             subject_id,
             message=corrected,
             source_type="user_message",
             actor=actor,
+            session_id=old.get("source_session_id"),
+            metadata=old_raw.get("metadata") if metadata is None else metadata,
+            agent_id=old_raw.get("agent_id"),
+            expires_at=old_expiry,
             interpreted_fact=corrected,
             interpreted_fact_key=old.get("fact_key") or f"correction-{record_id}",
             raw={
@@ -4026,14 +4524,38 @@ class Memory:
         record = self.store.get_record(subject_id, record_id)
         if record is None or record.get("status") == "tombstoned":
             raise ValueError(f"record {record_id} is not available for deletion")
+        return self._forget_exact(subject_id, [record_id], actor=actor)
+
+    @_atomic
+    def forget_records(
+        self,
+        subject_id: str,
+        record_ids: list[str],
+        *,
+        actor: str = "user",
+    ) -> dict[str, Any]:
+        """Purge several exact records (e.g. every version of one memory) with one receipt."""
+        wanted = list(dict.fromkeys(str(value) for value in record_ids))
+        if not wanted:
+            raise ValueError("forget_records requires at least one record id")
+        available = self.store.get_records(subject_id, wanted)
+        for record_id in wanted:
+            record = available.get(record_id)
+            if record is None or record.get("status") == "tombstoned":
+                raise ValueError(f"record {record_id} is not available for deletion")
+        return self._forget_exact(subject_id, wanted, actor=actor)
+
+    def _forget_exact(
+        self, subject_id: str, record_ids: list[str], *, actor: str
+    ) -> dict[str, Any]:
         cleanup = self._purge_record_ids(
-            subject_id, [record_id], session_id=None, turn_id=None
+            subject_id, record_ids, session_id=None, turn_id=None
         )
         event_id = self.store.append_audit_event(
             subject_id=subject_id,
             event_type="memory.forget",
             actor=actor,
-            record_id=record_id,
+            record_id=record_ids[0],
             payload={
                 "purged_record_ids": cleanup["purged_record_ids"],
                 "purged_episode_ids": cleanup["purged_episode_ids"],
@@ -4055,7 +4577,7 @@ class Memory:
             "audit_event_hash": event["event_hash"],
         }
         receipt["receipt_sha256"] = _sha256(canonical_json(receipt))
-        return {"deleted": True, "record_ids": [record_id], "receipt": receipt}
+        return {"deleted": True, "record_ids": list(record_ids), "receipt": receipt}
 
     @_atomic
     def forget(

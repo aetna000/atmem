@@ -41,6 +41,10 @@ def test_recall_evidence_digest_binds_row_identity_parameters_and_scores() -> No
         "rrf_rank_constant": 60.0,
         "graph_rrf_weight": 2.0,
         "candidate_log_window": 50,
+        "paraphrase_version": "concept-coverage-v1",
+        "semantic_provider": None,
+        "filters_sha256": None,
+        "include_expired": False,
     }
 
     [candidate] = retrieval["candidates"]

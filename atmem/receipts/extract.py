@@ -21,6 +21,9 @@ READ = frozenset(
         "memory_graph_merges",
         "memory_graph_status",
         "memory_audit",
+        "search_memory",
+        "list_memories",
+        "get_profile",
         "rag_search",
         "rag_inspect",
         "guarded_inspect",
@@ -38,6 +41,8 @@ WRITE = frozenset(
         "memory_forget",
         "memory_forget_artifact",
         "memory_log_action",
+        "add_memory",
+        "delete_memory",
         "context_write",
     ]
 )
@@ -97,6 +102,8 @@ def read_items(tool, result, selection):
         return []
     if tool in {"memory_list", "memory_recall"}:
         return [record_item(row) for row in result]
+    if tool in {"search_memory", "list_memories"}:
+        return [text_item(row["id"], row["memory"]) for row in result["results"]]
     if tool == "memory_recall_decision":
         return [record_item(row) for row in result["records"]]
     if tool == "memory_get_record":
@@ -111,7 +118,7 @@ def read_items(tool, result, selection):
         ]
     if tool == "memory_get_source":
         return [text_item(result["path"], result["text"], kind="source")]
-    if tool in {"memory_context_pack", "memory_recall_block", "memory_persona"}:
+    if tool in {"memory_context_pack", "memory_recall_block", "memory_persona", "get_profile"}:
         return [text_item(rid, text) for rid, text in selection]
     if tool in {"rag_search", "rag_inspect"}:
         hits = result["hits"] if tool == "rag_search" else [result["hit"]]
@@ -155,6 +162,8 @@ def write_items(tool, result, store, subject):
         return [json_item(returned, "acknowledgment", source=result["source_id"])]
     if tool == "memory_promote":
         return [record_item(result)]
+    if tool == "add_memory":
+        return [text_item(row["id"], row["memory"]) for row in result["results"]]
     if result.get("records"):
         return [record_item(row) for row in result["records"]]
     if result.get("record") and not result.get("duplicate"):

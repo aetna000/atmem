@@ -639,6 +639,15 @@ verification = memory.verify("user-1")
 memory.close()
 ```
 
+`Memory()` without a path opens the default AtMem Home database, the same one
+`atmem mcp` uses. The same class also implements the Mem0 OSS API
+(`add`, `search`, `get`, `get_all`, `update`, `delete`, `delete_all`,
+`history`, `reset`), and `AsyncMemory` mirrors it for asyncio, so Mem0 code
+runs after changing the import. Ordinary statements the extraction rules do
+not recognise are kept verbatim instead of being dropped, `metadata`,
+`agent_id`, `run_id` and `expires_at` are stored on every memory, and recall
+accepts Mem0-style `filters`. See [Mem0 compatibility](mem0-compatibility.md).
+
 Or run the model-agnostic memory MCP server:
 
 ```bash
@@ -651,7 +660,9 @@ MCP tools: `receipts_status`, `trace`, `memory_capabilities`, `governance_worksp
 `memory_persona`, `memory_context_pack`, `memory_capture`, `memory_list`,
 `memory_forget`, `memory_forget_artifact`, `memory_promote`, `memory_audit`,
 `memory_verify`, `memory_graph_status`, `memory_graph_merges`,
-`memory_graph_history`, and `memory_log_action`.
+`memory_graph_history`, `memory_log_action`, and the Mem0/Supermemory-style
+aliases `add_memory`, `search_memory`, `list_memories`, `delete_memory` and
+`get_profile`.
 
 See the [integration guide](integration-guide.md),
 [audit search](audit-search.md), [semantic search](semantic-search.md),
@@ -695,6 +706,7 @@ Website publication follows a separate owner-reviewed, main-only deployment.
 - [Delegated context-provider contract](contracts/delegated-context-provider-v1.md)
 - [Agent Black Box](agent-blackbox.md)
 - [Integration guide](integration-guide.md)
+- [Mem0 compatibility](mem0-compatibility.md)
 - [OpenClaw setup](openclaw-setup.md)
 - [OpenClaw control-plane guarantees](control-plane.md)
 - [SaaS integration and go-live checklist](saas-integration.md)

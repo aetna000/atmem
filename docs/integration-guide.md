@@ -52,6 +52,17 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `memory_graph_merges` | List reviewer-gated graph merge proposals. |
 | `memory_graph_history` | Inspect graph entity and merge history. |
 | `memory_log_action` | Bind a host action or response digest to the audit timeline. |
+| `add_memory` | Mem0-style add: store text or `{role, content}` messages with optional `metadata`, `agent_id`, `run_id` and `expires_at`; reports anything not stored in `skipped`. |
+| `search_memory` | Mem0-style search: relevance-scored memories with a default `threshold` of 0.1 and Mem0 `filters`. |
+| `list_memories` | Mem0-style get_all: a user's active, unexpired memories, newest first, with optional `filters`. |
+| `delete_memory` | Delete one memory by id, including earlier versions, and return a deletion receipt. |
+| `get_profile` | Supermemory-style profile: a compact persona built live from active memories. |
+
+`memory_remember` also accepts `metadata`, `agent_id`, `run_id` and
+`expires_at`; `memory_recall` and `memory_list` accept `filters`, `agent_id` and
+`run_id`. The five Mem0/Supermemory-style aliases are part of the default core
+tool set and run through the same screening, quarantine, receipts and audit
+chain as the `memory_*` tools. See [Mem0 compatibility](mem0-compatibility.md).
 
 An MCP connection alone does not authenticate the user or prove that returned context reached the model. The host must supply authenticated identity and bind actual context delivery and response evidence.
 

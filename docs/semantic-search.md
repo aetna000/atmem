@@ -103,6 +103,18 @@ An interruption, provider timeout, dimension change, or disk error leaves the
 previous valid epoch active. If canonical memory changed, rerun `semantic
 rebuild`; the stale partial epoch is retired when its replacement starts.
 
+## Recall and search
+
+`Memory.recall` and the Mem0-compatible `Memory.search` use a subject's
+active production epoch automatically: cosine similarity nominates
+candidates and is fused into the text score. Only local models qualify —
+`sentence-transformers`, or an Ollama/OpenAI-compatible endpoint on
+loopback that the operator approved during setup. The diagnostic hashing
+epoch is skipped, and an epoch bound to a remote endpoint is never queried
+automatically. Without a model, recall still scores paraphrases with a
+dependency-free concept lexicon; see
+[Mem0 compatibility](mem0-compatibility.md#relevance).
+
 ## Safe fallback
 
 - `atmem search --mode semantic|hybrid` verifies the selected epoch before

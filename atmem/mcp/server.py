@@ -40,6 +40,38 @@ _SESSION_PROPERTIES = {
     "session_id": {"type": "string", "description": "Conversation/session id."},
     "turn_id": {"type": "string", "description": "Turn id within the session."},
 }
+_FILTERS_PROPERTY = {
+    "filters": {
+        "type": "object",
+        "description": (
+            "Mem0-style filters: {\"agent_id\": \"x\", \"category\": \"food\", "
+            "\"priority\": {\"gte\": 2}}. Operators eq, ne, gt, gte, lt, lte, in, "
+            "nin, contains, icontains; combine with AND/OR/NOT lists. Other keys "
+            "match caller metadata."
+        ),
+    }
+}
+_SCOPE_PROPERTIES = {
+    "agent_id": {"type": "string", "description": "Agent that owns the memory."},
+    "run_id": {"type": "string", "description": "Run/session id (AtMem session_id)."},
+}
+_WRITE_PROPERTIES = {
+    **_SCOPE_PROPERTIES,
+    "metadata": {
+        "type": "object",
+        "description": "Caller metadata stored with the memory and usable in filters.",
+    },
+    "expires_at": {
+        "type": "string",
+        "description": "ISO-8601 time or YYYY-MM-DD date after which the memory is hidden.",
+    },
+}
+_USER_PROPERTY = {
+    "user_id": {
+        "type": "string",
+        "description": "User the memory belongs to; omit to use the server default.",
+    }
+}
 
 
 
@@ -49,6 +81,8 @@ CORE_TOOLS = frozenset({
     "memory_remember", "memory_recall", "memory_list", "memory_get_record",
     "memory_get_source", "memory_forget", "memory_audit", "memory_verify",
     "memory_capabilities", "receipts_status", "trace", "governance_workspace",
+    # Mem0/Supermemory-style aliases over the same governed engine.
+    "add_memory", "search_memory", "list_memories", "delete_memory", "get_profile",
     # Host turn-staging hooks used by integrations; not listed in tools/list.
     "memory_stage_user_message", "memory_clear_user_message",
 })
@@ -203,6 +237,11 @@ class MCPServer:
             "memory_graph_merges": self._tool_graph_merges,
             "memory_graph_history": self._tool_graph_history,
             "memory_log_action": self._tool_log_action,
+            "add_memory": self._tool_add_memory,
+            "search_memory": self._tool_search_memory,
+            "list_memories": self._tool_list_memories,
+            "delete_memory": self._tool_delete_memory,
+            "get_profile": self._tool_get_profile,
         }
         handler = handlers.get(name) if self._tool_enabled(name) else None
         if handler is None:
@@ -220,7 +259,7 @@ class MCPServer:
                 context_budget = self.governance_guard.check(self._subject(arguments))
             outcome = handler(arguments)
             serialized = json.dumps(outcome, indent=2, sort_keys=True)
-            context_tools = {"receipts_status", "trace", "memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
+            context_tools = {"search_memory", "list_memories", "get_profile", "receipts_status", "trace", "memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
@@ -276,7 +315,9 @@ class MCPServer:
         return workspace_operation(**arguments)
 
     def _subject(self, arguments: dict[str, Any]) -> str:
-        return str(arguments.get("subject_id") or self.default_subject)
+        return str(
+            arguments.get("subject_id") or arguments.get("user_id") or self.default_subject
+        )
 
     def _actor(self, fallback: str) -> str:
         if self.governance_guard is not None:
@@ -314,12 +355,19 @@ class MCPServer:
         return self.memory.remember(
             subject_id,
             message,
-            session_id=arguments.get("session_id") or (staged or {}).get("run_id"),
+            session_id=(
+                arguments.get("session_id")
+                or arguments.get("run_id")
+                or (staged or {}).get("run_id")
+            ),
             turn_id=arguments.get("turn_id"),
             source_type=arguments.get("source_type"),
             source_ref=arguments.get("source_ref"),
             interpreted_fact=arguments.get("interpreted_fact"),
             interpreted_fact_key=arguments.get("interpreted_fact_key"),
+            metadata=_object_argument(arguments, "metadata"),
+            agent_id=arguments.get("agent_id"),
+            expires_at=arguments.get("expires_at"),
             actor=self._actor(
                 "host-agent-semantic"
                 if arguments.get("interpreted_fact") is not None
@@ -395,6 +443,9 @@ class MCPServer:
             min_score=arguments.get("min_score"),
             use_graph=arguments.get("use_graph"),
             include_scores=bool(arguments.get("include_scores", False)),
+            filters=_object_argument(arguments, "filters"),
+            agent_id=arguments.get("agent_id"),
+            run_id=arguments.get("run_id"),
         )
 
     def _tool_recall_decision(self, arguments: dict[str, Any]) -> Any:
@@ -637,9 +688,67 @@ class MCPServer:
 
     def _tool_list(self, arguments: dict[str, Any]) -> Any:
         subject = self._subject(arguments)
-        rows = self.memory.list(subject, include_inactive=bool(arguments.get("include_inactive", False)))
+        rows = self.memory.list(
+            subject,
+            include_inactive=bool(arguments.get("include_inactive", False)),
+            filters=_object_argument(arguments, "filters"),
+            agent_id=arguments.get("agent_id"),
+            run_id=arguments.get("run_id"),
+        )
         excluded = self.memory.store.excluded_record_ids(subject)
         return [row for row in rows if row["id"] not in excluded] if excluded else rows
+
+    def _tool_add_memory(self, arguments: dict[str, Any]) -> Any:
+        content = arguments.get("content", arguments.get("messages"))
+        if content is None:
+            raise ValueError("add_memory requires content")
+        return self.memory.add(
+            content,
+            user_id=self._subject(arguments),
+            agent_id=arguments.get("agent_id"),
+            run_id=arguments.get("run_id"),
+            metadata=_object_argument(arguments, "metadata"),
+            infer=bool(arguments.get("infer", True)),
+            expires_at=arguments.get("expires_at"),
+            actor=self._actor("user"),
+        )
+
+    def _tool_search_memory(self, arguments: dict[str, Any]) -> Any:
+        threshold = arguments.get("threshold", 0.1)
+        return self.memory.search(
+            str(arguments["query"]),
+            user_id=self._subject(arguments),
+            agent_id=arguments.get("agent_id"),
+            run_id=arguments.get("run_id"),
+            filters=_object_argument(arguments, "filters"),
+            top_k=int(arguments.get("top_k", arguments.get("limit", 10))),
+            threshold=None if threshold is None else float(threshold),
+        )
+
+    def _tool_list_memories(self, arguments: dict[str, Any]) -> Any:
+        return self.memory.get_all(
+            user_id=self._subject(arguments),
+            agent_id=arguments.get("agent_id"),
+            run_id=arguments.get("run_id"),
+            filters=_object_argument(arguments, "filters"),
+            top_k=int(arguments.get("top_k", arguments.get("limit", 100))),
+        )
+
+    def _tool_delete_memory(self, arguments: dict[str, Any]) -> Any:
+        memory_id = str(arguments.get("memory_id") or "")
+        record = self.memory.store.find_record(memory_id) if memory_id else None
+        if record is None or record["subject_id"] != self._subject(arguments):
+            # Never reveal or delete another user's memory by id.
+            raise ValueError(f"memory {memory_id} not found")
+        return self.memory.delete(memory_id, actor=self._actor("user"))
+
+    def _tool_get_profile(self, arguments: dict[str, Any]) -> Any:
+        return self.memory.build_persona(
+            self._subject(arguments),
+            session_id=arguments.get("session_id"),
+            max_chars=int(arguments.get("max_chars", 1500)),
+            reference_mode=str(arguments.get("reference_mode", "full")),
+        )
 
     def _tool_forget(self, arguments: dict[str, Any]) -> Any:
         return self.memory.forget(
@@ -769,6 +878,7 @@ class MCPServer:
                         "maxLength": 256,
                         "description": "Where this came from, as one secretless label such as email:sender@example.com or web:example.com/page. Used by atmem incident to contain everything from one source.",
                     },
+                    **_WRITE_PROPERTIES,
                     **_SESSION_PROPERTIES,
                 },
             ),
@@ -872,6 +982,8 @@ class MCPServer:
                         "default": False,
                         "description": "Include each returned record's audited ranking score.",
                     },
+                    **_SCOPE_PROPERTIES,
+                    **_FILTERS_PROPERTY,
                     **_SESSION_PROPERTIES,
                 },
                 required=["query"],
@@ -1053,6 +1165,84 @@ class MCPServer:
                 {
                     **_SUBJECT_PROPERTY,
                     "include_inactive": {"type": "boolean", "default": False},
+                    **_SCOPE_PROPERTIES,
+                    **_FILTERS_PROPERTY,
+                },
+            ),
+            _tool(
+                "add_memory",
+                "Mem0-style add: store a message (or list of {role, content} "
+                "messages) for a user. Same policy as memory_remember: user text "
+                "becomes active, tool content is quarantined, nothing is dropped "
+                "silently (see `skipped`).",
+                {
+                    **_USER_PROPERTY,
+                    **_SUBJECT_PROPERTY,
+                    "content": {
+                        "type": ["string", "array", "object"],
+                        "description": "Text, a {role, content} message, or a list of messages.",
+                    },
+                    "infer": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "Extract facts (true) or store the text verbatim (false).",
+                    },
+                    **_WRITE_PROPERTIES,
+                },
+                required=["content"],
+            ),
+            _tool(
+                "search_memory",
+                "Mem0-style search: relevance-ranked memories for a user with a "
+                "score in [0, 1]; weaker matches than `threshold` are dropped.",
+                {
+                    **_USER_PROPERTY,
+                    **_SUBJECT_PROPERTY,
+                    "query": {"type": "string"},
+                    "top_k": {"type": "integer", "default": 10},
+                    "threshold": {"type": ["number", "null"], "default": 0.1},
+                    **_SCOPE_PROPERTIES,
+                    **_FILTERS_PROPERTY,
+                },
+                required=["query"],
+            ),
+            _tool(
+                "list_memories",
+                "Mem0-style get_all: a user's active memories, newest first.",
+                {
+                    **_USER_PROPERTY,
+                    **_SUBJECT_PROPERTY,
+                    "top_k": {"type": "integer", "default": 100},
+                    **_SCOPE_PROPERTIES,
+                    **_FILTERS_PROPERTY,
+                },
+            ),
+            _tool(
+                "delete_memory",
+                "Delete one memory by id, including every earlier version, and "
+                "return a deletion receipt bound to the audit chain.",
+                {
+                    **_USER_PROPERTY,
+                    **_SUBJECT_PROPERTY,
+                    "memory_id": {"type": "string"},
+                },
+                required=["memory_id"],
+            ),
+            _tool(
+                "get_profile",
+                "Supermemory-style profile: a compact, deterministic summary of "
+                "what is known about the user, built live from active memories "
+                "with a record id on every line.",
+                {
+                    **_USER_PROPERTY,
+                    **_SUBJECT_PROPERTY,
+                    "max_chars": {"type": "integer", "default": 1500},
+                    "reference_mode": {
+                        "type": "string",
+                        "enum": ["full", "compact", "none"],
+                        "default": "full",
+                    },
+                    **_SESSION_PROPERTIES,
                 },
             ),
             _tool(
@@ -1159,6 +1349,11 @@ class MCPServer:
         ]
         for tool in tools[:2]:
             tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
+        for tool in tools:
+            if tool["name"] in {"search_memory", "list_memories", "get_profile"}:
+                tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
+            elif tool["name"] == "delete_memory":
+                tool["annotations"] = {"readOnlyHint": False, "destructiveHint": True}
         return tools
 
 
@@ -1173,6 +1368,17 @@ def _tool(
     if required:
         schema["required"] = required
     return {"name": name, "description": description, "inputSchema": schema}
+
+
+def _object_argument(arguments: dict[str, Any], name: str) -> dict[str, Any] | None:
+    value = arguments.get(name)
+    if value is None:
+        return None
+    if isinstance(value, str):
+        value = json.loads(value)
+    if not isinstance(value, dict):
+        raise ValueError(f"{name} must be a JSON object")
+    return value
 
 
 def _result(request_id: Any, result: dict[str, Any]) -> dict[str, Any]:

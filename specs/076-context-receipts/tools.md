@@ -10,6 +10,8 @@ This inventory covers the local memory gateway, governed/guarded memory dispatch
 | Memory | Read | `memory_audit`, `memory_graph_history`, `memory_graph_merges`, `memory_graph_status` | Audit events and graph projections can disclose stored evidence. |
 | Memory | Write | `memory_remember`, `memory_observe`, `memory_promote`, `memory_form_episode` | Newly stored record contents. Formation can create multiple records. |
 | Memory | Write | `memory_capture`, `memory_forget`, `memory_forget_artifact`, `memory_log_action` | Admitted record, stored episode, or the durable audit event for an action or deletion. An audit action is distinguished from a derived note. |
+| Memory | Read | `search_memory`, `list_memories`, `get_profile` | Mem0/Supermemory-style aliases: returned memories in order using the memory field; the profile uses the text selected by the renderer. |
+| Memory | Write | `add_memory`, `delete_memory` | Newly stored memories, or the durable audit event for a deletion. |
 | Memory | Neither | `memory_stage_user_message`, `memory_clear_user_message` | Callable private OpenClaw handoffs before canonical admission. Omitted from discovery. |
 | Memory | Neither | `memory_capabilities`, `memory_verify`, `receipts_status`, `trace` | Discovery, integrity checks and read-only incident evidence. |
 | Governed | Read | `rag_search`, `rag_inspect` | The exact passage for each source, document and chunk. |
