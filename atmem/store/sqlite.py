@@ -7743,6 +7743,7 @@ def _record_visibility_clause(
 
 
 _last_utc_now: datetime | None = None
+_COARSE_TICK = timedelta(seconds=1)
 _utc_now_lock = threading.Lock()
 
 
@@ -7751,14 +7752,16 @@ def utc_now() -> str:
 
     Some platform clocks (notably Windows) tick in milliseconds, so two writes
     in quick succession could share a timestamp and newest-first ordering
-    would depend on random record ids. Bumping by one microsecond keeps
-    write order stable on every OS.
+    would depend on random record ids. When the clock has not advanced past
+    the previous stamp (within one coarse tick), bump by one microsecond. A
+    larger backwards step is a real clock change and is taken as-is.
     """
     global _last_utc_now
     with _utc_now_lock:
         now = datetime.now(timezone.utc)
-        if _last_utc_now is not None and now <= _last_utc_now:
-            now = _last_utc_now + timedelta(microseconds=1)
+        last = _last_utc_now
+        if last is not None and last - _COARSE_TICK < now <= last:
+            now = last + timedelta(microseconds=1)
         _last_utc_now = now
     return now.isoformat(timespec="microseconds")
 

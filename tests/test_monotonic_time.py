@@ -39,3 +39,15 @@ def test_newest_fact_wins_and_lists_are_ordered_on_a_coarse_clock(monkeypatch) -
     updated = memory.update(first, "I visited Kyoto last summer.")
     assert memory.get_all(user_id="alex")["results"][0]["id"] == updated["id"]
     memory.close()
+
+
+def test_a_real_backwards_clock_change_is_not_masked(monkeypatch) -> None:
+    store_module.utc_now()  # last stamp is the real current time
+
+    class _September(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 9, 9, 8, 42, 0, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(store_module, "datetime", _September)
+    assert store_module.utc_now() == "2026-09-09T08:42:00.000000+00:00"
