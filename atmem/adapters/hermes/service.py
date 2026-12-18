@@ -112,7 +112,9 @@ class HermesService(DiscoveryHost):
                 events = [*list(prior.get("events") or []), *events]
             value = {"format": "atmem-hermes-event-spool-v1",
                      "binding_id": row["binding_id"], "events": events}
-            temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+            # Short sibling name: the 64-hex spool name plus a UUID can exceed
+            # the Windows MAX_PATH limit under deep control directories.
+            temporary = path.with_name(f".{uuid.uuid4().hex}.tmp")
             descriptor = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             try:
                 with os.fdopen(descriptor, "w", encoding="utf-8") as stream:

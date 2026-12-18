@@ -7,10 +7,10 @@ model-selected files. No inference is performed by the sandbox executable.
 import json
 import os
 from pathlib import Path, PurePosixPath
-import signal
 import subprocess
 import sys
 import time
+from atmem.process_tree import kill_group, spawn
 
 
 def shell(config, command):
@@ -24,13 +24,13 @@ def shell(config, command):
     command = '; '.join('export ' + k + '=' + shlex.quote(v) for k, v in exports.items()) + '; ' + command
     argv = [config["codex"], "sandbox", "-C", config["workspace"], "-P", "click-replay",
             *config["permissions"], "/bin/sh", "-c", command]
-    process = subprocess.Popen(argv, env=config["shell_environment"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, start_new_session=True)
+    process = spawn(argv, env=config["shell_environment"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
     try:
         stdout, stderr = process.communicate(timeout=35)
         stopped = False
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        kill_group(process)
         stdout, stderr = process.communicate()
         stopped = True
     output = (stdout + stderr).decode(errors="replace")

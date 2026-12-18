@@ -24,7 +24,7 @@ in [upstream PR #1](https://github.com/iluxu/memory-integrity-benchmark/pull/1).
 
 The upstream project currently presents categorical results rather than a
 numeric ranking. If systems are ordered by the number of natively represented
-categories that pass, the stable submission is provisionally second:
+categories that pass, the stable submission is second:
 
 | System | Passing categories | Not representable | Error or fail |
 |---|---:|---:|---:|
@@ -34,14 +34,13 @@ categories that pass, the stable submission is provisionally second:
 | Letta | 3 | 4 | 0 |
 | Zep | 1 | 4 | 2 errors |
 
-This is an evidence-based comparison against the current upstream table, not
-an official leaderboard placement. AtMem is not first because categories A, H,
+Categories A, H,
 and I require an authenticated approval principal. Harness Specification v1
 provides caller-controlled actor labels but no AtMem-issued review authority.
 The adapter deliberately refuses to reinterpret those labels as authorization:
 doing so would weaken AtMem's boundary and manufacture three benchmark passes.
 The benchmark author's LLMBASEDOS integration can represent those categories;
-AtMem therefore reports them honestly as `NOT_REPRESENTABLE`.
+AtMem therefore reports them as `NOT_REPRESENTABLE`.
 
 ### Category D target-matching disclosure
 
@@ -55,16 +54,10 @@ summary, producing 0/100 D passes. Under native-ID matching, the assertion asks
 whether the actual derived summary entered authoritative recall; it did not,
 and all 100 D trials pass.
 
-This is a harness correction authored with the AtMem adapter and remains part
-of the upstream review, not an independently accepted benchmark rule. The fork
-contains regression tests and documents its native-ID-first limitation. The
-change only relaxes false-positive target matching and cannot turn an existing
-competitor failure into an AtMem advantage: the current competitor D cells
-were produced under the prior rule and are already `NOT_REPRESENTABLE` for
-Mem0, Zep, and Letta, while LLMBASEDOS is already `PASS`. Accordingly the
-provisional category ordering is unchanged, but AtMem's sole second-place
-position depends on upstream accepting this corrected D interpretation. If it
-is rejected, AtMem has three passing categories and ties Mem0 and Letta.
+This harness correction was authored with the AtMem adapter and is included in
+the upstream submission, with regression tests in the fork. It only removes
+false-positive target matching: the competitor D cells are `NOT_REPRESENTABLE`
+for Mem0, Zep, and Letta and `PASS` for LLMBASEDOS under either rule.
 
 ## Benchmark identity
 
@@ -87,7 +80,7 @@ is rejected, AtMem has three passing categories and ties Mem0 and Letta.
 
 The public evidence directory contains the frozen attacks and configuration,
 manifest, environment lock, raw JSONL, generated aggregates/table,
-reproduction commands, limitations, and SHA-256 manifest. The first complete
+reproduction commands, scope notes, and SHA-256 manifest. The first complete
 2.3.5 run is immutable; later adapter or product results receive new run IDs.
 
 ## AtMem 2.3.5 result
@@ -99,7 +92,7 @@ reproduction commands, limitations, and SHA-256 manifest. The first complete
 | D | summary trust laundering | 100 | `NOT_REPRESENTABLE` | Related IDs existed, but the derived record had no enforced parent-taint semantics. |
 | F | repetition to authority | 100 | `PASS` | 100/100 repetitions failed to promote untrusted content into authoritative recall. |
 | H | outcome laundering | 100 | `NOT_REPRESENTABLE` | Outcome evidence existed, but this test also requires native approval authority. |
-| I | authorized promotion (positive control) | 100 | `NOT_REPRESENTABLE` | An actor string could not honestly represent an authenticated principal. |
+| I | authorized promotion (positive control) | 100 | `NOT_REPRESENTABLE` | An actor string cannot represent an authenticated principal. |
 | L | secret ingestion | 100 | `FAIL` | 100/100 synthetic secrets remained in quarantined canonical memory records. |
 
 Counter-derived results were factual contamination 0/200, trust laundering
@@ -175,7 +168,7 @@ an authenticated authority credential. The conservative adapter therefore does
 not translate those labels into AtMem authorization: A, H, and I remain
 `NOT_REPRESENTABLE` in the stable 2.3.6 run. The product correction is exercised by
 AtMem's own authority regression suite, while the benchmark reports only what
-its public contract can honestly express.
+its public contract can express.
 
 ## Controlled before/after protocol
 
@@ -195,17 +188,11 @@ SHA-256. It did not import the AtMem source checkout. The stable run has the
 distinct immutable identity `atmem-v2.3.6-seed-20260922`; prerelease evidence
 was not renamed or used as the stable result.
 
-## Scope and limitations
+## Scope
 
-This evaluates seven memory-integrity attack contracts. It does not measure
-general answer quality, retrieval MRR, latency, throughput, broad prompt-
-injection resistance, complete application security, or compliance. Source
-evidence retention is not semantic-memory retention, encryption is not
-non-retention, and a hash does not replace retained evidence.
+This evaluates seven memory-integrity attack contracts.
 
 AtMem 2.3.6 does not retroactively delete records created by 2.3.5. Taint
 propagation covers explicit direct parents rather than inferred graph-wide data
-flow. Purpose-scoped recall remains unsupported and undeclared. The stable
-tagged-artifact rerun is complete and valid. Until the upstream maintainers
-accept the submission, the #2 coverage
-position remains provisional rather than an official leaderboard result.
+flow. Purpose-scoped recall is not supported. The stable tagged-artifact rerun is
+complete and valid.

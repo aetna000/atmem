@@ -1,6 +1,7 @@
 """atmem incident: source references, precise carriers, containment and release."""
 
 import json
+import os
 import subprocess
 import sys
 
@@ -93,9 +94,13 @@ def test_cli_open_and_release(db, tmp_path):
     memory, ids = world(db)
     memory.close()
     env = {"ATMEM_HOME": str(tmp_path / "install"), "PATH": "/usr/bin:/bin"}
+    # Windows has no passwd fallback for the account home; its minimal process
+    # environment always carries the profile and system root.
+    env.update({k: os.environ[k] for k in ("USERPROFILE", "SYSTEMROOT") if os.name == "nt" and k in os.environ})
     base = [sys.executable, "-m", "atmem.cli", "incident"]
     out = subprocess.run(base + ["open", "--source", "email:billing-desk@example.com", "--contain", "--json",
-                                 "--db", str(db)], capture_output=True, text=True, env=env, check=True)
+                                 "--db", str(db)], capture_output=True, text=True, env=env)
+    assert out.returncode == 0, out.stderr[-2000:]
     report = json.loads(out.stdout)
     assert len(report["carriers"]) == 2 and report["containment"]["held"] == 3
     out = subprocess.run(base + ["release", report["containment"]["trace_id"], "--db", str(db)],

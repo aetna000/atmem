@@ -22,7 +22,7 @@ def test_system_context_preserves_payload_and_disables_second_injection(tmp_path
                            local_token='fixture-local', governed_context=context,
                            reader_reasoning=effort, reader_max_turns=turns,
                            reader_context_length=context_length,reader_model=reader_model)
-    config = json.loads((tmp_path / 'profile/config.yaml').read_text())
+    config = json.loads((tmp_path / 'profile/config.yaml').read_text(encoding='utf-8'))
     assert config['agent']['system_prompt'] == context
     assert config['agent']['reasoning_effort'] == effort
     assert config['agent']['max_turns'] == turns
@@ -43,7 +43,7 @@ def test_default_native_provider_configuration_is_unchanged(tmp_path, monkeypatc
     host.credential = 'fixture-scoped-credential'
     host.server = SimpleNamespace(server_port=12345)
     host.configure_profile(tmp_path / 'profile', base_url='http://127.0.0.1:1/v1', local_token='fixture-local')
-    config = json.loads((tmp_path / 'profile/config.yaml').read_text())
+    config = json.loads((tmp_path / 'profile/config.yaml').read_text(encoding='utf-8'))
     assert config['memory']['provider'] == 'atmem'
     assert config['memory']['memory_enabled'] is True
     assert 'system_prompt' not in config['agent']

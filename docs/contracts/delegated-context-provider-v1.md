@@ -1,6 +1,6 @@
 # Delegated context-provider contract v1
 
-Status: implemented in the AtMem 2.2.6 beta; disabled by default
+Status: implemented since AtMem 2.2.6; disabled by default
 
 Working contract ID: `atmem.delegated-context-provider.v1`
 
@@ -25,7 +25,7 @@ A verified provider result establishes only:
 > authorized withholding—for this exact run, turn, session, agent, user, and
 > workspace under the referenced receipt and expiration window.
 
-It does not establish:
+It does not cover:
 
 - that AtMem or the host delivered the bytes;
 - that the model attended to or followed the context;
@@ -253,8 +253,7 @@ provider.authorization = verified | rejected | withheld
 atmem.delivery          = injected | not_injected | failed
 ```
 
-Provider authorization does not imply delivery. Delivery does not imply model
-use or an external outcome.
+Authorization, delivery, model use and external outcome are separate facts.
 
 ### 7.1 Host evidence digest semantics
 
@@ -266,7 +265,7 @@ compatibility semantics:
   of a placement-neutral delivered-context aggregate. Build it from the
   non-empty `prependContext` and `appendContext` values, in that order, joined
   with exactly `"\n\n"` (two LF bytes).
-- This aggregate does not claim those blocks are adjacent in the host's rendered
+- This aggregate does not record whether those blocks are adjacent in the host's rendered
   prompt. It intentionally makes identical content hash identically across
   delegated and native delivery paths.
 - `context_envelope_sha256` hashes the canonical JSON form of the exact object
@@ -309,9 +308,9 @@ AtMem implementation tests must additionally prove:
 - fallback occurs only under explicit configuration and is labeled
   AtMem-authorized.
 
-## 9. Implemented beta profile
+## 9. Implemented profile
 
-The beta accepts this contract ID as written, uses an operator-configured
+AtMem accepts this contract ID as written, uses an operator-configured
 OpenClaw owner-to-opaque-user mapping, restricts providers to bounded loopback
 HTTP, stores private trust configuration at mode `0600`, and records separate
 authorization and delivery evidence. Production Python validation runs every

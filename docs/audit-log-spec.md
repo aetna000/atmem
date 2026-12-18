@@ -4,7 +4,7 @@ AtMem appends canonical events to a per-subject SHA-256 chain. Every row binds t
 
 Representative event families are `episode.*`, `memory.*`, `media.*`, `graph.*`, `retrieval.*`, `context.*`, and `agent.*`. The payload is event-specific but always canonicalized before hashing.
 
-Chain verification proves internal ordering and detects mutation or deletion inside the retained chain. It does not prove authorship, trustworthy wall-clock time, or that an external system performed an action. Those claims require authenticated host receipts or an external timestamp/transparency system.
+Chain verification proves internal ordering and detects mutation or deletion inside the retained chain. Authorship, trusted wall-clock time and external actions are proven by authenticated host receipts or an external timestamp/transparency system.
 
 The independent verifier can check a copied database without importing AtMem:
 

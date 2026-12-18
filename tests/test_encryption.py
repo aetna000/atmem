@@ -79,6 +79,9 @@ def test_keys_init_is_inert_for_existing_plaintext_database(
     assert database.read_bytes() == before
     if os.name != "nt":
         assert key_path.stat().st_mode & 0o777 == 0o600
+    else:
+        from atmem.private_paths import private_path
+        assert private_path(key_path)  # owner-only protected DACL
     state = json.loads(Path(f"{database}.encryption.json").read_text(encoding="utf-8"))
     assert state["state"] == "plaintext"
     assert state["key_id"]
@@ -206,6 +209,9 @@ def test_fresh_encrypted_household_bootstrap_is_fail_closed(
     assert policy.state == "encrypted"
     if os.name != "nt":
         assert key_path.stat().st_mode & 0o777 == 0o600
+    else:
+        from atmem.private_paths import private_path
+        assert private_path(key_path)  # owner-only protected DACL
 
 
 def test_encrypted_bootstrap_refuses_existing_plaintext(tmp_path: Path) -> None:

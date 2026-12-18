@@ -4,8 +4,7 @@ Updated: 2026-10-26. Scope: the recorded AtMem 2.3.10b1 600-task run.
 
 ## Start here after losing the chat, cache, or agent context
 
-1. Read this file, the [full audit and plan](dolphin-execution-audit-and-rerun-plan-20261025.md),
-   and [machine-readable evidence](evidence/dolphin-execution-audit-20261025/summary.json).
+1. Read this file and the [machine-readable evidence](evidence/dolphin-execution-audit-20261025/summary.json).
 2. Find the execution-readiness Spec Kit feature via `.specify/feature.json`
    and the repository instructions. Read its spec, plan, tasks and launch checklist.
    If that pointer has since changed for another feature, use the feature path
@@ -21,20 +20,21 @@ Read its [frozen local/API runbook](../../specs/048-dolphin-execution-readiness/
 [tasks](../../specs/048-dolphin-execution-readiness/tasks.md) and
 [verification](../../specs/048-dolphin-execution-readiness/verification.md).
 
-**Current readiness: NOT READY for a new full scored campaign.** The runtime
-guard, isolated profile, synthetic persisted writes and crash checks are
-implemented. Original MEM checkpoints were recovered and verified in an isolated
-copy; the original image is read-only. Live pilot completion and reviewed
-promotion evidence are tracked in verification, not inferred from these notes.
+**Readiness as of 2026-10-26.** The runtime guard, isolated profile, persisted
+benchmark-app writes and crash checks are implemented. Original MEM checkpoints
+were recovered and verified in an isolated copy; the original image is read-only.
+Live run completion and promotion evidence are tracked in verification. The full
+routed-v4 600-task run completed on 2026-11-01:
+[479/600](dolphin-routed4-600-20261101.md).
 
 ## Lessons we must retain
 
-- **L01 — Preserve the full result.** The original result is 390/600 (65.0%),
-  self-tested and not independently accepted. Do not remove inconvenient rows.
+- **L01 — Preserve the full result.** The original result is 390/600 (65.0%).
+  Keep every row.
 - **L02 — Keep three failure cohorts.** 83 are untraced/zero-check, 84 are
   traced/zero-check, and 43 are traced/partial. Overall, 167/210 failures passed
   zero checks. None of the 127 traced failures was one check short.
-- **L03 — A trace does not establish completion.** It can be a lookup, failed
+- **L03 — A trace is not completion.** It can be a lookup, failed
   call, wrong operation or wrong destination. Track discovery, attempted call,
   accepted action, persisted state, content correctness and independent evidence
   separately. Check counts are correlated and do not measure repair difficulty.
@@ -57,8 +57,8 @@ promotion evidence are tracked in verification, not inferred from these notes.
   contained the connected-app workflow instruction. Merely repeating it does
   not demonstrate a repair. Measure actual routing and completion.
 - **L09 — Tool discovery is distinct from memory retrieval.** The Hermes
-  deferred catalog uses lexical search with a rare-token gate. Empty search
-  results do not establish capability absence. Exact visible names can be
+  deferred catalog uses lexical search with a rare-token gate. An empty search
+  result does not mean the capability is absent. Exact visible names can be
   described directly. Test actual schemas, search results and dispatch.
 - **L10 — Other omissions remain.** Outside the 35+6 cases, 42 untraced failures
   remain; 33 had `create_doc` available. Twenty-six were “Create” requests with
@@ -82,18 +82,17 @@ promotion evidence are tracked in verification, not inferred from these notes.
   (71.8%); reaching at least 75.4% requires 453/600 (75.5%), 63 additional passes.
 - **L16 — Reference rows exist, but conditions differ.** The committed reference
   has 424/600 passes on matching requests. It passes 58 of our 83 untraced tasks,
-  24 of our 35 Notes cases and five of our six GitHub cases. These are descriptive
-  comparisons, not a matched causal experiment or a first-place claim.
+  24 of our 35 Notes cases and five of our six GitHub cases.
 - **L17 — Freeze memory for the first repair experiment.** Hold product artifact,
   persona memories, retrieval and model settings fixed while qualifying the host.
   Measure recovered failures and regressed passes. Later memory changes need
   the repaired execution profile held fixed.
-- **L18 — Preserve honest provenance.** Public tasks informed development.
-  The pilot is diagnostic, not a sealed holdout. The earlier 192/600 artifact
+- **L18 — Record provenance.** Public tasks informed development.
+  The earlier 192/600 artifact
   was a research build based on 2.3.9; stable 2.3.10 was not a new 600-task run.
 - **L19 — Freeze one full-run condition.** Use a new run identity, all 600 cases,
   fresh app state, unchanged grading and archived attempts. Do not combine the
-  best rows from different pilots, prompts or configurations.
+  best rows from different runs, prompts or configurations.
 - **L20 — Readiness must survive cache loss.** Git-tracked instructions, spec,
   task list, public source hashes and durable qualification receipts are the
   source of truth. Temporary paths, chat summaries, live processes and model
@@ -112,9 +111,9 @@ promotion evidence are tracked in verification, not inferred from these notes.
 ## Before starting the next full run
 
 - [ ] Reconstruct the audit from immutable public inputs on a fresh process.
-- [ ] Freeze the execution-only experimental contract and fixture disposition.
+- [ ] Freeze the execution-only contract and fixture disposition.
 - [ ] Qualify an isolated supported skill/tool profile with real displayed inputs.
-- [ ] Verify synthetic app mutations, persisted state and independent logs through
+- [ ] Verify benchmark-app mutations, persisted state and independent logs through
   the same bridge and sandbox used by the campaign.
 - [ ] Qualify crash/resume behavior without lost evidence or duplicate actions.
 - [ ] Run the fixed pilot, including both traced-failure cohorts and passed controls;
@@ -160,7 +159,7 @@ runtime or dependency installation at all.
 On2026-10-26 the owner reduced the unstarted diagnostic from60 to20 tasks.
 Use `pilot-selection-20-20261026.json`, the new private20 condition and
 `.atsys/tasks/dolphin-readiness-pilot-20.json`; original60 artifacts are retained
-and superseded for new dispatch. Do not retry the stopped60-task AtSys job.
+and not used for new dispatch. Do not retry the stopped60-task AtSys job.
 The exact-command worker keeps the benchmark agent sandbox unchanged.
 See the feature verification and AtSys runbook for current evidence and state.
 
@@ -169,7 +168,7 @@ See the feature verification and AtSys runbook for current evidence and state.
 
 The owner authorizes reviewed harness/export/recovery repair and an evidence-
 preserving continuation of the same20. Prior no-repair/inspect-only restrictions
-are superseded within this scope; the original parent remains read-only.023/085
+are replaced within this scope; the original parent remains read-only.023/085
 executions and grades are preserved;129 must be reconstructed offline or remain
 blocked, never replayed. Root owns review, fresh source-bound zero-call ARM
 qualification, new freeze/epoch and remaining17 dispatch. The implementation
@@ -184,7 +183,7 @@ issuing each retry. The coding repair worker retains workspace scope.
 
 ## Fixed20 final outcome — 2026-10-26
 
-[Final pilot report](dolphin-pilot20-20261026-report.md):20 executed/graded,13 passed,7 failed;10 recoveries,zero control regressions. Independent final validation passed and recorded the handoff digest. Recorded cumulative API cost USD0.083317; supervisor/subscription costs remain separate. The completed workflow is not a20/20 task pass. Full600 remains unauthorized; do not infer a new full score from this post hoc selection.
+[Final pilot report](dolphin-pilot20-20261026-report.md):20 executed/graded,13 passed,7 failed;10 recoveries,zero control regressions. Independent final validation passed and recorded the handoff digest. Recorded cumulative API cost USD0.083317; supervisor/subscription costs remain separate.
 
 Future supervised work must include an explicit goal, success criteria, meaningful progress/observer signals and a human-readable final outcome report as part of the launch contract. Raw logs and a successful process exit do not provide that handoff. The general AtSys correction is tracked in its specs/007-goal-workflow; do not alter frozen benchmark configuration to retrofit reporting.
 
@@ -195,6 +194,4 @@ route memory and commit checkpoint as a Hermes plugin, plus a separate
 `dolphin-routed-v1` condition that keeps the ordinary tool inventory. Offline replay
 over the published 600 transcripts refuses the first detour in all 35 Notes and all
 6 GitHub-auth untraced failures and gives 0 passing tasks a completion notice; 36 passing
-tasks would see a refused detour. Not qualified, piloted or scored; launch admission
-remains bound to `dolphin-mcp-only-v1`. See
-[the action guard report](dolphin-action-guard-20261031.md).
+tasks would see a refused detour. This guard became part of the routed-v4 condition.

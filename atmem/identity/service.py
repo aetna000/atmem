@@ -12,6 +12,7 @@ from atmem.evidence.crypto import load_or_create_key
 from atmem.evidence.models import EvidencePrincipal, EvidenceRole, EvidenceScope
 from atmem.identity.models import LocalRole, normalize_username, validate_password
 from atmem.identity.store import EncryptedIdentityDocument
+from atmem.private_paths import owner_write_only
 
 
 def _now() -> datetime:
@@ -361,10 +362,9 @@ class LocalIdentityService:
         if confirmation != "RECOVER LOCAL ADMINISTRATOR":
             raise ValueError("type RECOVER LOCAL ADMINISTRATOR to confirm")
         for path in (self.accounts.path, self.sessions.path, self.accounts.path.parent):
-            if path.exists() and hasattr(os, "getuid"):
-                stat = path.stat()
-                if stat.st_uid != os.getuid() or stat.st_mode & 0o022:
-                    raise PermissionError("local identity files must be owned by the current OS user and not group/other writable")
+            # POSIX owner/mode bits, or the Windows owner SID and DACL write rights.
+            if path.exists() and not owner_write_only(path):
+                raise PermissionError("local identity files must be owned by the current OS user and not group/other writable")
         value = self.accounts.load()
         row = next((item for item in value.get("accounts", []) if item.get("role") == LocalRole.ADMINISTRATOR.value), None)
         if row is None:

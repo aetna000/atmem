@@ -35,13 +35,12 @@ The role matrix verifies:
 - Host/API `admin`, submitter credentials and key custody do not create a local
   Administrator.
 
-## Honest limits
+## Operating boundaries
 
-This is deliberately local loopback identity, not SSO, passkeys, email recovery,
-external directory sync or multi-node identity replication. Passwords are any
-non-empty user-selected value by product choice; generated temporary credentials
-remain high entropy. Responsive behavior has static regressions at narrow and wide
-breakpoints; no measured two-cohort usability claim is made.
+This is local loopback identity; SSO, passkeys, email recovery, external directory
+sync and multi-node identity replication are separate. Passwords are any non-empty
+user-selected value by product choice; generated temporary credentials remain high
+entropy. Responsive behavior has static regressions at narrow and wide breakpoints.
 
 OpenClaw 2.3.0 built, typechecked, passed its hook/identity/tool/spool/task/delegated
 tests, completed all smoke journeys and passed `npm pack --dry-run`. The live latest

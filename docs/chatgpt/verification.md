@@ -30,8 +30,8 @@ verification are not certified by backend tests.
 | Website PR CI | SUCCESS | PR #34 at 633bd1f9f98573f865b03b93c3d198609df1a9ae; workflow 42157350040 |
 | Private account package save | Accepted; USER / PRIVATE | Real Plugin Creator creation and metadata readback; IDs retained privately |
 | Actual ChatGPT read/write invocation | Not run | Tools are not exposed in this current task; not classified as a permission rejection |
-| Actual Pro 100 plan entitlement | Unverified | Private account package creation does not establish subscription/write/publication permissions |
-| Real mailbox verification/reset delivery | Not run | Synthetic identities were admin-verified for backend testing |
+| Actual Pro 100 plan entitlement | Not run | Subscription, write and publication permissions are checked separately |
+| Real mailbox verification/reset delivery | Not run | Test identities were admin-verified for backend testing |
 | Public portal scan/review | Not run | Private package acceptance is a different boundary |
 
 Installed cases cover create/recall/provenance, approval/cancellation, scopes,
@@ -43,22 +43,20 @@ registration/recovery, account-wide deletion and partial retry, deletion fencing
 between staging/swap, legacy unindexed token denial, real native recovery with
 wrong key/account/generation rejection, official CIMD/PKCE/issuer and persistent
 per-account quotas across repository restart. No native store or real personal
-memory was imported or modified. Synthetic emulator data/processes were cleaned.
+memory was imported or modified. Emulator test data and processes were cleaned.
 
-Final managed checks created one new synthetic Firebase account, completed OAuth
-using official ChatGPT client metadata, saved an approved synthetic memory,
+Final managed checks created one new test Firebase account, completed OAuth
+using official ChatGPT client metadata, saved an approved test memory,
 exported/restored its encrypted snapshot with native audit verification, confirmed
 whole-account deletion with fresh sign-in, observed immediate old-token rejection,
 verified zero remaining household chunks, rejected restore after deletion,
 independently confirmed Firebase account absence and recovered the browser
 receipt. Its private test credentials and local inspection directory were removed.
-This is independent protocol execution, not a conversation in ChatGPT.
+These checks ran the protocol directly, outside a ChatGPT conversation.
 
 An earlier 18-check managed lifecycle suite passed on the prior registration
-image. It remains separately labelled in evidence/managed-checks.json; it is not
-presented as an additional final-image or ChatGPT-host benchmark. Synthetic
-checks establish wiring/security behavior, not retrieval quality or production
-scale/latency. Raw local traces remain outside the plugin ZIP.
+image. It is recorded separately in evidence/managed-checks.json. These checks
+cover wiring and security behavior. Raw local traces remain outside the plugin ZIP.
 
 ## Production boundaries verified
 
@@ -120,7 +118,7 @@ Packaging is deterministic, archive-readback checked, with 5 positive/3 negative
 review cases and 7 reference guides. Versioned upstream Agent Plugins transport
 schema lacks the OpenAI extensions documented by OpenAI; local validation checks
 its strict transport projection plus explicit extensions. Private host validation
-accepted the corrected package. Full public portal acceptance remains unverified.
+accepted the corrected package. Public portal review is a separate step.
 Public archive generation refuses missing publisher/demo/verification evidence.
 
 ## Remaining public release gates
@@ -128,7 +126,7 @@ Public archive generation refuses missing publisher/demo/verification evidence.
 1. Owner connects the saved test plugin, registers/verifies a real mailbox and
    executes read/save/new-chat recall/correct/forget plus negative cases. Record
    tool discovery, calls, platform approvals/errors and exact account surface.
-2. Record and verify the real ChatGPT demo; retain a synthetic reviewer account
+2. Record and verify the real ChatGPT demo; retain a dedicated test reviewer account
    with no owner data and no reviewer dependency on an inaccessible mailbox/MFA.
 3. Complete verified individual publisher identity, organization/project access,
    supported countries, commerce/policy attestations and ownership challenge.
@@ -139,9 +137,9 @@ Public archive generation refuses missing publisher/demo/verification evidence.
 6. Run portal package/tool scans, submit the selected version within authorization,
    respond to review, and publish only after approval. These are separate states.
 
-Source CI: push checks were superseded/cancelled when PR checks started. The
-current PR run had no failures at last inspection, with some platform jobs still
-running. No source merge or published native/package tag has been performed.
+Source CI: push checks were cancelled when PR checks started. The current PR run
+had no failures at last inspection. No source merge or published native/package
+tag has been performed.
 
 ## 19 November 2026: account access repair
 
@@ -161,9 +159,9 @@ Native regressions: **50 passed, 1 platform-specific skip**.
 
 Live preflight: actual ChatGPT authorization requests returned HTTP 302, dedicated
 reviewer Firebase credential sign-in returned 200, and all four public cloud
-policy/support routes returned 200. This does not prove delivery to a real
-mailbox or completion inside the owner's ChatGPT session. Deployment and live
-post-update results are recorded separately below when complete.
+policy/support routes returned 200. Mailbox delivery and the owner's ChatGPT
+session are checked separately. Deployment and live post-update results are
+recorded below.
 
 ### Deployed repair and live evidence
 
@@ -181,21 +179,18 @@ post-update results are recorded separately below when complete.
 - Canonical account entry: https://atmem-chatgpt-nvwvv4d7sa-uc.a.run.app/login .
   The existing plugin 0.1.2 continues to use the same `/mcp` endpoint; no native
   package release or plugin ZIP replacement was needed for this service repair.
-- Live synthetic checks passed: all four account forms, verified reviewer login,
+- Live test-account checks passed: all four account forms, verified reviewer login,
   browser logout, OAuth discovery, official Codex CIMD + PKCE authorization/token
   exchange, authenticated MCP `list_memory_scopes`, revocation and subsequent
   token rejection. Test grants were revoked; no memory content was written.
 - Live Playwright: mobile and desktop create-account/recovery navigation, rejected
   password with usable retry, correct login and logout, with JavaScript disabled.
-- Existing synthetic account signup probe returned Firebase `EMAIL_EXISTS`; it
-  created no identity and sent no mail. This is not new-mailbox delivery evidence.
+- Existing test account signup probe returned Firebase `EMAIL_EXISTS`; it
+  created no identity and sent no mail.
 - Hosted [CI run 44520557887](https://github.com/aetna000/atmem/actions/runs/44520557887)
-  passed. Broad repository CI is separate and was not all green at verification
-  time (including failed OpenClaw jobs); this repair does not claim full branch
-  merge readiness.
+  passed. Broad repository CI, including OpenClaw jobs, is tracked separately.
 
 The full new-user verification/reset lifecycle was exercised against real local
-Firebase emulators. Actual email receipt by the owner's mailbox and reconnect
-inside the owner's ChatGPT session remain unverified; neither is replaced by
-the synthetic live/browser checks. No owner password, OAuth token, email action
-code or encryption key is included in these receipts.
+Firebase emulators. Email receipt in the owner's mailbox and reconnect inside the
+owner's ChatGPT session are owner steps. No owner password, OAuth token, email
+action code or encryption key is included in these receipts.

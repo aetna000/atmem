@@ -1,3 +1,4 @@
+import os
 import json
 import hashlib
 from pathlib import Path
@@ -7,6 +8,7 @@ import pytest
 
 from atmem.governance.client import GovernanceClient, load_connection, save_connection
 from atmem.governance.guard import GovernanceGuard
+from atmem.private_paths import private_path
 from atmem.mcp import MCPServer
 
 
@@ -15,10 +17,16 @@ def test_connection_is_private_and_never_returns_the_token(tmp_path):
     client = GovernanceClient('https://atmem.ai/api/governance', 'atm_'+'a'*32+'.'+'b'*43)
     result = save_connection(client, {'agentId':'main','workspaceId':'c'*32}, path, enforce=True)
     assert 'api_key' not in result
-    assert path.stat().st_mode & 0o777 == 0o600
+    # POSIX mode bits, or the owner-only protected DACL on Windows.
+    assert path.stat().st_mode & 0o777 == 0o600 if os.name != 'nt' else private_path(path)
     _, binding = load_connection(path)
     assert binding['enforce'] is True
-    path.chmod(0o644)
+    if os.name != 'nt':
+        path.chmod(0o644)
+    else:
+        import subprocess
+        # Windows form of a world-readable credential: an allow ACE for Everyone.
+        subprocess.run(['icacls', str(path), '/grant', '*S-1-1-0:(R)'], check=True, capture_output=True)
     with pytest.raises(ValueError, match='owner-only'):
         load_connection(path)
 

@@ -4,10 +4,7 @@ from pathlib import Path
 import runpy
 import sys
 
-import pytest
 
-
-@pytest.mark.skipif(os.name == 'nt', reason='POSIX process-group regression')
 def test_owned_cli_descendants_stop_before_temp_home_cleanup(tmp_path):
     run = runpy.run_path(str(Path(__file__).parent / 'fixtures/host_process.py'))['run_owned_cli']
     # The descendant drops stdio, so the parent exits without waiting for it.

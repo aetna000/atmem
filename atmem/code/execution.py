@@ -9,21 +9,20 @@ from hashlib import sha256
 import hmac
 import os
 from pathlib import Path
-import signal
 import subprocess
 import threading
 import time
 from uuid import uuid4
 
 from atmem.code.experience import CodeExperience
+from atmem.process_tree import kill_group, release, spawn
 from atmem.core.canonical import canonical_json
 from atmem.extract.validation import screen_content
 from atmem.knowledge.contracts import ExecutionReceipt, ExperienceProposal, SourceAnchor, source_path, text
 
 
 def _execute(argv, root, timeout, max_output):
-    process = subprocess.Popen(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, start_new_session=os.name != 'nt')
+    process = spawn(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     buffers = [bytearray(), bytearray()]
     exceeded = threading.Event()
     lock = threading.Lock()
@@ -55,20 +54,19 @@ def _execute(argv, root, timeout, max_output):
         thread.join(timeout=.1)
     if stopped or any(t.is_alive() for t in threads):
         stopped = stopped or 'incomplete_output'
-        if os.name == 'nt':
-            subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'], capture_output=True, timeout=10)
-        else:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            except PermissionError:
-                # Some restricted hosts deny group signalling even for a
-                # direct child. Never broaden the target: kill that child only
-                # and let the bounded pipe-close check refuse incomplete data.
-                if process.poll() is None:
-                    process.kill()
+        try:
+            # POSIX process group / Windows Job Object owning every descendant.
+            kill_group(process)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            # Some restricted hosts deny group signalling even for a
+            # direct child. Never broaden the target: kill that child only
+            # and let the bounded pipe-close check refuse incomplete data.
+            if process.poll() is None:
+                process.kill()
     process.wait(timeout=10)
+    release(process)
     for thread in threads:
         thread.join(timeout=2)
     if any(t.is_alive() for t in threads):

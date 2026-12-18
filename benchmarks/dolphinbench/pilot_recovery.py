@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 from contextlib import closing, contextmanager
 import copy
-import fcntl
 from functools import lru_cache
 import json
 import math
@@ -21,6 +20,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+from atmem.locking import try_lock_descriptor, unlock_descriptor
 
 from .readiness import admit, identity, load_condition, pin, read, save, sha, verify_pin
 from .recording import fingerprint, micros
@@ -658,13 +659,13 @@ def epoch_lock(output):
     path = Path(output) / '.recovery.lock'
     with path.open('a') as stream:
         try:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try_lock_descriptor(stream.fileno())
         except BlockingIOError:
             raise ValueError('Recovery epoch is already running') from None
         try:
             yield
         finally:
-            fcntl.flock(stream, fcntl.LOCK_UN)
+            unlock_descriptor(stream.fileno())
 
 
 def preflight_resume(output, condition):

@@ -356,12 +356,18 @@ def rank_records(
     records: list[dict[str, Any]],
     *,
     fts_scores: dict[str, float] | None = None,
+    extra_text_scores: dict[str, float] | None = None,
 ) -> list[ScoredRecord]:
     """Score every candidate record against the query, best first.
 
     `fts_scores` are raw relevance scores from the store's full-text index
     (higher is better). When absent, a token-overlap fallback with light
     stemming is used so behavior degrades gracefully without FTS5.
+
+    `extra_text_scores` are absolute ``[0, 1]`` relevance channels (embedding
+    similarity or dependency-free paraphrase coverage). A record's text score
+    is the larger of its lexical score and that channel, so paraphrases can
+    surface without demoting any direct lexical match.
     """
     if not records:
         return []
@@ -400,6 +406,8 @@ def rank_records(
     for record in records:
         record_id = str(record.get("id"))
         text_score = text_scores.get(record_id, 0.0)
+        if extra_text_scores:
+            text_score = max(text_score, float(extra_text_scores.get(record_id, 0.0)))
         trust_score = _TRUST_SCORES.get(str(record.get("trust_tier")), 0.4)
         recency_score = recency_rank[record_id] / recency_denominator
         score = (

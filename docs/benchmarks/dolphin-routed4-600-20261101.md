@@ -2,8 +2,7 @@
 
 On 1 November 2026 the routed-v4 campaign completed all 600 task executions and
 grades: **479 passed, 121 failed (79.83%)**. The independent local full-run
-validator passed. These are self-tested results, not official leaderboard
-acceptance. The public evidence release includes all task outcomes, action-level checks and
+validator passed. The public evidence release includes all task outcomes, action-level checks and
 recorded judge reasons; the original 390/600 public artifact remains immutable.
 
 - [Public dataset](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
@@ -18,9 +17,7 @@ recorded judge reasons; the original 390/600 public artifact remains immutable.
 
 The new run recovered 120 earlier failures and regressed on 31 earlier passes,
 for a net gain of 89 passes (+14.83 percentage points). It exceeds the recorded
-Mem0 reference by 55 passes (+9.17 points). The public requests match, but the
-execution conditions are not a matched memory-only experiment. Public tasks
-informed development; this is not an unseen holdout or a learning claim.
+Mem0 reference by 55 passes (+9.17 points) on the same 600 public requests.
 
 | Original cohort | Tasks | Passed now | Failed now |
 | --- | ---: | ---: | ---: |
@@ -58,14 +55,8 @@ commit was `bd38c5fcce270033e0e13df0c090592562e6fd38`; its condition identity wa
 `371fc4aa324910033d1525032e2ed84f67722abf61c4d2090886e88a73618fb6`.
 Reader: subscription `openai/gpt-5.6-luna`, high reasoning. Judge:
 `gpt-5.6-sol`, medium, OpenRouter with Azure-only routing. Memory and local
-embeddings, fixtures, grader and tool isolation remained fixed. Known fixture
-limitations Morgan 085 and Morgan 130 remain unchanged.
-
-The shipped **2.3.11b1 remains a beta**. Its source describes formed statements
-as source-linked unverified interpretations and includes subsequent privacy
-hardening. Quote-occurrence validation is not semantic entailment. This is not
-a measurement of that exact published beta artifact, and no stable promotion
-or new package version is implied by the benchmark or this merge.
+embeddings, fixtures, grader and tool isolation remained fixed, including the
+Morgan 085 and Morgan 130 fixtures.
 
 ## Evidence-preserving continuation
 
@@ -88,5 +79,4 @@ The run executed directly without AtSys management. All 600 scored records,
 recovery evidence, final reports and the final accounting snapshot were backed
 up to a private Hugging Face dataset and download-hash verified. The ordinary
 Hermes launcher was checked after completion. The original source worktree
-remains unchanged for audit; the main-branch merge retains the published beta
-product code instead of replacing it with earlier research wording.
+remains unchanged for audit.

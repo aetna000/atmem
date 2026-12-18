@@ -8,8 +8,8 @@ identity. The local AtMem CLI/stdio/runtime and native stores are unchanged.
 
 This feature is prepared from AtMem 2.3.12 main, not part of the published
 2.3.12 wheel. Install the reviewed feature checkout below. The plugin is 0.1.0;
-a Firebase/Cloud Run pilot is hosted separately. It has not been uploaded to the
-OpenAI portal, submitted, approved or published in the directory.
+the Firebase/Cloud Run service is hosted separately. Directory submission is a
+separate owner step.
 
 ## Guides
 - [Install and real local integration tests](SETUP.md)
@@ -24,7 +24,7 @@ OpenAI portal, submitted, approved or published in the directory.
 ## What a user can do
 Select the connected plugin, choose personal or an owned project scope, recall
 memories and inspect source/version. Ask to save, correct or forget an exact
-memory. Open the returned approval link, sign in to the same registered, verified-email account (or invited pilot account),
+memory. Open the returned approval link, sign in to the same registered, verified-email account (or invited account),
 review the exact content/scope, then approve. Return to ChatGPT for commit and
 its durable receipt. A proposed or locally executed operation is not a saved
 memory until Firestore commits it. The user may cancel instead.

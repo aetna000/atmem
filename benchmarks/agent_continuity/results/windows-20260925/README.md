@@ -30,7 +30,6 @@ The screenshots show empty-state UI, not invented agent activity. The process-ki
 test uses a separate test authority, real file output containing the pinned public
 tau2 README, an installed application, and stock LangGraph restart. It waits for
 the actual lease, does not repair state, and produces one document per case.
-This does not establish production-wide reliability or power-loss durability.
 
 ## Problems found and corrected
 
@@ -49,7 +48,7 @@ This does not establish production-wide reliability or power-loss durability.
 The stock background processes did not survive SSH session termination. This
 machine uses the limited-user, manually started scheduled task **AtMem Windows
 Test Dashboards** to launch the normal `atmem init` and keep its parent alive.
-This workaround is not claimed as a shipped daemon fix or reboot-autostart test.
+This is a machine-local workaround.
 The new Home was first created by an elevated SSH session; its ownership and
 ACLs were corrected for the named Windows user before limited-user startup.
 The product still needs a documented/evaluated elevated-to-standard-user story.

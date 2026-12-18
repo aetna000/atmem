@@ -13,9 +13,9 @@ deletion fences all grants and household access immediately at its transaction.
 
 ## Health and observability
 GET /health returns only service/engine versions and operating mode, not
-account, memory, project config or token values. It is a liveness/config check,
-not a claim Firestore is reachable. Use a scheduled **synthetic** scoped workflow
-for readiness if approved, and clean its data. Observe aggregate HTTP status,
+account, memory, project config or token values. It is a liveness/config check;
+Firestore reachability is checked separately. Use a scheduled **test-account**
+scoped workflow for readiness if approved, and clean its data. Observe aggregate HTTP status,
 latency/error/conflict/quota counts without tool arguments or approval URLs.
 Access logging is disabled because OAuth codes/approval IDs appear in URLs.
 Cloud platform request logs and retention must be explicitly reviewed before
@@ -36,8 +36,7 @@ old envelopes. Source format mismatch and cipher tampering fail closed.
 - Browser/OAuth pending/code/access/refresh/grant data have separate expiries;
   access checks enforce them immediately. Firestore TTL on expires_at must be
   configured for physical cleanup, with optional bounded purge_expired_control.
-  TTL is verified ACTIVE in the atmem-chatgpt database; emulator behavior does
-  not prove production TTL deletion timing.
+  TTL is verified ACTIVE in the atmem-chatgpt database.
 - Obsolete snapshot chunks are removed after durable CAS. Inspect the cleanup
   flag. An ambiguous RPC commit never deletes possibly active chunks. Crashes
   may leave encrypted staged or obsolete chunks; prune_orphan_chunks is an
@@ -49,12 +48,12 @@ old envelopes. Source format mismatch and cipher tampering fail closed.
 See deploy/chatgpt/README.md. Firebase Hosting alone cannot run Python MCP.
 Cloud Run requires billing even within usage quotas. Snapshot storage keeps the
 real engine but amplifies Firestore document reads/writes; benchmark cost and
-latency with synthetic accounts before widening the pilot. Zero min instances
+latency with test accounts before widening access. Zero min instances
 and one max instance reduce exposure but are not spending caps. No LLM/embedding
 cost is introduced by this integration. A native indexed Firestore backend is
 future work; do not market the snapshot adapter as high-scale cloud retrieval.
 
-The approved atmemai pilot uses a separate named database and database-bound IAM. Never deploy
+The approved atmemai deployment uses a separate named database and database-bound IAM. Never deploy
 the demo deny-all rules over the production atmemai project's existing rules.
 See verification.md for provisioned resources and actual deployment/test status.
 The live website, existing default database and native memories are unchanged.

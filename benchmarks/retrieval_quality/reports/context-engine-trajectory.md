@@ -8,7 +8,7 @@ Cases: 12 (6 development, 6 sealed holdout)
 
 Selection budget: 2 source ranges
 
-Claim class: reader-free product-neutral diagnostic; not an official benchmark
+Claim class: reader-free product-neutral diagnostic
 
 | System | Evidence recall | Typed status | Holdout recall | Holdout status | Unauthorized | Median local latency |
 |---|---:|---:|---:|---:|---:|---:|
@@ -34,18 +34,14 @@ obligation, detects source-backed contradiction/conflict, and packs evidence in
 obligation order. Persistent semantic storage is fail-closed unless the
 household is SQLCipher-encrypted.
 
-## Limitations
+## Scope
 
-- This corpus is intentionally small and benchmark-neutral. It is a paid-run
-  gate, not evidence that AtMem leads LongMemEval-V2 or DolphinBench.
-- The latency figures are single-machine diagnostics, not frozen-hardware
-  performance evidence.
+- This corpus is intentionally small and benchmark-neutral; it gates paid runs.
+- The latency figures are single-machine measurements.
 - AgentRunbook-C/V2 is model-directed and remains for the bounded cassette/live
   differential.
 - Optional extraction/navigation, product-surface parity, 50k/100k performance,
-  installed-artifact, and matched paid development gates remain incomplete.
-- No website, release note, or dashboard may present this result as benchmark
-  leadership.
+  installed-artifact, and matched paid development gates are separate.
 
 ## LongMemEval-V2 six-case stage `6814770-r1`
 

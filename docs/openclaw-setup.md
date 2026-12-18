@@ -9,7 +9,7 @@
 ## Install
 
 ```bash
-python -m pip install --upgrade atmem==2.7.0
+python -m pip install --upgrade atmem==2.8.0
 atmem --version
 atmem openclaw install
 ```
@@ -37,7 +37,7 @@ Upgrade AtMem first, then refresh the existing bridge without creating a new
 migration or changing the current shadow/active mode:
 
 ```bash
-python -m pip install --upgrade atmem==2.7.0
+python -m pip install --upgrade atmem==2.8.0
 atmem openclaw upgrade
 atmem control verify
 atmem atbot doctor
@@ -94,7 +94,7 @@ atmem control restore --drill
 atmem control restore
 ```
 
-Both destructive state transitions require confirmation in an interactive terminal unless `--yes` is supplied deliberately. `control verify` and `restore --drill` are non-destructive. A failed activation does not claim success. A restore preserves AtMem evidence and does not undo past agent outputs.
+Both destructive state transitions require confirmation in an interactive terminal unless `--yes` is supplied deliberately. `control verify` and `restore --drill` are non-destructive. A failed activation reports failure. A restore preserves AtMem evidence and does not undo past agent outputs.
 
 ## Optional delegated context authority
 

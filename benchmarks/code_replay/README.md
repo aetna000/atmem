@@ -13,9 +13,8 @@ python -m benchmarks.code_replay.cli select /path/to/discovery.json
 python -m benchmarks.code_replay.cli preflight /path/to/protocol.json
 ```
 
-`validate` checks closed versioned schemas and returns a canonical digest. It
-does not establish that referenced source/test/price/qualification artifacts are
-genuine. `select` accepts `atmem-click-discovery-input-v1` metadata with
+`validate` checks closed versioned schemas and returns a canonical digest.
+`select` accepts `atmem-click-discovery-input-v1` metadata with
 `anchor_commit` and validated `candidates`; retains every supplied exclusion;
 selects the latest five eligible mainline changes, replayed chronologically;
 and cannot widen the 100-entry horizon. Eligibility remains evaluator-declared
@@ -70,8 +69,7 @@ is checked after a turn and cannot be presented as a hard provider-side cap.
 
 Run evidence is encrypted through the existing EvidenceService. Submitted CLI
 input is distinct from independently observed model input. The streams do not
-include every system/model boundary, so complete black-box reconstruction is
-not claimed. `report.py --include-memories` performs authorized stdout inspection;
+include every system/model boundary. `report.py --include-memories` performs authorized stdout inspection;
 the default persisted report contains only comparison metadata. Optional
 `--archive-root` writes ML-KEM/AES-GCM/ML-DSA recipient-encrypted archives and
 verifies exact event round trips. `--key-root` must remain off MEM. Do not lose

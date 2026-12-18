@@ -125,7 +125,7 @@ def test_partial_output_survives_public_timeout(worker, tmp_path):
     result = worker.run_bounded([sys.executable, "-u", "-c", 'print("partial",flush=True);import time;time.sleep(5)'],
         cwd=tmp_path, environment=os.environ.copy(), seconds=.2)
     assert result["reason"] == "public_test_timeout"
-    assert base64.b64decode(result["output_base64"]) == b"partial\n"
+    assert base64.b64decode(result["output_base64"]).replace(b"\r\n", b"\n") == b"partial\n"  # Windows text stdout uses CRLF
     assert result["exit_code"] != 0
 
 

@@ -1,5 +1,6 @@
 """Harness control-flow tests, never historical task-performance evidence."""
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -28,10 +29,24 @@ def test_measurements_use_last_summary_and_report_missing_tokens_unknown():
         "input_tokens": 100, "output_tokens": 7, "cached_tokens": 20}
 
 
+def _fake_cli(tmp_path, source):
+    """An executable CLI stand-in: a shebang script on POSIX, a .cmd launcher on Windows."""
+    if os.name != "nt":
+        fake = tmp_path / "fake-cli"
+        fake.write_text("#!" + sys.executable + "\n" + source)
+        fake.chmod(0o700)
+        return fake
+    script = tmp_path / "fake-cli.py"
+    script.write_text(source)
+    fake = tmp_path / "fake-cli.cmd"
+    fake.write_text('@"' + sys.executable + '" "' + str(script) + '" %*\r\n')
+    return fake
+
+
 def test_parent_exit_does_not_leave_descendant_pipe_hanging(tmp_path, monkeypatch):
-    fake = tmp_path / "fake-cli"
-    fake.write_text("#!" + sys.executable + "\nimport os,time\nif os.fork()==0:\n time.sleep(30)\nelse:\n os._exit(0)\n")
-    fake.chmod(0o700)
+    # The descendant inherits the stdout pipe and outlives its parent.
+    fake = _fake_cli(tmp_path, "import os,subprocess,sys\n"
+                     "subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])\nos._exit(0)\n")
     monkeypatch.setattr(runner, "permission_arguments", lambda roots: [])
     workspace, home, temporary = [tmp_path / n for n in ("workspace", "home", "tmp")]
     for path in (workspace, home, temporary):
@@ -43,13 +58,11 @@ def test_parent_exit_does_not_leave_descendant_pipe_hanging(tmp_path, monkeypatc
 
 
 def test_reaped_parent_never_gets_a_late_group_signal(tmp_path, monkeypatch):
-    fake = tmp_path / "fake-cli"
-    fake.write_text("#!" + sys.executable + "\nprint('{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":1,\"cached_input_tokens\":0,\"output_tokens\":1}}')\n")
-    fake.chmod(0o700)
+    fake = _fake_cli(tmp_path, "print('{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":1,\"cached_input_tokens\":0,\"output_tokens\":1}}')\n")
     monkeypatch.setattr(runner, "permission_arguments", lambda roots: [])
     def forbidden(*args):
         raise PermissionError("reused process group must not be signalled")
-    monkeypatch.setattr(runner.os, "killpg", forbidden)
+    monkeypatch.setattr(runner, "kill_group", forbidden)
     workspace, home, temporary = [tmp_path / name for name in ("workspace", "home", "tmp")]
     for path in (workspace, home, temporary):
         path.mkdir()

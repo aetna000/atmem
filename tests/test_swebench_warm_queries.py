@@ -25,7 +25,8 @@ def test_persistent_probe_reuses_one_isolated_process_and_cleans_its_group(monke
     monkeypatch.setattr(subprocess, 'Popen', launch)
     monkeypatch.setattr(subprocess, 'check_output', lambda _: b'')
     monkeypatch.setattr(select, 'select', lambda *args: ([process.stdout], [], []))
-    monkeypatch.setattr(os, 'killpg', lambda pid, sig: signals.append(pid))
+    # PROBE runs on the remote Linux worker; Windows' os has no killpg to replace.
+    monkeypatch.setattr(os, 'killpg', lambda pid, sig: signals.append(pid), raising=False)
     monkeypatch.setenv('UNRELATED_OWNER_CREDENTIAL', 'not-forwarded')
     config = {'arm': 'atmem_structure', 'graph': {'home': '/benchmark/home',
               'server': {'command': '/benchmark/venv/bin/python', 'args': ['-I', 'serve']}},

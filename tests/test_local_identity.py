@@ -113,6 +113,20 @@ def test_login_throttles_and_recovery_revokes_sessions(tmp_path: Path) -> None:
     assert identity.login(recovered["username"], recovered["temporary_password"])["account"]["password_change_required"] is True
 
 
+def test_recovery_refuses_identity_files_writable_by_others(tmp_path: Path) -> None:
+    identity = service(tmp_path)
+    bootstrap_login(identity)
+    directory = identity.accounts.path.parent
+    if os.name == "nt":
+        import subprocess
+        # Grant Everyone (S-1-1-0) write: the Windows form of a world-writable directory.
+        subprocess.run(["icacls", str(directory), "/grant", "*S-1-1-0:(W)"], check=True, capture_output=True)
+    else:
+        directory.chmod(0o777)
+    with pytest.raises(PermissionError, match="not group/other writable"):
+        identity.recover_administrator("RECOVER LOCAL ADMINISTRATOR")
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows replace semantics")
 def test_identity_document_retries_transient_windows_replace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

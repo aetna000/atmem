@@ -98,7 +98,7 @@ export function extractTypeFields(source, typeName) {
     // 2026.11.5 adds an optional requester-model field to the v2 branch.
     // The default remains v1 -> the same base. Recognize only these reviewed
     // branches, never infer fields/authority for an unknown alias or default.
-    const reviewedToolAlias = /type OpenClawPluginToolContext<Version extends 1 \| 2 = 1> = Version extends 2 \? OpenClawPluginToolContextBase & \{\s*assertInvocationCurrent: \(\) => void;\s*(?:\/\*\* Optional on older hosts and on turns without admitted requester\/session authority\. \*\/\s*runtimeContext\?: \{\s*models\?: PluginRequesterModels;\s*\};\s*)?\} : OpenClawPluginToolContextBase;/;
+    const reviewedToolAlias = /type OpenClawPluginToolContext<Version extends 1 \| 2 = 1> = Version extends 2 \? OpenClawPluginToolContextBase & \{\s*assertInvocationCurrent: \(\) => void;\s*(?:(?:\/\*\* Optional on older hosts and on turns without admitted requester\/session authority\. \*\/\s*)?runtimeContext\?: \{\s*models\?: PluginRequesterModels;\s*\};\s*)?\} : OpenClawPluginToolContextBase;/;
     if (typeName === "OpenClawPluginToolContext" && reviewedToolAlias.test(source)) {
       return extractTypeFields(source, "OpenClawPluginToolContextBase");
     }

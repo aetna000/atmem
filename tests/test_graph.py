@@ -250,14 +250,17 @@ def test_graph_can_nominate_record_outside_lexical_candidate_window() -> None:
     for index in range(80):
         memory.remember("u1", f"My unrelated setting {index} is value-{index}.")
 
+    # The query names the boss but shares no word or everyday concept with
+    # the target record, so only the graph hop (boss -> Sarah) can reach it.
+    # ("use for flights" is now bridged by paraphrase recall via "airport".)
     lexical_ids = {
         item["id"]
         for item in memory.recall(
-            "u1", "What does my boss use for flights?", limit=10, use_graph=False
+            "u1", "What does my boss need?", limit=10, use_graph=False
         )
     }
     graph_results = memory.recall(
-        "u1", "What does my boss use for flights?", limit=10, use_graph=True
+        "u1", "What does my boss need?", limit=10, use_graph=True
     )
 
     assert target["id"] not in lexical_ids

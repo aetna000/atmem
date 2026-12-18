@@ -45,12 +45,10 @@ same confirmation IDs to measure larger-haystack behavior.
 
 ## Three-percent development pilots
 
-The pilot is a cost and plumbing check, not an accuracy claim.
+The pilot checks cost and plumbing.
 
 The first Runpod execution on 2026-09-28 stopped safely after seven paired
 questions because later reader responses did not contain final answer text.
-Its incomplete, development-only findings and reconciled costs are recorded in
-[`reports/longmemeval-v2-development-pilot-20260928.md`](reports/longmemeval-v2-development-pilot-20260928.md).
 
 - `longmemeval-v2-pilot-v1.json` selects 14 development questions: one from
   each frozen domain-by-ability stratum. It contains no confirmation IDs.

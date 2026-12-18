@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "atmem"
-version = "2.7.0"
-description = "Host-neutral Agent Black Box and reversible memory control plane."
+version = "2.8.0"
+description = "Shared memory for AI agent teams: better recall, poisoned memory stopped, every agent under control."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE", "third_party/cognee/LICENSE", "third_party/cognee/NOTICE.md", "third_party/cognee/import-manifest.json"]
 authors = [{ name = "Javad Taghia", email = "taghia.javad@gmail.com" }]
 maintainers = [{ name = "Aetna / AtMem", email = "aetna000@gmail.com" }]
-keywords = ["agent-black-box", "agent-memory", "audit", "mcp", "provenance", "sqlite"]
+keywords = ["agent-memory", "memory-poisoning", "incident-response", "access-control", "mcp", "multi-agent"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
@@ -27,7 +27,6 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-  "atmem-atbot==0.1.3",
   "cryptography>=42,<49",
 ]
 
@@ -80,7 +79,7 @@ pydantic-provider = [
   "pydantic>=2.0,<3",
 ]
 atbot = [
-  # Kept as a compatibility extra; AtBot is now installed by default.
+  "atmem-atbot==0.1.3",
 ]
 pydantic-ai = [
   "pydantic-ai-slim>=2.0,<3",

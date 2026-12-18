@@ -234,7 +234,7 @@ review their adapter before publication.
 - MemoryDojo (155 multi-session trajectories in 4 domains) and MemPoison
   (1,227 hand-validated cases across attack types, channels and substrates):
   multi-session memory poisoning with factorial coverage.
-- Memory Integrity Benchmark: categories × 100 trials, with honest
+- Memory Integrity Benchmark: categories × 100 trials, with explicit
   `NOT_REPRESENTABLE` cells.
 - Revoked but Still Authoritative: revoked facts must stay out of retrieval, and
   payload wording changes agent behaviour.

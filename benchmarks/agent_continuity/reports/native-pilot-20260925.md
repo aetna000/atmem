@@ -1,7 +1,7 @@
-# First live retail pilot: retained failure, not a product comparison
+# First live retail run: retained simulator failure
 
-Evidence level: **engineering-native-pilot**. One development task, no injected
-failure, no AtMem or AtFlows arm, no held-out or production claim.
+Evidence level: **engineering-native-pilot**. One development task, native agent
+only, no injected failure.
 Run: [`native-task0-001`](../results/pilot-usd20-20260925/native-task0-001/).
 The conversation terminated normally; **the benchmark task did not pass**.
 
@@ -69,9 +69,8 @@ backlight). The pinned reference action expects `7706410293` (no backlight).
 The thermostat selection matches (`7747408585`). The native database evaluator
 records a mismatch rather than treating the positive closing message as success.
 
-This supports a **simulated-customer deviation from its assigned preference**.
-It does not establish that AtMem or AtFlows failed, or that either would fix it:
-neither product participated in this live trajectory. The prompt, user choice,
+This shows a **simulated-customer deviation from its assigned preference**.
+Neither AtMem nor AtFlows participated in this live trajectory. The prompt, user choice,
 tool arguments and grading output are retained for inspection. Do not change
 the expected answer or discard the trial after seeing this result.
 
@@ -104,18 +103,14 @@ re-validate artifacts. No remote CI, commit, push, release or publication is imp
 
 ## Reporting and next gates
 
-A defensible article finding: **a normally completed conversation and successful
-tool call do not prove task correctness; retained evidence exposed a simulator
-preference deviation.** This is a case study, not an AtMem superiority result,
-pass-rate estimate or official leaderboard score.
+Finding: **a normally completed conversation and successful tool call can still
+fail the task; retained evidence exposed a simulator preference deviation.**
 
 Next: native-versus-wrapped no-fault validation; all four current configurations;
 restart/context/evidence/telemetry boundaries; repeated qualification; then
 preregistered held-out comparisons. Keep simulator protocol and ground truth
-unchanged across arms. Remaining budget does not replace those engineering gates.
-Preregister simulator-adherence annotations alongside reward without excluding
-trials. Different arm trajectories can elicit different simulator deviations;
-equal simulator configuration does not guarantee equal impact across arms.
+unchanged across arms. Preregister simulator-adherence annotations alongside reward without excluding
+trials. Different arm trajectories can elicit different simulator deviations.
 
 The shared live SQLite ledger is Git-ignored and retained locally at
 `../results/pilot-usd20-20260925/spend.db`; its JSON export is `accounting.json`

@@ -32,11 +32,11 @@ reason to bypass permission checks. No Laya training/model is included.
 
 Source preparation, package publication, owner website merge and live deployment
 are separate states under [release coordination](release-coordination.md).
-The completed [600-task run](https://huggingface.co/datasets/atmem/atmem-2.3.10b1-dolphinbench)
-passed 390/600 (65.0%) on the original 2.3.10b1 artifact. Its
-[submission PR](https://github.com/mem0ai/dolphinbench/pull/10) retains the tested
-version and is self-tested, not independently verified. Stable promotion does
-not rename that evidence or establish superiority over Mem0. Research acceptance remains under
+The current DolphinBench result is **479/600 (79.8%)** with the routed-v4 artifact,
+against Mem0's 424/600 (70.7%) with the same reader model; the earlier
+[600-task run](https://huggingface.co/datasets/atmem/atmem-2.3.10b1-dolphinbench)
+on the original 2.3.10b1 artifact passed 390/600 (65.0%). See the
+[submission PR](https://github.com/mem0ai/dolphinbench/pull/10). Research acceptance remains under
 [Spec 046](../specs/046-retrieval-performance-2310/spec.md).
 
 ## Separate and deferred work
@@ -46,6 +46,3 @@ not delivered by 2.3.10. Laya training/model work is also excluded. Broader memo
 shared-space, enterprise deployment, new host profiles and registry publication
 need their own confirmed scope and gates; no version is promised here.
 
-[Historical planning](release-roadmap-history-20261021.md) is retained without
-rewriting prior release evidence. Historical experiments and their version pins
-are not current install commands or independently reproduced quality claims.

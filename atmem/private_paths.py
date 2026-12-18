@@ -134,3 +134,46 @@ def protect_private_path(path):
         if error:raise OSError(error,'Windows private ACL update failed')
     finally:kernel.LocalFree(descriptor)
     if not private_path(path):raise OSError('Windows private ACL verification failed')
+
+
+# FILE_WRITE_DATA, FILE_APPEND_DATA, FILE_WRITE_EA, FILE_WRITE_ATTRIBUTES, DELETE,
+# WRITE_DAC, WRITE_OWNER, GENERIC_ALL, GENERIC_WRITE.
+_WINDOWS_WRITE_RIGHTS=0x2|0x4|0x10|0x100|0x10000|0x40000|0x80000|0x10000000|0x40000000
+
+
+def owner_write_only(path):
+    """Owned by this OS user and not writable by anyone else.
+
+    POSIX: ``st_uid`` is the caller and no group/other write bit is set.
+    Windows: the owner is the caller (or SYSTEM/Administrators) and no allow
+    ACE grants a write, delete or permission-change right to another SID.
+    Reading by others is not judged here (use :func:`private_path` for that).
+    """
+    path=Path(path)
+    try:
+        if not _ordinary(path):return False
+        info=path.stat()
+        if os.name!='nt':
+            return info.st_uid==os.getuid() and not info.st_mode&0o022
+        c,w,adv,kernel=_windows_api()
+        owner=c.c_void_p();dacl=c.c_void_p();descriptor=c.c_void_p()
+        error=adv.GetNamedSecurityInfoW(str(path.absolute()),1,5,c.byref(owner),None,
+                                      c.byref(dacl),None,c.byref(descriptor))
+        if error:raise OSError(error,'Windows ACL read failed')
+        try:
+            trusted={_current_sid(),'S-1-5-18','S-1-5-32-544'}
+            if _sid_text(owner) not in trusted or not dacl:return False
+            trusted.add('S-1-3-4')  # OWNER RIGHTS: whoever owns it, verified trusted above
+            count=c.cast(dacl,c.POINTER(w.WORD))[2]
+            if count>1024:return False
+            for number in range(count):
+                ace=c.c_void_p()
+                if not adv.GetAce(dacl,number,c.byref(ace)):return False
+                kind,flags=c.cast(ace,c.POINTER(w.BYTE))[0],c.cast(ace,c.POINTER(w.BYTE))[1]
+                if kind==1 or flags&0x08:continue  # deny ACE, or inherit-only (not applied to this object)
+                if kind!=0:return False  # unknown/object/callback allow ACE fails closed
+                mask=c.cast(ace.value+4,c.POINTER(w.DWORD))[0]
+                if mask&_WINDOWS_WRITE_RIGHTS and _sid_text(ace.value+8) not in trusted:return False
+            return True
+        finally:kernel.LocalFree(descriptor)
+    except (OSError,ValueError,TypeError):return False

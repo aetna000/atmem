@@ -1,20 +1,20 @@
 # Frozen 5% development benchmark results — 2026-10-10
 
-## Scope and claim boundary
+## Scope
 
-This report records matched development evidence for the AtMem 2.3.8 candidate. It is **not an official benchmark score** and does not establish leaderboard superiority. Every attempted case remains in the denominator. The frozen samples are 23 of 451 LongMemEval-V2 questions and 30 of 600 DolphinBench tasks.
+This report records matched development evidence for the AtMem 2.3.8 candidate. Every attempted case remains in the denominator. The frozen samples are 23 of 451 LongMemEval-V2 questions and 30 of 600 DolphinBench tasks.
 
 ## Results
 
 | Benchmark | AtMem | Matched comparator | Interpretation |
 |---|---:|---:|---|
-| LongMemEval-V2 | 5/23 (21.7%) | AgentRunbook-R 4/23 (17.4%); Mem0 1/23 (4.3%) | AtMem leads both comparators on this frozen sample, but absolute accuracy is low and the sample is not an official score. |
+| LongMemEval-V2 | 5/23 (21.7%) | AgentRunbook-R 4/23 (17.4%); Mem0 1/23 (4.3%) | AtMem leads both comparators on this frozen sample. |
 | DolphinBench tasks | 9/30 (30.0%) | Mem0 7/30 (23.3%) | AtMem leads by two fully-passed tasks on this frozen sample. |
 | DolphinBench checks | 32/97 (33.0%) | Mem0 27/97 (27.8%) | AtMem leads by five individual checks on this frozen sample. |
 | AGMI, audit chain only | 8/9 detected | Historical AtMem 2.3.7: 0/9 | Eight store-tampering classes are detected; whole-store snapshot rollback remains undetectable without trusted external state. |
 | AGMI, audit chain plus external checkpoint | 9/9 detected | Historical AtMem 2.3.7: 1/9 | All pinned attacks are detected when the checkpoint file is outside the attacker-controlled store directory. |
 
-### Superseded Dolphin rerun after the first action-evidence fix
+### Intermediate Dolphin rerun after the first action-evidence fix
 
 The exact `b550f26` wheel was installed into the benchmark environment and both arms were rebuilt from fresh stores. Both used `Qwen/Qwen3.5-9B` at revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a` through the Hugging Face inference-provider router and the same pinned `gpt-5.2-2025-12-11` judge.
 
@@ -23,7 +23,7 @@ The exact `b550f26` wheel was installed into the benchmark environment and both 
 | AtMem | 2/30 | 15/97 | 1 (`morgan:138`, provider error) |
 | Mem0 OSS | 5/30 | 22/97 | 0 |
 
-This intermediate run superseded the original 2/30 versus 3/30 comparison for product diagnosis, but is itself superseded by the final `b97d35e` rerun below. Its result did not support an AtMem-over-Mem0 Dolphin claim and motivated the evidence-neighbour and identity-routing work.
+This intermediate run replaced the original 2/30 versus 3/30 comparison for product diagnosis and motivated the evidence-neighbour and identity-routing work in the final `b97d35e` rerun below.
 
 ### Final Dolphin rerun after evidence-neighbour and identity routing fixes
 

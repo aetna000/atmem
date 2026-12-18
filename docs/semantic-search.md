@@ -4,7 +4,7 @@ AtMem keeps canonical memory in SQLite and semantic vectors in a disposable
 sidecar. A base installation automatically provides deterministic local
 hashing for diagnostics and index plumbing, so canonical memory and lexical
 recall remain useful without a model runtime, network connection, or hosted
-provider. Diagnostic hash similarity cannot independently authorize injection.
+provider. Diagnostic hash similarity never authorizes injection on its own.
 Semantic vectors never authorize, admit, promote, or change a memory.
 
 ## Guided local setup
@@ -18,13 +18,13 @@ Changing models never changes canonical memory.
 Install the optional runtime, then run the guided command:
 
 ```bash
-python -m pip install "atmem[semantic]==2.7.0"
+python -m pip install "atmem[semantic]==2.8.0"
 atmem semantic setup memories.db --subject user-1
 ```
 
 AtMem detects memory, architecture, and any observed accelerator, shows
 compatible checked-in catalog choices with approximate download sizes and
-resource caveats, and allows a manual `--provider` and `--model` selection. The
+resource notes, and allows a manual `--provider` and `--model` selection. The
 catalog covers both the `ollama` runtime — which needs a running service but no
 Python model runtime — and `sentence-transformers`.
 
@@ -32,7 +32,7 @@ Accelerator detection uses only platform and `PATH` evidence, so it reports
 `metal`, `cuda`, `rocm`, or `none` without importing an optional runtime. On a
 platform where physical memory cannot be measured, memory is reported as
 unknown rather than zero and every recommendation is marked
-`memory_unverified` — an unmeasurable machine gets a caveated list instead of
+`memory_unverified` — an unmeasurable machine gets a marked list instead of
 an empty one that would read as "no model fits this hardware".
 
 AtMem will not let `sentence-transformers` download a selected model unless the
@@ -73,9 +73,8 @@ atmem semantic rebuild memories.db --subject user-1
 Health is one of:
 
 - `healthy`: model identity, dimensions, source digest, and coverage verify.
-- `weak`: deterministic diagnostic hashing is active; it is not a
-  production-quality semantic profile and cannot independently authorize
-  injection.
+- `weak`: deterministic diagnostic hashing is active; use a catalog model for
+  production semantic recall. Hashing never authorizes injection on its own.
 - `missing`: no active epoch exists.
 - `legacy`: the active epoch lacks enough identity or manifest evidence.
 - `stale`: canonical content, lifecycle, generation, coverage, or the household
@@ -104,7 +103,19 @@ An interruption, provider timeout, dimension change, or disk error leaves the
 previous valid epoch active. If canonical memory changed, rerun `semantic
 rebuild`; the stale partial epoch is retired when its replacement starts.
 
-## Safe fallback and limitations
+## Recall and search
+
+`Memory.recall` and the Mem0-compatible `Memory.search` use a subject's
+active production epoch automatically: cosine similarity nominates
+candidates and is fused into the text score. Only local models qualify —
+`sentence-transformers`, or an Ollama/OpenAI-compatible endpoint on
+loopback that the operator approved during setup. The diagnostic hashing
+epoch is skipped, and an epoch bound to a remote endpoint is never queried
+automatically. Without a model, recall still scores paraphrases with a
+dependency-free concept lexicon; see
+[Mem0 compatibility](mem0-compatibility.md#relevance).
+
+## Safe fallback
 
 - `atmem search --mode semantic|hybrid` verifies the selected epoch before
   nomination and reloads every result from canonical memory.

@@ -143,16 +143,17 @@ def source_transition(old, new):
     new_sources = read(verify_pin(new['inputs']['source_manifest']))
     for entry in old_sources + new_sources:
         verify_pin(entry)
+    # Pinned paths use the host separator; compare and key them as POSIX paths.
     suffix = '/benchmarks/dolphinbench/export.py'
-    paths = [p['path'] for p in old_sources if p['path'].endswith(suffix)]
+    paths = [Path(p['path']) for p in old_sources if Path(p['path']).as_posix().endswith(suffix)]
     if len(paths) != 1:
         raise ValueError('Original source root is ambiguous')
-    old_root = Path(paths[0][:-len(suffix)])
+    old_root = paths[0].parents[2]
     def mapping(entries, root):
         result = {}
         for entry in entries:
             path = Path(entry['path'])
-            key = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+            key = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
             if key in result:
                 raise ValueError('Duplicate source identity')
             result[key] = entry['sha256']

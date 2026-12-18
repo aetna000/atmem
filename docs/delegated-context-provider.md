@@ -31,10 +31,9 @@ Pydantic AI, or LangGraph.
 - The provider must implement the closed v1 request/result contracts and hold
   the private half of an Ed25519 signing key.
 - AtMem receives the base64 public key, a request key ID/private secret-file reference, and a numeric loopback HTTP endpoint
-  such as `127.0.0.1`. Remote endpoints and wildcard scopes are rejected in this
-  beta.
+  such as `127.0.0.1`. Remote endpoints and wildcard scopes are rejected.
 - The host must supply an authenticated `user_id`. Prompt text, a memory subject,
-  or an agent-generated claim cannot establish user identity.
+  or an agent-generated claim is never accepted as user identity.
 
 ## Set up a delegated provider
 
@@ -92,7 +91,7 @@ For OpenClaw, map the opaque authenticated user in the bridge configuration:
 ```
 
 This mapping does not enable delegation. The AtMem registration is the single
-activation switch. If OpenClaw cannot prove the sender is the owner, AtMem
+activation switch. If OpenClaw cannot confirm the sender is the owner, AtMem
 withholds delegated context.
 
 ### Isolated local CLI identity (2.2.6)
@@ -137,7 +136,7 @@ Missing scope or unverified process origin fails closed. `requireOwner: false`
 and the complete mapping are both required; the default owner gate is unchanged.
 
 This origin-metadata-absent exception requires POSIX ownership and permissions.
-It is unavailable on Windows, where these bits do not prove ACL isolation.
+It is unavailable on Windows, where POSIX permission bits do not represent ACL isolation.
 Windows integrations must supply authenticated owner metadata or an explicitly
 supported host-origin binding; absence continues to withhold delegated context.
 
@@ -213,8 +212,8 @@ For a delegated injection, evidence distinguishes:
 3. the OpenClaw adapter observed exactly one matching segment at `llm_input`;
 4. the model produced output afterward.
 
-Authorization alone is not delivery proof, and delivery does not prove that the
-model followed the context or that a real-world action succeeded.
+Authorization alone is not delivery proof. Neither authorization nor delivery shows
+that the model followed the context or that a real-world action succeeded.
 
 ## Failure behavior
 

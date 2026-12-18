@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
-import select
 import subprocess
 import sys
+import threading
 import pytest
 from tools.recover_swebench_grade import framing_only, NEW_LOADER, OLD_LOADER
 
@@ -14,8 +14,14 @@ def test_framed_job_finishes_without_ssh_eof_and_children_get_empty_stdin():
     try:
         process.stdin.write(json.dumps({'program': code, 'payload': '结构\nlate'}) + '\n')
         process.stdin.flush()  # Deliberately leave stdin open, as in the Windows failure.
-        assert select.select([process.stdout], [], [], 5)[0]
-        response = json.loads(process.stdout.readline())
+        # A bounded wait for one framed reply while stdin stays open (portable:
+        # select() only accepts pipes on POSIX).
+        lines = []
+        reader = threading.Thread(target=lambda: lines.append(process.stdout.readline()), daemon=True)
+        reader.start()
+        reader.join(5)
+        assert lines, 'framed reply did not arrive while stdin stayed open'
+        response = json.loads(lines[0])
         assert response == {'value': '结构\nlate', 'child_eof': True}
         assert process.wait(timeout=5) == 0
     finally:

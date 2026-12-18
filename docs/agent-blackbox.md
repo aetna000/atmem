@@ -93,6 +93,6 @@ visible and produce a separate verdict. Missing hook events produce
 
 ## What it does not mean
 
-A verified flight does not prove that an external real-world outcome occurred. For example, a completed email tool hook proves that the host observed the tool return; proving delivery requires evidence from the mail system. It also does not semantically validate claims in the assistant response.
+A verified flight records what the host observed, not the external real-world outcome. For example, a completed email tool hook proves that the host observed the tool return; proving delivery requires evidence from the mail system. It also does not semantically validate claims in the assistant response.
 
 Future system-of-record verifiers can bind independently checked outcomes to the same flight without weakening this claim boundary.

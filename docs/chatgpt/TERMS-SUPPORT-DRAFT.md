@@ -5,7 +5,7 @@ names Javad Taghia; no OpenAI identity verification has been observed. Confirm
 its exact displayed portal value before setting developerName or submitting.
 
 Proposed product description: AtMem provides explicitly governed personal and
-project semantic memory through ChatGPT. The initial cloud pilot requires an
+project semantic memory through ChatGPT. The cloud service requires an
 invited account. ChatGPT account and workspace permissions also apply. It is not
 a complete chat recorder, model-training service, cloud-provisioning tool or
 promise that every chat will automatically invoke memory.

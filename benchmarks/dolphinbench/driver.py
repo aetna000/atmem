@@ -18,7 +18,7 @@ def private_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = path.with_name(path.name + '.preparing')
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, 'w') as output:
+    with os.fdopen(fd, 'w', encoding='utf-8') as output:
         json.dump(value, output, ensure_ascii=False)
         output.write('\n')
         output.flush()
@@ -67,7 +67,7 @@ class AtMemHost:
                 memory_engine=memory_engine, authorize_history_import=memory_engine == 'context-v3')
             self.binding, self.credential = grant['binding'], grant['credential']
             fd = os.open(self.root / 'scoped-credential', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, 'w') as output:
+            with os.fdopen(fd, 'w', encoding='utf-8') as output:
                 output.write(self.credential)
                 output.flush()
                 os.fsync(output.fileno())
@@ -140,11 +140,11 @@ class AtMemHost:
         if getattr(self,'native_soul',None) is not None:
             soul_path=home/'SOUL.md'
             if soul_path.exists():
-                if soul_path.read_text()!=self.native_soul:
+                if soul_path.read_text(encoding='utf-8')!=self.native_soul:
                     raise ValueError('native identity changed; use a fresh profile')
             else:
                 fd=os.open(soul_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-                with os.fdopen(fd,'w') as stream:
+                with os.fdopen(fd,'w',encoding='utf-8') as stream:
                     stream.write(self.native_soul);stream.flush();os.fsync(stream.fileno())
         install(home, apply=True)
         private = home / '.atmem'
@@ -160,7 +160,7 @@ class AtMemHost:
                 raise ValueError('Profile credential changed')
         else:
             fd = os.open(credential_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, 'w') as output:
+            with os.fdopen(fd, 'w', encoding='utf-8') as output:
                 output.write(self.credential)
         toolsets = ['hermes-cli', 'memory', 'session_search']
         if mcp:

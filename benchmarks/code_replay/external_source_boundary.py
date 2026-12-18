@@ -20,6 +20,7 @@ def bootstrap_source(control_source, *, result_transport=None, runtime_projectio
     directory = Path(__file__).parent
     modules = [("atmem_external_control", control_source),
         ("benchmarks.code_replay.source_policy", (directory / "source_policy.py").read_text()),
+        ("benchmarks.code_replay.portable_fs", (directory / "portable_fs.py").read_text()),
         ("benchmarks.code_replay.source_capture", (directory / "source_capture.py").read_text())]
     if result_transport is not None:
         modules.append(("benchmarks.code_replay.result_transport",

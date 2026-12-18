@@ -15,8 +15,8 @@ import platform
 import re
 try:
     import resource
-except ImportError:  # Windows: unavailable measurement stays explicit.
-    resource = None
+except ImportError:  # Windows has no resource module
+    resource = None  # Windows: peak working set in bytes via process_tree
 import sqlite3
 import statistics
 import sys
@@ -27,6 +27,7 @@ import urllib.request
 from atmem.contracts.feedback import FeedbackScope
 from atmem.core.canonical import canonical_json
 from atmem.evidence.service import EvidenceService
+from atmem.process_tree import peak_rss_bytes
 from atmem.feedback.adaptation import AdaptationService, FORMAT, Grade, fingerprint, policy as validate_policy
 from atmem.feedback.service import FeedbackService
 from atmem.feedback.store import FeedbackError
@@ -366,7 +367,7 @@ def run(args):
             subset=[t for t in report["trials"] if t["arm"]==arm and t["input"]["drift_notice"]==drift and t["state"]=="complete"]
             summary["strata"][name][arm]={"tasks":len(subset),"correct":sum(t["grade"]["correct"] for t in subset),"mean_reward":sum(t["grade"]["reward"] for t in subset)/len(subset) if subset else None}
     summary["systems"]={"task_p50_seconds":statistics.median(times),"task_p95_seconds":ordered[math.ceil(.95*len(ordered))-1],
-                        "tasks_per_second":len(times)/sum(times),"peak_rss_platform_units":resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else None,
+                        "tasks_per_second":len(times)/sum(times),"peak_rss_platform_units":resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else peak_rss_bytes(),
                         "filesystem_bytes":sum(p.stat().st_size for p in home.rglob('*') if p.is_file()),
                         "retained_budget_basis":"conservative serialized request-response reservations, excludes container/history overhead"}
     (home/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")

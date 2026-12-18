@@ -1,7 +1,7 @@
 # Current AtMem capabilities and arm ownership
 
-> Historical fixture ownership, not a product capability matrix. The journal and
-> reconciliation below live in benchmark code and must not supply the new product
+> Historical fixture ownership for the benchmark arms. The journal and
+> reconciliation below live in benchmark code and are kept out of product
 > evaluation. See [product-first correction](../../specs/benchmarking/002-agent-continuity/product-first-correction.md).
 > Installed product acceptance and revised arm ownership remain open.
 
@@ -33,8 +33,7 @@ langgraph-checkpoint-sqlite 3.1.1; dependencies are benchmark-only.
   with a reason. Confirmed receipt supports a host proposal to `completed`.
   No new lifecycle state or automatic task completion is introduced.
 - Completion requires cited evidence: the adapter retains the actual receipt in
-  an AtMem audit event and cites it. Host observation is not independent proof;
-  only the hidden evaluator confirms actual effect counts.
+  an AtMem audit event and cites it. The hidden evaluator confirms actual effect counts.
 
 ## Explicit gaps and limits
 

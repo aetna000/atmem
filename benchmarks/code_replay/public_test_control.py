@@ -75,6 +75,7 @@ def public_modules(*, runtime_projection=False):
     writer = "from pathlib import Path, PurePosixPath\n" + ast.get_source_segment(grade, nodes[0]) + "\n"
     modules = [("atmem_native_tree", writer),
         ("benchmarks.code_replay.source_policy", (directory / "source_policy.py").read_text()),
+        ("benchmarks.code_replay.portable_fs", (directory / "portable_fs.py").read_text()),
         ("benchmarks.code_replay.source_capture", (directory / "source_capture.py").read_text())]
     if runtime_projection:
         modules.append(("benchmarks.code_replay.runtime_fixtures",

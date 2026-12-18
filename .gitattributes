@@ -1,2 +1,8 @@
 # Frozen feedback corpus hashes bind exact bytes on every supported checkout.
 tests/fixtures/feedback/*.json text eol=lf
+# Sources, fixtures and protocols are pinned by SHA-256 in tests and receipts.
+# Keep exact LF bytes on Windows checkouts too (core.autocrlf=true would
+# otherwise rewrite them to CRLF and change every pinned digest).
+* text=auto eol=lf
+# Captured Windows host evidence is retained byte-for-byte as recorded (CRLF).
+benchmarks/agent_continuity/results/windows-20260925/* -text

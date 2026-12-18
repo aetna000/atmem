@@ -1,4 +1,4 @@
-# M0 durable investigation preview — 2026-09-12
+# M0 durable investigation — 2026-09-12
 
 Candidate versions: AtMem `2.3.0b1`, OpenClaw bridge
 `openclaw-memory-atmem@2.3.0-beta.1`, AtBot `0.1.0a6`. The installed host
@@ -65,7 +65,7 @@ A timeout is not evidence that an external side effect did not happen.
 
 Across the isolated host record, the evidence chain verified with no errors and
 `raw_content_stored=false`. At the final snapshot it contained 34 durable
-deliveries, zero conflicts and zero reported spool gaps. Synthetic fixtures,
+deliveries, zero conflicts and zero reported spool gaps. Test fixtures,
 not those real turns, provide the deliberate conflict, capacity-loss,
 missing-sequence and recovered-retry cases.
 
@@ -85,6 +85,6 @@ when AtBot is unavailable.
 
 Only the OpenClaw profile has installed-host evidence. Historical gaps cannot
 be reconstructed. Raw prompts, responses, parameters, results, secrets and
-chain-of-thought are not retained by default. M0 does not prove semantic
-correctness, external outcomes, root cause, task relationships, autonomous
-retry/remediation or human usability.
+chain-of-thought are not retained by default. M0 records delivery evidence;
+semantic correctness, external outcomes, root cause, task relationships,
+autonomous retry/remediation and human usability are outside its scope.

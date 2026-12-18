@@ -35,7 +35,11 @@ def test_connection_is_private_and_no_destructive_reinitialization(tmp_path):
     assert private_path(r.path)
     if os.name!='nt':
         config.chmod(0o644)
-        with pytest.raises(ValueError):r.put('rag',config)
+    else:
+        import subprocess
+        # Windows form of a world-readable file: an allow ACE for Everyone.
+        subprocess.run(['icacls',str(config),'/grant','*S-1-1-0:(R)'],check=True,capture_output=True)
+    with pytest.raises(ValueError):r.put('rag',config)
 
 
 def fixture_gateway(tmp_path):

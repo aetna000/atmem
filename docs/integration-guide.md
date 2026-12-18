@@ -52,6 +52,17 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `memory_graph_merges` | List reviewer-gated graph merge proposals. |
 | `memory_graph_history` | Inspect graph entity and merge history. |
 | `memory_log_action` | Bind a host action or response digest to the audit timeline. |
+| `add_memory` | Mem0-style add: store text or `{role, content}` messages with optional `metadata`, `agent_id`, `run_id` and `expires_at`; reports anything not stored in `skipped`. |
+| `search_memory` | Mem0-style search: relevance-scored memories with a default `threshold` of 0.1 and Mem0 `filters`. |
+| `list_memories` | Mem0-style get_all: a user's active, unexpired memories, newest first, with optional `filters`. |
+| `delete_memory` | Delete one memory by id, including earlier versions, and return a deletion receipt. |
+| `get_profile` | Supermemory-style profile: a compact persona built live from active memories. |
+
+`memory_remember` also accepts `metadata`, `agent_id`, `run_id` and
+`expires_at`; `memory_recall` and `memory_list` accept `filters`, `agent_id` and
+`run_id`. The five Mem0/Supermemory-style aliases are part of the default core
+tool set and run through the same screening, quarantine, receipts and audit
+chain as the `memory_*` tools. See [Mem0 compatibility](mem0-compatibility.md).
 
 An MCP connection alone does not authenticate the user or prove that returned context reached the model. The host must supply authenticated identity and bind actual context delivery and response evidence.
 
@@ -106,7 +117,7 @@ python -m pip install -e './packages/atbot' -e '.'
 atmem atbot setup
 ```
 
-AtMem 2.7.0 installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
+AtBot is an optional add-on: `pip install "atmem[atbot]==2.8.0"` installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
 wheels and processes, and AtMem authority code does not import AtBot.
 
 AtMem discovers and calls AtBot over its loopback companion protocol. AtBot
@@ -126,9 +137,9 @@ A complete adapter must implement:
 7. atomic activation with capability checks;
 8. restore material captured before mutation;
 9. verified restore, including handling divergent files or state;
-10. honest reporting of any evidence the host cannot expose.
+10. explicit reporting of any evidence the host cannot expose.
 
-The generic adapter supplies the control and evidence protocol but cannot prove
-that an implementation reports its boundaries truthfully. Describe native-state
+The generic adapter supplies the control and evidence protocol; each implementation
+is responsible for reporting its boundaries truthfully. Describe native-state
 migration and restore as complete only when the host adapter also meets the
 copy, mutation, and restore requirements above.

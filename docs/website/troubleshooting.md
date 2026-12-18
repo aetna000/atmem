@@ -14,14 +14,14 @@ Read [HTTP authentication](../http-api.md).
 ## Cannot see exact text or media
 Check [your evidence role](evidence.md) and capture coverage. Viewer access is
 intentionally metadata-only. An uncaptured original cannot be recovered from hashes.
-Supported OpenClaw capture does not imply every host exposes the same media bytes.
+Other hosts may expose fewer media bytes than OpenClaw.
 
 ## Companion or model unavailable
 Review [AtBot setup](atbot.md), endpoint and selected model. Retrieval fallback must
 not grant additional access. Do not paste provider secrets into issue reports.
 
 ## AtFlows says Bun is missing
-Install `python -m pip install "atmem[atflows]==2.7.0"` and run `atmem init --with-atflows`. If compatible Bun is absent, AtMem
+Install `python -m pip install "atmem[atflows]==2.8.0"` and run `atmem init --with-atflows`. If compatible Bun is absent, AtMem
 announces the official pinned download, verifies its SHA-256, and keeps the
 runtime private under `~/.atmem/runtime/bun` without changing global `PATH`.
 Pip installation alone does not download Bun. If initialization reports a
@@ -30,7 +30,7 @@ network error, allow HTTPS access to the pinned GitHub release or install Bun
 
 ## Upgrade did not change the running version
 Restart dashboard and host processes after installing into the correct environment.
-Use the [2.7.0 upgrade checklist](../releases/v2.7.0.md).
+Use the [2.8.0 upgrade checklist](../releases/v2.8.0.md).
 
 ## Why is the receipt timeline empty?
 
@@ -42,5 +42,5 @@ Check that each gateway has a distinct agent identity, the same governance works
 
 ## Report a bug
 Include package/bridge versions, host, failing command, expected/actual behavior and
-a synthetic reproducer. Never upload your Home, session payloads or credentials to
+a minimal reproducer with test data. Never upload your Home, session payloads or credentials to
 a public issue without reviewing exactly what they contain.

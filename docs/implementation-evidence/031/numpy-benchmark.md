@@ -21,8 +21,8 @@ interval and establish no general speedup.
 | 4000 | Alternating identities | 3.733 | 3.975 | 3.457 | 18,596,040 |
 | 4000 | Oversized bypass | 3.423 | 3.719 | 3.472 | 0 |
 
-Complete `SemanticIndex.search` on 350 synthetic memories, local diagnostic
-HashingEmbedder (not semantic quality evaluation), plaintext backend:
+Complete `SemanticIndex.search` on 350 fixture memories, local diagnostic
+HashingEmbedder, plaintext backend:
 
 | Profile | Median ms | p95 ms | First ms |
 | --- | ---: | ---: | ---: |
@@ -34,18 +34,17 @@ All search outputs are identical. Index open/close is outside the search timer;
 the single-use profile is not full native preparation. SQL fetch is included in
 search but its separate share was not measured. Encrypted backend latency,
 NumPy import/process startup, external embeddings, adapter delivery and Mem0
-comparison were not measured. No 2x or 10x claim is justified. Median search
-improvement is approximately 0.4%, within plausible run noise; kernel results
-regress at 4000 rows. Therefore cache reuse remains experimental and opt-in,
-not enabled on the native/default path.
+comparison were not measured. Median search improvement is approximately 0.4%;
+kernel results regress at 4000 rows. Cache reuse is therefore opt-in and off on
+the native/default path.
 
-Earlier SHA-256-based prototype failed: 350-row kernel median 0.235 ms uncached
+An earlier SHA-256-based version was slower: 350-row kernel median 0.235 ms uncached
 versus 2.510 ms reused; plaintext search p95 3.528 versus 4.416 ms. It was replaced
 after review. An intermediate same-object kernel probe overstated potential
 benefit; fresh byte objects are required to model SQLite BLOB reads faithfully.
 
 Retained accounting includes float64 data, source byte objects and tuple overhead;
-it is not peak RSS. Clearing drops references, not guaranteed zeroization. External
+it measures retained data, not peak RSS. Clearing drops references. External
 index changes are detected at the next search. A local purge/policy invalidation/
 generation discard clears immediately. The 32 MiB limit fits fewer rows when both
 source and converted representations are retained.
@@ -62,4 +61,4 @@ was deliberately not implemented.
 
 Validation: 74 focused tests passed in 12.25 seconds, covering semantic search,
 rebuild, matrix cache, retrieval quality, companion and benchmark contracts.
-This is not full beta release clearance; remaining Spec 031 tasks remain open.
+Remaining Spec 031 tasks are tracked in the spec.

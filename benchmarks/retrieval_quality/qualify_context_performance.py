@@ -14,7 +14,6 @@ import math
 import os
 from pathlib import Path
 import platform
-import resource
 from statistics import median
 import sys
 import time
@@ -32,6 +31,7 @@ from atmem.context_engine.retrieval import DeterministicRetriever
 from atmem.contracts.models import AuthorityScope
 from atmem.core import keys
 from atmem.core.keys import initialize_encrypted_household, sqlcipher_runtime_status
+from atmem.process_tree import peak_rss_bytes
 from atmem.store.sqlite import SQLiteStore
 
 
@@ -173,8 +173,7 @@ def _measure(database: Path, builds: list[dict[str, Any]]) -> dict[str, Any]:
         value for row in rows for value in row["warm_latencies_ms"]
     ]
     total_queries = len(cold_latencies) + len(warm_latencies)
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    rss_bytes = int(rss if platform.system() == "Darwin" else rss * 1024)
+    rss_bytes = peak_rss_bytes()
     return {
         "queries": total_queries, "cold_queries": len(cold_latencies),
         "warm_queries": len(warm_latencies), "concurrent_agents": AGENT_COUNT,

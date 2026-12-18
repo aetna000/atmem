@@ -2,6 +2,7 @@ import ast
 import base64
 import importlib.util
 import io
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -125,10 +126,16 @@ def test_worker_preserves_frozen_tests_and_runtime_before_execution(worker, monk
         assert len(calls) == 1
 
 
-def test_bootstrap_reuses_existing_workers_and_loads_without_site_packages():
+def test_bootstrap_reuses_existing_workers_and_loads_without_site_packages(tmp_path):
     source = solver_bootstrap("# fixture control only\n")
     ast.parse(source, feature_version=(3, 9))
-    result = subprocess.run([sys.executable, "-I", "-S", "-c", source], input=b"{}", capture_output=True, timeout=10)
+    program = ["-c", source]
+    if os.name == "nt" and len(source) > 30000:
+        # CreateProcess caps a command line at 32767 characters; the same
+        # bootstrap runs from a file there (-I keeps its directory off sys.path).
+        (tmp_path / "bootstrap.py").write_text(source, encoding="utf-8")
+        program = [str(tmp_path / "bootstrap.py")]
+    result = subprocess.run([sys.executable, "-I", "-S", *program], input=b"{}", capture_output=True, timeout=10)
     assert result.returncode != 0 and b"exact private proposal envelope required" in result.stderr
     assert b"ModuleNotFoundError" not in result.stderr
 

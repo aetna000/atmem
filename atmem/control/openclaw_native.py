@@ -3230,7 +3230,9 @@ def _record_shadow_version(
     if digest != baseline_digest:
         target = history_root / digest
         if not target.exists():
-            building = history_root / f".{digest}.building"
+            # Short staging name keeps nested snapshot files under the Windows
+            # MAX_PATH limit; the final directory keeps the full digest.
+            building = history_root / f".{digest[:16]}.building"
             shutil.rmtree(building, ignore_errors=True)
             building.mkdir(mode=0o700)
             try:

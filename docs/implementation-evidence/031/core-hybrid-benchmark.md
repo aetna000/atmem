@@ -3,7 +3,7 @@
 **Historical snapshot:** graph deferral and graph-only rejection described below
 apply to this initial experiment. The subsequent
 [graph amendment](graph-nomination.md) implements scoped graph nominations and
-accepts graph-only core requests; it remains experimental. These original
+accepts graph-only core requests as an opt-in. These original
 measurements are unchanged.
 
 **Not a rollout or a Mem0 superiority claim.** The opt-in core engine now supports
@@ -42,7 +42,7 @@ Model digest observed: `0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf
 | Candidate call median | 61.02 ms | 59.71 ms |
 | Candidate call p95 | 65.66 ms | 69.80 ms |
 
-This is **not an accuracy improvement**: MRR regressed and p95 rose. Keep opt-in;
+**MRR regressed and p95 rose.** Keep opt-in;
 do not enable adapters by default or declare the release quality gate passed.
 It demonstrates wiring and usable independent channels, not best fusion weights.
 Further calibration and then unseen held-out evaluation are required.
@@ -56,8 +56,7 @@ latency study. No confidence intervals or encrypted-backend timing are claimed.
 
 The historical 4.46x result was repeated **semantic-index** search versus Mem0
 semantic-only with a different source-session aggregation. Its numbers cannot be
-reused here. Mem0 was not rerun in this experiment; no head-to-head conclusion is
-drawn. The new corpus-limit behavior fails explicitly above 10,000 authorized
+reused here. Mem0 was not rerun in this experiment. The new corpus-limit behavior fails explicitly above 10,000 authorized
 records or 8 MiB of content/fact-key bytes; larger-scale performance is unmeasured.
 
 ## Using the unreleased source profile

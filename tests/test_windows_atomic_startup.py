@@ -31,13 +31,16 @@ def test_control_state_without_fchmod(tmp_path, monkeypatch):
     assert not list(tmp_path.glob('*.tmp'))
 
 
-@pytest.mark.skipif(os.name == 'nt', reason='POSIX permission failure path')
-def test_permission_error_closes_temporary_before_cleanup(tmp_path, monkeypatch):
+@pytest.mark.parametrize('api', [
+    pytest.param('fchmod', marks=pytest.mark.skipif(os.name == 'nt', reason='Windows never calls the POSIX fchmod')),
+    'fsync'])
+def test_permission_error_closes_temporary_before_cleanup(tmp_path, monkeypatch, api):
+    # Windows cannot unlink an open file, so the close-before-cleanup order matters there too.
     from atmem.home import service
     def deny(*unused):
         raise PermissionError('denied')
     fake = SimpleNamespace(**vars(os))
-    fake.fchmod = deny
+    setattr(fake, api, deny)
     monkeypatch.setattr(service, 'os', fake)
     with pytest.raises(PermissionError):
         service._atomic_json(tmp_path / 'manifest.json', {})

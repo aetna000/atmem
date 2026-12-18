@@ -19,8 +19,8 @@ A provider configuration can select the transport explicitly
 
 Use remote classification when the wrapper or underlying CLI sends data to a
 hosted model. Existing AtBot remote-egress authorization, sensitivity checks and
-explicit remote invocation still apply. User-funded processing does not imply
-local-only data processing. Local classification requires an actual local-only
+explicit remote invocation still apply. User-funded processing can still be
+remote. Local classification requires an actual local-only
 wrapper/model. The operator configures this boundary; AtBot cannot sandbox or
 verify arbitrary executables.
 

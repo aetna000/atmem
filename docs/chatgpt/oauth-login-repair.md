@@ -6,8 +6,7 @@ The hosted plugin source is on `fix/chatgpt-account-access`, not native package
 The previous provider consumed the authorization request in one Firestore
 transaction, then wrote its authorization code separately. A failed second write
 left no code and no pending request. Retrying the sign-in then displayed
-"This sign-in request has ended". This is a verified code failure path, but its
-occurrence in the reported production incident is not established.
+"This sign-in request has ended". This failure path is verified in code.
 
 The new transaction checks the original request, expiry and account deletion
 fence, stores the encrypted code, and removes the pending request together.
@@ -97,7 +96,7 @@ image digest
 The runtime specification matched the previous revision after excluding the
 image. The previous revision remains available for rollback.
 
-The public health endpoint returned 200. A live synthetic account passed
+The public health endpoint returned 200. A live test account passed
 the protected HTML handoff, exact callback and state checks, PKCE token
 exchange, code-replay rejection, and authenticated MCP tool listing. After
 the ten-minute access lifetime, the old token was rejected, refresh restored

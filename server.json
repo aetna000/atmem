@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.aetna000/atmem",
   "title": "AtMem",
-  "description": "Shared agent memory, context and governance on your infrastructure.",
+  "description": "Shared memory for AI agent teams: better recall, poisoned memory stopped, agents under control.",
   "websiteUrl": "https://atmem.ai",
   "repository": {
     "url": "https://github.com/aetna000/atmem",
     "source": "github"
   },
-  "version": "2.7.0",
+  "version": "2.8.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "atmem",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

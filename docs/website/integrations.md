@@ -25,13 +25,12 @@ without injecting. Review [the control plane](../control-plane.md) before activa
 A host adapter delivers context to the model and reports lifecycle events.
 A delegated provider chooses context for a registered scope. AtMem authenticates
 the request, verifies the signed response and records authorization/delivery.
-Provider delegation does not imply that the provider stores every agent session.
+Delegating context selection does not make the provider a store of every agent session.
 
 ## Compatibility
-AtMem 2.7.0 pairs with OpenClaw bridge 2.7.0 and installs the AtBot companion
-`atmem-atbot==0.1.3`. AtFlows 0.1.8 is optional.
+AtMem 2.8.0 pairs with OpenClaw bridge 2.8.0. The AtBot companion
+`atmem-atbot==0.1.3` (`atmem[atbot]`) and AtFlows 0.1.8 are optional.
 
 The locked OpenClaw
-conformance profile uses 2026.8.1, not a promise about every future host.
-Framework exact-delivery support does not imply the same durable multimodal capture
-coverage as OpenClaw. See [release compatibility](../releases/v2.7.0.md).
+conformance profile uses 2026.8.1. Framework adapters support exact delivery;
+OpenClaw additionally provides durable multimodal capture. See [release compatibility](../releases/v2.8.0.md).

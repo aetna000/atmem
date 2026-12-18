@@ -33,13 +33,12 @@ _CLI_HOME = _selected_home_from_argv(sys.argv[1:])
 if _CLI_HOME:
     os.environ["ATMEM_HOME"] = _CLI_HOME
 
-from atmem.memory import Memory
+from atmem.memory import Memory, default_database_path
 from atmem.home import HomeService
 from atmem.home.layout import compatible_home_path
 
-DEFAULT_MCP_DB = os.environ.get(
-    "ATMEM_DB", str(compatible_home_path("memory/memories.db", "memories.db"))
-)
+# One default store for `Memory()`, `atmem mcp` and the dashboard.
+DEFAULT_MCP_DB = str(default_database_path())
 
 
 def _installed_version() -> str:
@@ -235,20 +234,21 @@ def _run_install_status(args: argparse.Namespace) -> None:
         _print(report)
         return
     print("AtMem installation\n")
-    for label, package in (("AtMem", "atmem"), ("AtBot", "atmem-atbot"), ("AtFlows", "atflows")):
-        print(f"  {label:<18}{report['packages'][package]}")
+    print(f"  {'AtMem':<18}{report['packages']['atmem']}")
+    for label, package in (("AtBot", "atmem-atbot"), ("AtFlows", "atflows")):
+        if report['packages'][package] != "not installed":
+            print(f"  {label:<18}{report['packages'][package]}")
     print(f"  {'AtMem Home':<18}{report['home']}")
-    if flows.get("bun_available"):
+    if flows.get("bun_available") and report['packages']['atflows'] != "not installed":
         ownership = "AtMem-managed" if flows.get("bun_managed_by_atmem") else "system"
         print(f"  {'Bun runtime':<18}{flows.get('bun_version')} ({ownership}: {flows.get('bun_path')})")
-    else:
-        print(f"  {'Bun runtime':<18}not installed; `atmem init --with-atflows` downloads and SHA-256-verifies AtMem's private copy")
     if shell_python and not launcher["same_python_as_shell"]:
         print(f"  ACTION             `atmem` uses {sys.executable}, but `python` uses {shell_python}. Upgrade through the intended Python environment or remove a stale launcher from PATH.")
-    print("\nIntelligence")
-    print("  AtBot              " + ("safe fallback (model assistance off)" if bot["fallback_selected"] else "ready" if bot["available"] else "not configured; memory uses safe fallback"))
-    for action in bot["actions"][:2]:
-        print(f"  ACTION             {action}")
+    if report['packages']['atmem-atbot'] != "not installed":
+        print("\nIntelligence")
+        print("  AtBot              " + ("safe fallback (model assistance off)" if bot["fallback_selected"] else "ready" if bot["available"] else "not configured; memory uses safe fallback"))
+        for action in bot["actions"][:2]:
+            print(f"  ACTION             {action}")
     print("\nLocal dashboards")
     if dashboard.get("running"):
         print(f"  AtMem              {dashboard.get('url')} (running {dashboard.get('atmem_version', 'unknown')})")
@@ -265,21 +265,18 @@ def _run_install_status(args: argparse.Namespace) -> None:
         print(f"  AtFlows sign-in    {flows['auth_mode']}")
         if flows.get("warning"):
             print(f"  ACTION             {flows['warning']}")
-    else:
-        print("  AtFlows            stopped; install the AtFlows extra and run `atmem init --with-atflows` to start it with AtMem sign-in")
+    elif report['packages']['atflows'] != "not installed":
+        print("  AtFlows            stopped; run `atmem init --with-atflows` to start it with AtMem sign-in")
         if flows.get("warning"):
             print(f"  ACTION             {flows['warning']}")
-    print("\nAdapters")
     if openclaw["detected"]:
+        print("\nAdapters")
         print(f"  OpenClaw           {openclaw['host_version'] or 'version unavailable'}")
         print(f"  AtMem bridge       {openclaw['bridge_version'] or 'not found'} (expected {openclaw['expected_bridge_version']})")
         print(f"  ACTION             {openclaw['next_action']}")
-    else:
-        print("  OpenClaw           not detected (optional)")
-    print("  Other adapters     configured adapters require their own host/runtime health check")
     print("\nNext steps")
-    print("  atmem init         Start/repair both local dashboards; show actual URLs")
-    print("  AtBot setup and behaviour are unchanged.")
+    print("  atmem setup        Give an agent its own key, scopes and MCP configuration")
+    print("  atmem init         Start or repair the local dashboard")
 
 
 def _run_features(args: argparse.Namespace) -> None:
@@ -436,6 +433,48 @@ def _run_incident(args) -> int:
     return 0 if report.get("seeds", True) or report.get("freeze") else 3
 
 
+
+
+def _user_home() -> Path:
+    from atmem.home.layout import user_home
+    return user_home()
+
+CORE_COMMANDS = (
+    "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
+    "search", "list", "forget", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+)
+
+
+def _json_object_argument(value: str) -> dict[str, Any]:
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise argparse.ArgumentTypeError(f"not valid JSON: {exc.msg}") from exc
+    if not isinstance(parsed, dict):
+        raise argparse.ArgumentTypeError("expected a JSON object")
+    return parsed
+
+
+def _add_record_filter_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--filters", type=_json_object_argument, default=None,
+        help='Mem0-style JSON filters, e.g. \'{"category": "food", "priority": {"gte": 2}}\'',
+    )
+    command.add_argument("--agent-id", default=None, help="Only memories of this agent")
+    command.add_argument("--run-id", default=None, help="Only memories from this run/session")
+
+
+def _focus_help(parser: argparse.ArgumentParser, subparsers: Any) -> None:
+    """Show the core commands by default; every other command still works and is listed by --help-all."""
+    if "--help-all" in sys.argv[1:]:
+        parser.print_help()
+        raise SystemExit(0)
+    subparsers._choices_actions[:] = [
+        action for action in subparsers._choices_actions if action.dest in CORE_COMMANDS
+    ]
+    subparsers.metavar = "COMMAND"
+
+
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == 'gateway':
         from atmem.gateway.cli import main as gateway_main
@@ -447,40 +486,32 @@ def main() -> None:
         raise SystemExit(rag_main(sys.argv[2:]))
     parser = argparse.ArgumentParser(
         prog="atmem",
-        description="Governed memory and agent oversight, with optional AtBot intelligence.",
+        description="Shared memory for AI agent teams: better recall, poisoned memory stopped, every agent under control.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Start here:
-  atmem setup
-      Give your agent a project identity and verified MCP configuration from one key.
+  atmem setup --token-stdin --agent my-agent
+      Give an agent its own key, scopes and MCP configuration.
 
-  atmem status
-      Show installed package versions and running local dashboard links.
+  atmem mcp --db ~/.atmem/memories.db --subject my-project
+      Run the memory MCP server locally.
 
-  atmem atbot setup
-      Choose local AI, a hosted API, or the safe deterministic fallback.
+Stop a poisoned memory:
+  atmem incident open --record RECORD_ID --contain
+      Find every agent shown it and every note that repeats it; hold them and freeze rewrites.
+  atmem incident release INCIDENT_ID
+      Undo the holds and lift the freeze.
 
-  atmem openclaw install
-      Connect OpenClaw in shadow mode, verify the bridge, and preserve restore.
-
-  atmem control shadow --host generic --memory-db ~/.atmem/memories.db
-      Connect another agent framework through the generic control contract.
-
-  atmem dashboard
-      Open the local memory, configuration, provenance, and agent-evidence UI.
-
+See what each agent was shown:
   atmem receipts timeline --since 2h
-      List signed Context Receipts for the selected memory database and subject.
-
   atmem trace RECORD_ID
-      Find recorded exposures and subsequent notes in the same agent sessions.
 
-  atmem gateway --help
-      Configure a source gateway and per-agent access.
-
-  atmem rag --help
-      Connect an explicitly scoped document store, or use the opt-in MCP/feedback tools.
-
-Run `atmem COMMAND --help` for command-specific examples.""",
+Run `atmem COMMAND --help` for details and `atmem --help-all` for every command,
+including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
+    )
+    parser.add_argument(
+        "--help-all",
+        action="store_true",
+        help="Show every command, including integrations and labs",
     )
     parser.add_argument(
         "--version",
@@ -520,7 +551,7 @@ Run `atmem COMMAND --help` for command-specific examples.""",
     )
     install_parser.add_argument("install_target", choices=("hermes",))
     install_parser.add_argument(
-        "--hermes-home", default=os.environ.get("HERMES_HOME", str(Path.home() / ".hermes"))
+        "--hermes-home", default=os.environ.get("HERMES_HOME", str(_user_home() / ".hermes"))
     )
     install_parser.add_argument("--memory", choices=("shared", "isolated"), default="isolated")
     install_parser.add_argument("--activate", action="store_true")
@@ -534,7 +565,7 @@ Run `atmem COMMAND --help` for command-specific examples.""",
 
     hermes_parser = subparsers.add_parser("hermes", help="Install or inspect the inactive Hermes memory plugin")
     hermes_parser.add_argument("hermes_command", choices=("install", "status"))
-    hermes_parser.add_argument("--hermes-home", default=os.environ.get("HERMES_HOME", str(Path.home() / ".hermes")))
+    hermes_parser.add_argument("--hermes-home", default=os.environ.get("HERMES_HOME", str(_user_home() / ".hermes")))
     hermes_parser.add_argument("--apply", action="store_true", help="Apply inactive installation; default is read-only preview")
     hermes_parser.add_argument("--json", action="store_true")
 
@@ -598,7 +629,7 @@ Run `atmem COMMAND --help` for command-specific examples.""",
     restore_parser.add_argument("--port", type=int, default=None)
     restore_parser.add_argument("--no-open", action="store_true")
     restore_parser.add_argument(
-        "--hermes-home", default=os.environ.get("HERMES_HOME", str(Path.home() / ".hermes"))
+        "--hermes-home", default=os.environ.get("HERMES_HOME", str(_user_home() / ".hermes"))
     )
     restore_parser.add_argument("--yes", action="store_true")
 
@@ -1043,6 +1074,22 @@ External evaluation:
         default=None,
         help="Override source classification (user_message, webpage, tool_output)",
     )
+    remember_parser.add_argument(
+        "--metadata", type=_json_object_argument, default=None,
+        help='JSON object stored with the memory, e.g. \'{"category": "food"}\'',
+    )
+    remember_parser.add_argument("--agent-id", default=None, help="Agent that owns the memory")
+    remember_parser.add_argument(
+        "--run-id", default=None, help="Run/session id (same as --session)"
+    )
+    remember_parser.add_argument(
+        "--expires-at", default=None,
+        help="ISO-8601 time or YYYY-MM-DD date after which the memory is hidden",
+    )
+    remember_parser.add_argument(
+        "--no-infer", action="store_true",
+        help="Store the message verbatim instead of extracting facts",
+    )
 
     observe_parser = subparsers.add_parser(
         "observe",
@@ -1070,6 +1117,7 @@ External evaluation:
     recall_parser.add_argument(
         "--graph", action="store_true", help="Blend bounded graph seed-and-spread recall"
     )
+    _add_record_filter_arguments(recall_parser)
 
     graph_backfill_parser = subparsers.add_parser(
         "graph-backfill", help="Build the derived graph index from canonical records"
@@ -1505,6 +1553,7 @@ or input errors.""",
     list_parser.add_argument(
         "--all", action="store_true", help="Include superseded/quarantined/tombstoned"
     )
+    _add_record_filter_arguments(list_parser)
 
     memories_parser = subparsers.add_parser(
         "memories", help="Browse and search a user's memories without recording a recall"
@@ -1738,6 +1787,10 @@ or input errors.""",
         help="Default checkpoint JSONL for the memory_verify tool",
     )
     mcp_parser.add_argument("--retain-query-text", action="store_true")
+    mcp_parser.add_argument(
+        "--tools", choices=("core", "all"), default="core",
+        help="Tools listed to agents. core: memory, trace, receipts and access (default); all: also graph, persona, episode and capture tools. Every tool stays callable by name.",
+    )
 
     control_parser = subparsers.add_parser(
         "control", help="Manage host-neutral shadowing, activation, evidence, and adapters"
@@ -2023,6 +2076,7 @@ or input errors.""",
         sub.add_argument("--subject", default="default", help="Memory scope (default: default)")
         sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB or AtMem Home)")
         sub.add_argument("--json", action="store_true")
+    _focus_help(parser, subparsers)
     args = parser.parse_args()
     if args.command == "incident":
         raise SystemExit(_run_incident(args))
@@ -2370,6 +2424,7 @@ or input errors.""",
             memory,
             default_subject=args.subject,
             checkpoints_path=args.checkpoints,
+            tool_set=args.tools,
         ).serve()
         return
 
@@ -2382,6 +2437,11 @@ or input errors.""",
             session_id=args.session,
             turn_id=args.turn,
             source_type=args.source_type,
+            metadata=args.metadata,
+            agent_id=args.agent_id,
+            run_id=args.run_id,
+            expires_at=args.expires_at,
+            infer=not args.no_infer,
         )
         _print(result)
     elif args.command == "observe":
@@ -2412,6 +2472,9 @@ or input errors.""",
                 limit=args.limit,
                 min_score=args.min_score,
                 use_graph=args.graph,
+                filters=args.filters,
+                agent_id=args.agent_id,
+                run_id=args.run_id,
             )
         )
     elif args.command == "graph-backfill":
@@ -2452,7 +2515,15 @@ or input errors.""",
         memory.optimize()
         _print({"optimized": True})
     elif args.command == "list":
-        _print(memory.list(args.subject_id, include_inactive=args.all))
+        _print(
+            memory.list(
+                args.subject_id,
+                include_inactive=args.all,
+                filters=args.filters,
+                agent_id=args.agent_id,
+                run_id=args.run_id,
+            )
+        )
     elif args.command == "memories":
         from atmem.investigate import format_memories, search_evidence
 
@@ -5108,9 +5179,11 @@ def _run_identity_init(args: argparse.Namespace) -> None:
         return
     print("\nLocal dashboards")
     print(f"  AtMem              {daemon.get('url') if daemon.get('running') else 'not running'}")
-    print(f"  AtFlows            {flows.get('dashboard_url') if flows.get('running') else 'not running'}")
-    print(f"  AtFlows proxy      {flows.get('proxy_url') if flows.get('running') else 'not running'}")
-    print(f"  AtBot              {'safe fallback (model assistance off)' if bot.get('fallback_selected') else 'ready' if bot.get('available') else 'safe fallback (model-assisted features not configured)'}")
+    if flows.get("requested"):
+        print(f"  AtFlows            {flows.get('dashboard_url') if flows.get('running') else 'not running'}")
+        print(f"  AtFlows proxy      {flows.get('proxy_url') if flows.get('running') else 'not running'}")
+    if bot.get("installed") or bot.get("running"):
+        print(f"  AtBot              {'safe fallback (model assistance off)' if bot.get('fallback_selected') else 'ready' if bot.get('available') else 'safe fallback (model-assisted features not configured)'}")
     for error in service_errors:
         print(f"  ACTION             {error}")
     if flows.get("warning"):

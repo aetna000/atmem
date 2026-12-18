@@ -1,3 +1,4 @@
+import os
 import json
 from unittest.mock import Mock
 
@@ -5,6 +6,7 @@ import pytest
 
 from atmem.governance.client import GovernanceClient, load_connection, save_connection
 from atmem.governance.workspace import workspace_operation
+from atmem.private_paths import private_path
 
 
 def test_uncertain_key_registration_reuses_private_credential_without_exposing_it(tmp_path, monkeypatch):
@@ -21,7 +23,8 @@ def test_uncertain_key_registration_reuses_private_credential_without_exposing_i
     assert result['registered'] is True
     assert client.request.call_args_list[0].kwargs['body']==client.request.call_args_list[1].kwargs['body']
     assert original['api_key'] not in json.dumps(result)
-    assert target.stat().st_mode & 0o777 == 0o600
+    # POSIX mode bits, or the owner-only protected DACL on Windows.
+    assert target.stat().st_mode & 0o777 == 0o600 if os.name != 'nt' else private_path(target)
     with pytest.raises(ValueError,match='different registration'):
         workspace_operation('create-key',agent='other-worker',scopes=['project:shared'],out=str(target))
 

@@ -12,6 +12,6 @@ preview, actor and reason. Their immutable receipt retains lineage and marks
 the derived generation for repair; rollback restores the prior rows.
 
 Graph path evidence proves that the selected canonical records and derived
-edges were eligible at evaluation time. It does not prove that a relationship
-is true outside its recorded evidence. Deleting evidence removes its path from
+edges were eligible at evaluation time. A relationship is only as true as its
+recorded evidence. Deleting evidence removes its path from
 active traversal, and deterministic rebuilds can be compared by graph digest.

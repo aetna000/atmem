@@ -11,11 +11,17 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from atmem.process_tree import kill_group, spawn
 from benchmarks.dolphinbench.readiness import PILOT_COUNT, admit, identity, pin, read, save
 
 
 def stop_group(child):
     """Stop only the isolated benchmark process group; uncertainty stays on disk."""
+    if os.name == 'nt':
+        # Windows: the child's Job Object (or its live tree via taskkill /T).
+        kill_group(child)
+        child.wait(timeout=5)
+        return
     try:
         os.killpg(child.pid, signal.SIGTERM)
     except ProcessLookupError:
@@ -39,7 +45,7 @@ def stop_group(child):
 
 def supervised_command(command):
     parent = os.getppid()
-    child = subprocess.Popen(command, cwd=ROOT, start_new_session=True)
+    child = spawn(command, cwd=ROOT)
     def interrupted(signum, _frame):
         stop_group(child)
         raise SystemExit(128 + signum)

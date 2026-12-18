@@ -43,7 +43,7 @@ def test_runner_only_substitutes_mcp_encoder():
     assert method.__name__ == "run_cli"
     assert "cognee_click import arguments" in source
     assert '"gpt-6-luna"' in source
-    assert "os.killpg" in source
+    assert "kill_group(process)" in source
     assert arguments(None) == []
     assert tool_definition()["name"] == "code_search"
     assert set(tool_definition()["inputSchema"]["properties"]) == {"operation", "arguments", "query", "top_k"}

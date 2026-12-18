@@ -53,7 +53,8 @@ def test_source_and_opaque_runtime_are_disjoint_complete_and_reverified(tmp_path
         capture_stopped_workspace(tmp_path, writers_stopped=True)
 
 
-@pytest.mark.parametrize("change", ["asset", "link", "remove", "asset_to_link", "mode"])
+@pytest.mark.parametrize("change", ["asset", "link", "remove", "asset_to_link", pytest.param("mode", marks=pytest.mark.skipif(
+    os.name == "nt", reason="NTFS has no POSIX execute bit; Git mode 100755 is not representable on Windows"))])
 def test_immutable_fixture_tampering_fails_before_source_capture(tmp_path, change):
     tree = fixture(tmp_path)
     _, manifest, _ = tracked_projection(tmp_path, tree, POLICY, writers_stopped=True)

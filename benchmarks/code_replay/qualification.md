@@ -17,9 +17,9 @@ and existing subscription use; no paid API/GPU resource is dispatched.
   Each parent fails its frozen full-suite behavioral grade; each reference
   passes twice. The public-behavior adaptation for the first task and identical
   literal `/tmp` deselection are documented in the frozen package before solving.
-- Local preview wheel SHA-256
-  `edcca16635a0a1e2a5e43f7ac62363d0c16110c7a39c663dd5a8aced3675d38a`.
-  Its metadata still says 2.3.8; this is **not** the public stable 2.3.8 artifact.
+- Local wheel SHA-256
+  `edcca16635a0a1e2a5e43f7ac62363d0c16110c7a39c663dd5a8aced3675d38a`
+  (a local build carrying 2.3.8 metadata, distinct from the public 2.3.8 wheel).
   Every installed product file is compared with this wheel before dispatch.
 - Python 3.12.12/macOS/aarch64. The optional worker is a pinned Linux/aarch64
   Docker image `sha256:cc9713ee74ce41d7a4ac8a55789920985dab0e9def37f7ffe536d1cde8dbabf6`,
@@ -41,8 +41,7 @@ and existing subscription use; no paid API/GPU resource is dispatched.
   actual changed-source anchors, unknown outcome unless separately verified, and
   the existing admission/applicability/context planner. Capture precedes hidden
   grading. Reports without the bounded final contract are not fabricated.
-- Context is submitted to the CLI with a source-currentness receipt, not claimed
-  as independently observed provider/model input. Full raw CLI events are
+- Context is submitted to the CLI with a source-currentness receipt. Full raw CLI events are
   retained encrypted; missing system/model boundaries remain explicit.
 
 ## Verification
@@ -72,31 +71,26 @@ budgets and order remain unchanged. No result is discarded.
 Wall/tool-event/output termination is instrumented; tokens are audited after a
 turn, not enforced provider-side. Summed stage timing excludes uninstrumented
 evidence I/O and evaluator grading. A post-run encrypted source snapshot retains
-the harness and exact wheel for inspection but is not mislabelled a pre-freeze
-driver pin. Five public tasks cannot eliminate model pretraining familiarity or
-support population-level superiority, significance or a "10x" claim.
+the harness and exact wheel for inspection, labelled as a post-run snapshot.
 
 Full upstream insight/delta/language coverage, source/binary reproducibility and
 transitive SBOM, rich installed Windows/Linux host qualification, cross-machine
 experience applicability rebinding, browser accessibility and five-human study
-remain open. Zero study participants were invented. These remain release/claim
-gates and are not silently closed by the narrow Click pilot.
+remain open release gates, separate from the Click run.
 
 ## Completed comparison and archive
 
 All twenty terminal attempts are retained: C 7/10 and D 6/10 within the frozen
 checks/budgets. D admitted eight reports but delivered zero earlier memories.
 Twelve applicability checks reported changed/missing anchors; all ten paired
-context digests are identical. No solve-rate benefit/harm or timing advantage can
-be attributed to experience. The real failure is the capture-to-applicable-use
-gap, not evidence that adding memory made a model less capable.
+context digests are identical. The failure is the capture-to-applicable-use gap:
+D captured reports but delivered no earlier memories.
 
 The first D trajectory's final report also records scratch exhaustion during its
 public tests. Several reports mention denied ambient Git configuration. These
 are recorded constraints, not normalized away from latency/correctness. The
 future runner now uses a pinned native Git copy and null ambient config; a real
-local-Git sandbox positive control passes without widening owner access. No
-additional solver run is claimed for that fix.
+local-Git sandbox positive control passes without widening owner access.
 
 The installed pqcrypto 1.0.0 binding accepts up to 1 MiB per signed message.
 The first large archive attempt failed before producing a bundle; the primary

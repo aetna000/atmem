@@ -15,7 +15,7 @@ AtMem does not run your agent or replace LangGraph's scheduler/checkpointer.
 
 ## Try a real document
 
-Install `python -m pip install "atmem[langgraph-provider]==2.7.0"`.
+Install `python -m pip install "atmem[langgraph-provider]==2.8.0"`.
 Run `atmem init`, then `atmem status` to find your
 dashboard URL. Sign in and replace any temporary administrator password. Commands
 below assume the reported URL is `http://127.0.0.1:8768`; add `--url` otherwise.
@@ -83,8 +83,7 @@ They must enforce the declared destination and timeout. A success receipt is:
 Return `{"outcome":"unknown"}` when the destination outcome is unknown. A timeout
 is not proof of failure. Query must not perform the original side effect. Never
 declare idempotency unless the real destination enforces that key and retention
-window. AtMem validates the receipt binding but labels it **host-reported**: it
-cannot independently establish whether an arbitrary callback is truthful.
+window. AtMem validates the receipt binding and labels it **host-reported**.
 
 ## What happens after a failure?
 
@@ -133,8 +132,8 @@ python -m atmem.continuity.langgraph_example resume --enabled \
 LangGraph restores its saved position; AtMem supplies a saved result or authorizes
 the registered destination query. A live attempt lease can require waiting up to
 120 seconds before a replacement worker proceeds. Neither command changes the
-operator's pause or permission decisions. This is a document workflow example,
-not a claim that arbitrary agents become restart-safe without integration.
+operator's pause or permission decisions. Other agents need the same integration
+to become restart-safe.
 
 The host's checkpoint contains conversation/tool input and result data. Protect
 its directory and backups with filesystem encryption/access controls; AtMem's
@@ -177,7 +176,7 @@ If a controller clock moves backwards, dispatch pauses. Correct the controller
 clock to at least its saved high-water time; do not reset timestamps or force a
 retry. A live external action cannot be cancelled merely by changing local state.
 **Stop this work** records operator abandonment after the live lease ends; it
-does not claim completion, and dependent operations remain blocked.
+does not mark the work complete, and dependent operations remain blocked.
 
 ## Connect AtFlows
 
@@ -226,9 +225,8 @@ does not automatically discover every model call in your application.
 retains the first 100 types. A timeout means delivery is unknown: a pending sender
 may finish later. Caller waiting is bounded to two seconds per event, but DNS or
 a slow response can occupy one of eight process-wide worker slots indefinitely.
-Exhaustion reports failure without changing tool authority. This is best-effort
-observation, not a guaranteed delivery queue; allow for its per-event waiting
-when setting application deadlines.
+Exhaustion reports failure without changing tool authority. Observation is
+best-effort; allow for its per-event waiting when setting application deadlines.
 
 ## Storage, privacy and compatibility
 

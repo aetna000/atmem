@@ -127,11 +127,36 @@ class PostgreSQLStore:
         value = row[0] if isinstance(row[0], dict) else json.loads(row[0])
         return {**value, "id": record_id, "generation": int(row[1]), "status": str(row[2])}
 
-    def list_records(self, subject_id: str, *, statuses: tuple[str, ...] = ("active",)) -> list[dict[str, Any]]:
+    def list_records(
+        self,
+        subject_id: str,
+        *,
+        statuses: tuple[str, ...] = ("active",),
+        filters: dict[str, Any] | None = None,
+        unexpired_at: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """List records; ``filters``/``unexpired_at`` match the SQLite store exactly.
+
+        Both are evaluated with the shared :mod:`atmem.filters` matcher over
+        the canonical record JSON, so the two backends cannot disagree.
+        """
+        from atmem.filters import matches, normalize_filters, record_view
+
+        normalized = normalize_filters(filters)
         with self._conn.cursor() as cursor:
             cursor.execute("SELECT record_id,value_json,generation,status FROM atmem_records WHERE subject_id=%s AND status=ANY(%s) AND NOT EXISTS (SELECT 1 FROM atmem_retrieval_exclusions x WHERE x.subject_id=atmem_records.subject_id AND x.record_id=atmem_records.record_id) ORDER BY record_id", (subject_id, list(statuses)))
             rows = cursor.fetchall()
-        return [{**(row[1] if isinstance(row[1], dict) else json.loads(row[1])), "id": str(row[0]), "generation": int(row[2]), "status": str(row[3])} for row in rows]
+        records = [{**(row[1] if isinstance(row[1], dict) else json.loads(row[1])), "id": str(row[0]), "generation": int(row[2]), "status": str(row[3])} for row in rows]
+        visible = []
+        for record in records:
+            view = record_view({"subject_id": subject_id, **record})
+            expires_at = view.get("expires_at")
+            if unexpired_at and isinstance(expires_at, str) and expires_at <= unexpired_at:
+                continue
+            if normalized and not matches(normalized, view):
+                continue
+            visible.append(record)
+        return visible
 
     def trace_holds(self, subject_id, record_ids, trace_id, *, release=False):
         """Keep each incident's hold in the shared canonical store."""

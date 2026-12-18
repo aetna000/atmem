@@ -12,7 +12,7 @@ remain in a separate private repository.
 3. New pages need an explicit title/slug/source entry in the manifest and a
    link from their section. Keep published slugs stable.
 4. State prerequisites, supported version, authority, side effects, expected
-   results and cleanup for operational examples. Label synthetic data and any
+   results and cleanup for operational examples. Label test data and any
    model/network requirements. Do not copy secrets or real session data.
 5. Run `python scripts/check_website_docs.py` and
    `python -m pytest -q tests/test_website_docs.py`, then open a pull request.
@@ -29,5 +29,5 @@ add its release note and retain earlier release pages. Validate against the
 package version and test the first-run sample against the installed artifact.
 Request the private website pin/claim/version refresh and verify its published
 revision afterward. Report a pending website deployment separately from package
-publication. Do not claim new defaults or universal speed gains from a narrow
-benchmark; preserve optional-feature and host-coverage labels.
+publication. Report defaults and speed results exactly as measured; preserve
+optional-feature and host-coverage labels.

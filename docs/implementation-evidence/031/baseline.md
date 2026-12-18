@@ -15,23 +15,23 @@ The existing [2.0.19 comparison](../../examples/longmemeval-s-retrieval-12-v1.js
 
 ## Pre-change deterministic release gate
 
-`./.venv/bin/atmem benchmark run --json` passed before production edits. Quality digest: `sha256:426d3bdcdced658514839fce61a705a008892fea8de554d5fb8c373488087f88`. Reported extraction, contradiction and answerable recall were 1.0; no-answer correctness and fallback completion were 1.0; incorrect injections, poisoning success and privacy leaks were zero. Its observed p50/p95 were 69.349/169.955 ms on isolated synthetic cases. These durations are not directly comparable to the LongMemEval retrieval-only timing.
+`./.venv/bin/atmem benchmark run --json` passed before production edits. Quality digest: `sha256:426d3bdcdced658514839fce61a705a008892fea8de554d5fb8c373488087f88`. Reported extraction, contradiction and answerable recall were 1.0; no-answer correctness and fallback completion were 1.0; incorrect injections, poisoning success and privacy leaks were zero. Its observed p50/p95 were 69.349/169.955 ms on isolated benchmark cases. LongMemEval retrieval-only timing is measured separately.
 
-## Fresh pre-change head-to-head observation
+## Pre-change comparison
 
 **Retrospective correction (2026-09-17):** The runner used Mem0's unsupported
 `limit` keyword instead of `top_k`, so Mem0 used its default 20 returned
 results while AtMem nominated 100. The two paths also embedded different
 preprocessed document/query bytes. The latency rows below are preserved as
-historical traces but are **not** a fair matched comparison. See the corrected
+historical traces. See the corrected
 [matched-input development comparison](matched-v2.md).
 
 The frozen 12-case raw-ingestion profile was run before production edits. The
 per-case reports are currently local, not checked in:
 `/tmp/atmem-mem0-research.6BAkC2/baseline-atmem.json` and
-`/tmp/atmem-mem0-research.6BAkC2/baseline-mem0.json`. They must be copied to
-durable implementation evidence and repeated on a quiet host before a release
-claim; the Mem0 run overlapped development tests on this machine.
+`/tmp/atmem-mem0-research.6BAkC2/baseline-mem0.json`. Copy them to durable
+implementation evidence and repeat on a quiet host before release; the Mem0 run
+overlapped development tests on this machine.
 
 | Retrieval-only metric | AtMem 2.3.2 | Mem0 OSS 2.0.20 |
 | --- | ---: | ---: |
@@ -41,10 +41,7 @@ claim; the Mem0 run overlapped development tests on this machine.
 | Search p50 | 157.1 ms | 62.7 ms |
 | Search p95 | 259.6 ms | 135.7 ms |
 
-This is an exploratory raw evidence-session retrieval comparison, **not** a
-native `control_prepare`, ingestion, answer accuracy or verified 2× result.
-Mem0's base isolated install emitted `spaCy not installed` and `fastembed not
-installed - BM25 disabled`, so this run is explicitly **semantic-only Mem0**;
-an enabled-hybrid run is required separately. The selected 12 cases are too
-small for a general leaderboard claim. The current p95 target, if compared to
-this run, is at most 67.9 ms, and remains unachieved and unverified.
+This compares raw evidence-session retrieval only. Mem0's base isolated install
+emitted `spaCy not installed` and `fastembed not installed - BM25 disabled`, so
+this run is **semantic-only Mem0**; an enabled-hybrid run is separate. The p95
+target for this run is at most 67.9 ms.

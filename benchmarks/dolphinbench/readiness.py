@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import time
 
+from atmem.durability import fsync_directory
+
 from .execution_profile import PROFILE, ROUTED_PROFILE, ROUTED_PROFILES, CHECKPOINT_PROFILE, FACTS_PROFILE, PROFILES
 
 SCHEMA = 'dolphin-execution-condition-v1'
@@ -84,7 +86,7 @@ def read(path):
                 raise ValueError('Duplicate JSON key')
             value[key] = item
         return value
-    return json.loads(Path(path).read_text(), object_pairs_hook=pairs,
+    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=pairs,
                       parse_constant=lambda value: (_ for _ in ()).throw(ValueError('Nonfinite JSON')))
 
 
@@ -92,16 +94,12 @@ def save(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, 'w') as output:
+    with os.fdopen(fd, 'w', encoding='utf-8') as output:
         json.dump(value, output, sort_keys=True, allow_nan=False, indent=2)
         output.write('\n')
         output.flush()
         os.fsync(output.fileno())
-    directory = os.open(path.parent, os.O_RDONLY)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    fsync_directory(path.parent)
 
 
 def pin(path):

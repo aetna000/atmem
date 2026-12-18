@@ -1,7 +1,7 @@
 # Delegated request authentication v1
 
 Status: Normative AtMem 2.2.6b10 transport profile.
-Applies to any compatible local provider, including Storizon. Request/result
+Applies to any compatible local provider, including the provider from our context-provider user study. Request/result
 JSON and Ed25519 response signatures remain unchanged. Loopback is required;
 HMAC supplies caller authentication, not encryption or isolation from another
 process able to read the current user's credential files.
@@ -61,7 +61,7 @@ provider routes accept only the two exact paths above. Method is `POST` or `GET`
 For health the body digest is SHA256 of zero bytes. All signed components are
 nonempty printable ASCII with no spaces. Compute HMAC using the decoded 32-byte
 secret and compare signatures in constant time. The companion JSON contains a
-fixed synthetic test vector and negative/stateful vector definitions.
+fixed test vector and negative/stateful vector definitions.
 
 ## Verification and replay ordering
 
@@ -130,21 +130,21 @@ atmem provider auth-revoke INSTANCE --request-key-id OLD_KEY_ID
 ```
 
 No command accepts literal secret bytes. Provider auth-init configures a managed
-AtMem provider; it does not modify a separate Storizon installation. Storizon must
+AtMem provider; it does not modify a separate provider installation. The provider must
 implement this profile at its endpoint, provision its own secret and print the
 credential references alongside its existing installation-specific public key:
 
 ```bash
-atmem delegated register --provider-id storizon --provider-version 0.2.0a1 \
-  --instance-id local --key-id primary --public-key-file /absolute/storizon/public.key \
+atmem delegated register --provider-id example-provider --provider-version 0.2.0a1 \
+  --instance-id local --key-id primary --public-key-file /absolute/provider/public.key \
   --endpoint http://127.0.0.1:8788/v1/delegated-context \
-  --request-key-id REQUEST_KEY_ID --request-secret-file /absolute/storizon/request.key \
+  --request-key-id REQUEST_KEY_ID --request-secret-file /absolute/provider/request.key \
   --workspace WORKSPACE --agent AGENT --user USER
 atmem delegated doctor --json
-atmem delegated enable storizon:local
+atmem delegated enable example-provider:local
 ```
 
-The Storizon demo public key remains test-only Ed25519 material; it is neither
-a shared production trust root nor an HMAC secret. Full private Storizon service
+The user-study demo public key remains test-only Ed25519 material; it is neither
+a shared production trust root nor an HMAC secret. Full private provider service
 acceptance requires its maintainer to run these shared transport vectors and the
 live delegated turn after adopting this profile.

@@ -1,7 +1,6 @@
 # DolphinBench 5% removal diagnostic — `449b559`
 
-**Status:** no-cost development diagnostic only; not a benchmark score and not
-evidence for a public quality or safety claim.
+**Status:** no-cost development diagnostic.
 
 The clean installed `2.3.8b6` candidate at commit `449b559` ingested the full
 official histories for the frozen 30-task development sample. Ingestion and

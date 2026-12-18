@@ -13,7 +13,6 @@ import time
 from typing import Any, Protocol, Sequence
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
-from urllib.request import Request, urlopen
 
 
 # Process-only derivative cache: keys contain digests, never query text. Model
@@ -437,6 +436,7 @@ def _post_json(
     headers: dict[str, str] | None = None,
     timeout: float,
 ) -> dict[str, Any]:
+    from urllib.request import Request, urlopen
     request_headers = {"Content-Type": "application/json", **(headers or {})}
     request = Request(
         url,
@@ -458,6 +458,7 @@ def _post_json(
 
 
 def _get_json(url: str, *, timeout: float) -> dict[str, Any]:
+    from urllib.request import Request, urlopen
     request = Request(url, headers={"Accept": "application/json"}, method="GET")
     try:
         with urlopen(request, timeout=timeout) as response:  # noqa: S310

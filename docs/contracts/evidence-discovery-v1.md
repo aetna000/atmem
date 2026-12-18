@@ -8,7 +8,7 @@ The trusted application constructs `ContextRequestV3`, fixes subject/agent/works
 holds the encrypted `Memory` instance open, and supplies a live authorization
 callback plus `NavigationBudget`. Authorization is checked before nomination and
 again before delivery. A provider nominates IDs only; AtMem reloads canonical,
-active, same-scope evidence. A similarity score cannot establish sufficiency.
+active, same-scope evidence. A similarity score alone does not decide sufficiency.
 
 ## MCP requests
 
@@ -39,11 +39,10 @@ model-callable. The host owns MCP process/session construction. Failures return
 
 When present, each evidence object contains `unit_id`, original `text`, and its
 `source_range` identity/digest/offset fields. Empty results are not authorization
-to broaden scope. `omitted_count` records packing omissions, not a claim that all
-relevant facts were discovered. Optional source bundles/time frames/model-quoted
+to broaden scope. `omitted_count` records packing omissions only. Optional source bundles/time frames/model-quoted
 interpretations add explicitly named fields and retain their limited assurance.
 The host persists an encrypted preparation receipt before returning evidence;
-preparation alone does not establish model input delivery or an external action.
+preparation is recorded separately from model input delivery and external actions.
 
 ## Hermes host envelope
 

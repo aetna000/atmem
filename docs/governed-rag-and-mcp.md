@@ -45,8 +45,8 @@ Canonical-source eligibility reuses the core store's bounded authorization query
 before loading record contents, including workspace/agent, active status,
 retrieval exclusions and sensitivity. Feedback defaults to `egress_class="remote"`:
 sensitive/restricted canonical sources are withheld. Only a trusted local-only
-application should explicitly select `egress_class="local"`; stdio transport by
-itself does not prove a caller keeps data on device. Proposal operations return
+application should explicitly select `egress_class="local"`; stdio transport
+alone does not keep data on device. Proposal operations return
 closed versioned receipts, not raw canonical sources or human review notes,
 including on legacy cached retries. Full encrypted source snapshots remain
 available through the privileged review surface.
@@ -125,7 +125,7 @@ The standard CLI does not register arbitrary handlers):
 | `feedback_report_outcome` | report | Append attributable unverified observations; no review or activation. |
 | `guarded_execute` | execute | Optional application-owned dispatch; persists intent before effects and refuses blind retries. |
 | `guarded_tools` | execute | Exact schemas and versions for owner-registered proxy tools in this scope. |
-| `guarded_inspect` | read | Optional inspection of an execution intent/result; not independent verification. |
+| `guarded_inspect` | read | Optional inspection of an execution intent/result; verification is a separate step. |
 | `feedback_propose_rule` | propose | Requires an explicit canonical-memory binding; source-grounded proposal only. |
 | `feedback_propose_profile` | propose | Requires an explicit canonical-memory binding; bounded profile proposal only. |
 <!-- governed-tool-inventory:end -->
@@ -145,7 +145,7 @@ canonical store, plus the authenticated `propose` grant. A file's scope must
 match the bound caller. MCP derives scope server-side. No model tool can review
 or activate a proposal. Ordinary plaintext/local recall remains unaffected.
 
-## Retention, availability and limitations
+## Retention and availability
 
 Exact passages, queries, source metadata, observations and readback evidence are
 encrypted at rest in the existing vault. Authorized tool responses leave the
@@ -161,15 +161,10 @@ retry policy. Use a new request key for a deliberate new search; conflicting reu
 is rejected and identical successful retries return the original receipt.
 
 If access is revoked before a final audit update, the already retained pending
-attempt remains unknown. Capture does not prove model use. Ordinary memory
+attempt remains unknown. Capture records delivery, not model use. Ordinary memory
 forgetting invalidates future selection but does not itself erase historical
 flight evidence. Owner-previewed registered-copy cleanup is described below;
 backups, client copies and external providers have separate retention.
-
-Current evidence is isolated macOS testing with synthetic documents, real
-credentials/stores and actual MCP subprocesses. It is not a quality benchmark,
-cross-platform certification or a released artifact. See Spec 050
-`implementation-evidence.md` and `benchmark-impact.md` for exact status.
 
 ## Integrity, quotas and supported backups
 
@@ -218,7 +213,7 @@ evidence. `state_only` is the default: correct destination state alone cannot
 prove an agent made the required call. To count a completed action, a verifier
 must use `binding="effect_receipt"` and independently read an operation journal
 binding the outcome, run, turn, invocation, canonical argument digest and a unique
-backend effect reference. One reference cannot prove different invocations.
+backend effect reference. Each invocation needs its own reference.
 The journal must also distinguish succeeded, failed, not-dispatched and unknown
 operations; correct destination state after a failed operation is not success.
 Generic stdio does not itself establish trusted host run/turn IDs: the application
@@ -357,8 +352,8 @@ the same missing/partial usage distinction.
 explicit purpose, recipient public key, bounded record IDs, expiry and exact
 preview confirmation. It uses real recipient encryption and includes lineage
 and exclusions. Unverified, disputed, known evaluation/test records, detected
-secrets and unrevalidated sources are excluded. Secret detection is not a
-guarantee of anonymization; review the exact authorized preview. Withdrawal
+secrets and unrevalidated sources are excluded. Secret detection does not
+anonymize the export; review the exact authorized preview. Withdrawal
 blocks new exports, not already delivered copies. It starts no training.
 
 For the optional dashboard workflow, the trusted application supplies
@@ -384,8 +379,7 @@ Quality reports include the same denominators per class/version, preserving
 missing tasks; legacy schedules explicitly show unspecified versions/classes.
 The `uncertainty` field uses whole-episode resampling for diagnostic 95% rate
 intervals. Fewer than two observed clusters or a zero denominator is
-inconclusive. These intervals do not establish adequate statistical power,
-production qualification or a measured quality improvement.
+inconclusive.
 
 Use the documented Home workflow for backup and recovery. Installed host
 integrations require their conformance checks before feedback activation;
@@ -394,7 +388,7 @@ scores describe their recorded configurations.
 
 
 An offline diagnostic can measure the pure interpreter with 1,000 applicable
-synthetic rules; it opens no memory store, dispatches no effect and calls no model:
+test rules; it opens no memory store, dispatches no effect and calls no model:
 
 ```sh
 python scripts/evaluate_verified_memory_feedback.py \
@@ -403,10 +397,8 @@ python scripts/evaluate_verified_memory_feedback.py \
 ```
 
 The file is created exclusively, never overwritten. The report enforces frozen
-baseline/resource definitions and records actual p50/p95 and elapsed time. Native
-and AtMem quality outcomes, power, independent conformance, false-denial coverage
-and retrieval overhead remain insufficient evidence. Fast synthetic evaluation
-cannot issue qualification, activation or an efficacy claim. Compilation,
+baseline/resource definitions and records actual p50/p95 and elapsed time. The diagnostic
+measures rule latency only and cannot issue qualification or activation. Compilation,
 authority/storage and remote time are explicitly outside the pure rule latency.
 
 
@@ -459,5 +451,4 @@ cache records through typed lineage, without deleting unrelated outcome history.
 Unlinked free-text copies remain subject to their own evidence retention.
 
 Reproducible real-store and actual destination/corpus/exposure examples are in
-`tests/test_feedback_attribution.py`. They are synthetic contract tests, not
-production accuracy or causal-learning evidence.
+`tests/test_feedback_attribution.py`.

@@ -21,12 +21,11 @@ Firestore retains encrypted AtMem household snapshots, including native facts,
 episodes/source text, graph/FTS, audit metadata and pending approvals. Operator
 holds keys and can decrypt authorized service data; this is not end-to-end
 or zero-knowledge storage. Access is restricted by identity, scope, service IAM
-and application checks. Reviewers receive separate synthetic accounts and cannot
+and application checks. Reviewers receive separate test accounts and cannot
 access the owner's or other users' memory.
 
 Memories remain until explicitly forgotten. Corrections preserve prior native
-versions. An exact-record receipt names what was purged and does not imply whole
-lineage erasure. Pending content is removed on completion/cancellation; expired
+versions. An exact-record receipt names exactly the records that were purged. Pending content is removed on completion/cancellation; expired
 bodies are purged on the next successful account operation. Encrypted expired
 auth/control records rely on configured TTL/maintenance for physical removal.
 Obsolete generations are cleaned after commit; interrupted cleanup is separate.
@@ -36,8 +35,8 @@ separate retention; the current database PITR is disabled with a 3,600-second hi
 window, and default Cloud Logging retention is verified at 30 days. No scheduled
 Firestore backup is configured for this database.
 Do not promise complete erasure from these systems. Uninstalling/disconnecting
-revokes access but is not a memory deletion. Deleting a key prevents recovery and
-is not a substitute for a verified native forget receipt.
+revokes access but does not delete memory. Deleting a key prevents recovery; use
+a verified native forget receipt to delete memory.
 
 Contact/support and data-access/deletion handling: use the owner's approved
 published support page once available. The existing website privacy page mainly

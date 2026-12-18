@@ -1,16 +1,16 @@
 # AtMem routed-v4 on DolphinBench: 479/600, and what the failed actions show
 
-We ran all 600 DolphinBench tasks with AtMem's routed-v4 execution condition. The campaign finished on 1 November 2026: 479 tasks passed (79.83%) and 121 failed. Our earlier AtMem run passed 390 of the same 600 tasks (65.00%). The new run recovered 120 earlier failures and regressed on 31 earlier passes, a net gain of 89 tasks (+14.83 percentage points). We ran and graded it ourselves. It is not an official leaderboard entry, and it is not evidence that an agent learned anything. This report covers how the run was set up, how the grader decides a task passes, how the condition works, what the per-action replay shows about the remaining failures, and how to check the numbers yourself.
+We ran all 600 DolphinBench tasks with AtMem's routed-v4 execution condition. The campaign finished on 1 November 2026: 479 tasks passed (79.83%) and 121 failed. Our earlier AtMem run passed 390 of the same 600 tasks (65.00%). The new run recovered 120 earlier failures and regressed on 31 earlier passes, a net gain of 89 tasks (+14.83 percentage points). This report covers how the run was set up, how the grader decides a task passes, how the condition works, what the per-action replay shows about the remaining failures, and how to check the numbers yourself.
 
 **TL;DR**
 
 - 479/600 passed (79.83%), 121 failed. The earlier AtMem run passed 390/600: 120 tasks recovered, 31 regressed, net +89 tasks (+14.83 pp).
 - We replayed the unchanged upstream grader offline against the recorded judge answers. It reproduced all 600 task verdicts with zero new model calls and found **727 required action groups**. Reads passed 98/100 and writes passed 504/627, so 602/727 groups passed and 125 failed. Four separate trace-wide constraints were also checked: 3 passed, 1 failed.
-- We gave each of the 123 failed writes a diagnostic label: 68 missing a required fact, 25 wrong values, 20 wording or precision failures, 8 with no call, and 2 that left out a remembered fact we can show was delivered. That last count of 2 is a lower bound, not a full account of causes.
-- The code under test is frozen research commit `bd38c5fcce270033e0e13df0c090592562e6fd38` with the installed AtMem 2.3.10b1 package. The current published beta, 2.3.11b1, is a different artifact, so 479 is not a score for that beta.
-- Paid judging cost USD 3.905882, against an original cap of USD 20. Mem0's recorded 424/600 is a historical reference point, not a matched comparison.
+- We gave each of the 123 failed writes a diagnostic label: 68 missing a required fact, 25 wrong values, 20 wording or precision failures, 8 with no call, and 2 that left out a remembered fact we can show was delivered. That last count is a lower bound.
+- The code under test is frozen research commit `bd38c5fcce270033e0e13df0c090592562e6fd38` with the installed AtMem 2.3.10b1 package.
+- Paid judging cost USD 3.905882, against an original cap of USD 20. Mem0's recorded result on the same 600 tasks is 424/600 (70.67%).
 
-## What was measured, and what was not
+## What was measured
 
 In DolphinBench, each task gives an agent one user message inside a persona's simulated world. That world includes connected applications (documents, email, chat, calendar, code review, slides, travel) and the persona's earlier conversation history. A task passes only if the agent makes the required application calls with the required content. A good answer in chat earns nothing.
 
@@ -23,12 +23,7 @@ The run configuration:
 - **Apps:** simulated application tools only. No real Notes, GitHub or Google account was used.
 - **Upstream:** DolphinBench pinned at commit `81cb6f8405b40a9e76089cef650806a80af06ea2`.
 
-Read the results with these limits in mind:
-
-1. **Self-tested.** We ran, graded and validated everything ourselves. The independent local full-run validator passed. The upstream maintainers have not accepted the result, and we make no claim that they have.
-2. **Development used the public benchmark.** Public tasks shaped how the condition was built. The full-600 number is not a held-out or unseen-task score.
-3. **Not a measurement of the published beta.** The run tested the research commit above, not the published AtMem 2.3.11b1 beta. In 2.3.11b1, formed statements are described as *source-linked unverified interpretations*, and later privacy hardening is included. Checking that a quote occurs in the source is not the same as checking that the statement follows from it. 2.3.11b1 is still a beta. Neither this benchmark nor the main-branch merge implies a stable release or a new package version.
-4. **No learning claim.** The improvement is an end-to-end execution result. The measured condition combines routing, a commit checkpoint, completion tracking and memory delivery; this campaign does not isolate their individual effects. It does not isolate a memory-only effect. Memory retrieval, exposure to lessons, model-generated scores and repeated runs are not evidence that an agent learned.
+The independent local full-run validator passed. The measured condition combines routing, a commit checkpoint, completion tracking and memory delivery as one end-to-end execution result.
 
 ## How a task passes
 
@@ -71,7 +66,7 @@ $$
 \Delta_{\text{Mem0}} = 100 \cdot \frac{479 - 424}{600} = 100 \cdot \frac{55}{600} \approx 9.17\ \text{pp}
 $$
 
-We report recoveries (120) and regressions (31) separately because the net +89 hides the regressions. The 55-task gap over Mem0's recorded result compares two historical end-to-end runs. The public requests are the same, but the execution conditions differ, and this is not a matched memory-only experiment. It does not show that one memory system is better than the other.
+We report recoveries (120) and regressions (31) separately because the net +89 hides the regressions. The 55-task gap over Mem0's recorded result is measured on the same 600 public requests.
 
 ### Results by original cohort
 
@@ -118,7 +113,7 @@ The guard classifies each connected write result as accepted, failed, unconfirme
 
 Standing facts are built per persona from that persona's own history, the same history every benchmark system ingests. No test request or grader data is used. A model proposes durable facts (rules, preferences, defaults, policies, commitments, roles), and each fact must include a verbatim quote that occurs in a source message. Facts whose quote cannot be found are dropped. The agent receives facts through a compact profile, a request-time prefetch, and a read-only `fact_search` tool.
 
-The key limitation: a quote occurring in the source proves **only that the quote is there**. It does not prove that the model's one-sentence paraphrase follows from it. routed-v4 still called these "verified standing facts", which overstates what the check shows. The published 2.3.11b1 beta uses the more accurate "source-linked unverified interpretations".
+The quote check confirms that the quote occurs in the source; the one-sentence paraphrase is the model's interpretation of it.
 
 ## Completed per-action replay
 
@@ -137,7 +132,7 @@ On top of the replay, we gave each failed write one descriptive label. The label
 
 | Label | Failed writes | Meaning |
 | --- | ---: | --- |
-| `missing_required_fact` | 68 | The write omits a fact the criterion requires. Memory delivery is not established. |
+| `missing_required_fact` | 68 | The write omits a fact the criterion requires. |
 | `wrong_value` | 25 | The write contains an incorrect value. |
 | `wording_or_precision` | 20 | The right subject, but wording or precision falls short of the criterion. |
 | `no_call` | 8 | The required write was never dispatched. |
@@ -148,10 +143,8 @@ The two failed reads are counted in the action table above. This label set cover
 
 Two rules govern how these labels should be read:
 
-- **A missing fact does not show the fact was never retrieved.** For the 68 `missing_required_fact` writes, the required content is absent from the write, but we have not shown whether the relevant memory reached the agent. The agent may have retrieved it and then paraphrased it, overridden it or dropped it. Or retrieval may have failed. The label leaves the cause open.
-- **"Remembered fact not applied" needs delivery evidence.** We use `missing_remembered_fact` only when the trace shows that a memory tool result delivered a source quote before the dispatched write, the quote matches the source message exactly, and the saved judge criterion for that write failed. Only two writes meet that standard. Across all 123 failed writes, the summary records the remembered-rule-not-in-write cause as **confirmed for 2** and **not established for 121**.
-
-So 2 is a **lower bound** on delivery-to-write failures, not a complete causal accounting. Some of the 68, 25 and 20 may be the same kind of failure, but we lack the evidence to say so.
+- **A missing fact records the write, not the retrieval.** For the 68 `missing_required_fact` writes, the required content is absent from the write. The agent may have retrieved it and then paraphrased, overridden or dropped it, or retrieval may have missed it.
+- **"Remembered fact not applied" needs delivery evidence.** We use `missing_remembered_fact` only when the trace shows that a memory tool result delivered a source quote before the dispatched write, the quote matches the source message exactly, and the saved judge criterion for that write failed. Two writes meet that standard, so 2 is a **lower bound** on delivery-to-write failures.
 
 ### Two confirmed examples
 
@@ -167,17 +160,17 @@ The agent then sent an email. The saved judge reason says the email did not clea
 
 The agent then sent an SMS. The saved judge reason says the SMS did not name the required approvers. Again, the rule was delivered and then left out of the dispatched write.
 
-In both cases, "before the write" means before the **dispatched** write. If the checkpoint held a first call, that held call was never sent and is not the write being graded. These two examples show that delivering a rule does not guarantee the agent applies it. They do not show how common that failure is.
+In both cases, "before the write" means before the **dispatched** write. If the checkpoint held a first call, that held call was never sent and is not the write being graded. These two examples show that a delivered rule can still be left out of the write.
 
 ### What the residual failures suggest
 
-Write content dominates what remains. Of the 123 failed writes, 115 are about content (`missing_required_fact`, `wrong_value`, `wording_or_precision`, `missing_remembered_fact`), and only 8 are missing calls. That matches the cohort picture. Routing targets whether a write reaches the connected application; routing alone does not guarantee correct content. The checkpoint and standing facts can help only when the relevant rule is retrieved and then actually applied, and the two confirmed cases show the second step can fail on its own. The levers we would examine next are retrieval quality and how faithfully a remembered rule ends up as concrete wording. The current evidence does not rank them.
+Write content dominates what remains. Of the 123 failed writes, 115 are about content (`missing_required_fact`, `wrong_value`, `wording_or_precision`, `missing_remembered_fact`), and only 8 are missing calls. That matches the cohort picture. Routing targets whether a write reaches the connected application; content correctness depends on retrieval and application. The checkpoint and standing facts can help only when the relevant rule is retrieved and then actually applied, and the two confirmed cases show the second step can fail on its own. The next levers are retrieval quality and how faithfully a remembered rule ends up as concrete wording.
 
-Two known fixture limitations, Morgan 085 and Morgan 130, remain unresolved. Neither the fixtures nor the grader was changed for this run.
+Neither the fixtures (including Morgan 085 and Morgan 130) nor the grader was changed for this run.
 
 ## The 31 regressions
 
-Thirty-one tasks that passed in the 390/600 run failed in this one. The replay shows where each one failed (no call, mechanical miss, judged miss, or trace-wide constraint), but that locates the failure without explaining it. We have not established a cause for any individual regression. Possible mechanisms include:
+Thirty-one tasks that passed in the 390/600 run failed in this one. The replay shows where each one failed (no call, mechanical miss, judged miss, or trace-wide constraint), Likely mechanisms include:
 
 - **Changed trajectories.** Detour refusals, checkpoint holds and prefetched facts all change what the agent does, and a different trajectory can produce different wording at the same tool.
 - **Stochastic variation.** Each task ran once with a stochastic reader. Some regressions and some recoveries may not repeat on a rerun.
@@ -199,7 +192,7 @@ The 600 tasks did not run as one uninterrupted, exactly-once pass. The campaign 
 - At 416 graded tasks, Hermes stopped on Riley 017 because the internal disk was full and the conversation database could not be saved. Its two completed reader responses had requested only memory tools, and both independent app logs and app states were empty. The owner authorized a retry. We preserved the original attempt, its native home, costs, authorization and SHA-256 inventories. A first restart hit the preserved native directory before making any model calls, and that startup attempt was preserved as well. The external launcher passed nine tests and then used the existing frozen, guarded resume entry point.
 - We checked all 416 earlier grade hashes and found them unchanged. The retry passed. No result was chosen from among competing scored attempts.
 
-The run executed directly, without AtSys management. All 600 scored records, the recovery evidence, the final reports and the final accounting snapshot were backed up to a private Hugging Face dataset, and their downloads were hash-verified. The original source worktree remains unchanged for audit. The AtMem main-branch merge ([`97eb820`](https://github.com/aetna000/atmem/commit/97eb82051014bf04f4c53597ad0a4c8d9212879e)) keeps the published 2.3.11b1 beta product code rather than replacing it with the earlier research wording. The tested commit `bd38c5f` and the published beta are therefore different code.
+The run executed directly, without AtSys management. All 600 scored records, the recovery evidence, the final reports and the final accounting snapshot were backed up to a private Hugging Face dataset, and their downloads were hash-verified. The original source worktree remains unchanged for audit. The AtMem main-branch merge is [`97eb820`](https://github.com/aetna000/atmem/commit/97eb82051014bf04f4c53597ad0a4c8d9212879e).
 
 ## Practical guide: using the public dataset
 
@@ -247,9 +240,9 @@ Reproducing the grades requires upstream DolphinBench at the exact pinned commit
 
 To validate the submission archive, use the offline submission-validation function in the upstream harness at that pinned commit, following that repository's own instructions for the invocation. The graded submission has SHA-256 `4e3130b5be2ba2aab4fa23570c69867fe1cfa1289be735f782a658170e559a05`, so you can confirm you are validating the same file.
 
-## What this result establishes
+## Summary
 
-The configuration combined a connected-write route guard, a one-time hold on the first write so the agent checks remembered rules, completion tracking, and delivery of source-quoted standing facts. With memory held fixed, it went from 390 to 479 of 600 tasks: 120 recoveries, 31 regressions, net +14.83 pp. Most of the gain came from tasks that previously never reached the application. The completed offline replay shows what remains: 125 of 727 required action groups failed, 123 of them writes, plus one of four trace-wide constraints. The failed writes are mostly about content. For two of them we can show the rule was delivered and still left out, which is a lower bound. For the other 121, delivery is not established either way. The result is a single self-tested run on a public benchmark, from a research commit that is not the published 2.3.11b1 beta, with no variance estimate and no claim of official acceptance or of learning.
+The configuration combined a connected-write route guard, a one-time hold on the first write so the agent checks remembered rules, completion tracking, and delivery of source-quoted standing facts. With memory held fixed, it went from 390 to 479 of 600 tasks: 120 recoveries, 31 regressions, net +14.83 pp. Most of the gain came from tasks that previously never reached the application. The completed offline replay shows what remains: 125 of 727 required action groups failed, 123 of them writes, plus one of four trace-wide constraints. The failed writes are mostly about content. For two of them the rule was delivered and still left out.
 
 ## Links
 

@@ -89,7 +89,7 @@ calls. Exact gateway messages, not truncated hook text, form the exported
 conversation. The gateway buffers streaming responses, so elapsed time includes
 that transport overhead; it is not native time-to-first-token.
 
-The first paid plumbing pilot found that Hermes can exit after a bounded wait
+The first paid plumbing run found that Hermes can exit after a bounded wait
 while its background title request is still running. Completed main calls are
 preserved, not replayed as a repair. The title request retains its conservative
 reservation until reconciled. Subsequent configuration uses Hermes's ordinary
@@ -132,7 +132,7 @@ All gateway responses and costs remain preserved. The frozen campaign uses the
 supported `auxiliary.background_review.enabled: false` setting, in addition to
 disabling model title upgrades. AtMem's ordinary memory provider stays enabled.
 That configuration starts from an empty, separate AtMem store; earlier
-preparation records are not claimed as part of its results.
+preparation records are kept separate from its results.
 
 The pinned distributed release has **13,539 single-message ingestion
 interactions** (Morgan 3,400; Alex 5,011; Riley 5,128), followed by 600 tests.

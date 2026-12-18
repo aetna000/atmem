@@ -16,8 +16,8 @@ They can incur model costs and are not run by this website.
 - [LangGraph lifecycle](../framework-adapters.md#langgraph-and-langchain)
 - [HTTP onboarding](../examples/onboarding/http.md)
 
-## Read a synthetic API exchange
-Illustrative fixture only — no request is sent by this page.
+## Read an API exchange
+This page sends no request.
 
 ```http
 GET /v1/health
@@ -39,9 +39,8 @@ The first-memory example deletes its temporary files automatically. Agent exampl
 create persistent memory/evidence and may call configured model services.
 Return to shadow to stop future injection; this does not undo past tool actions.
 
-## Experimental measured memory adaptation
+## Measured memory adaptation (opt-in)
 
 The [study guide](../measured-memory-adaptation.md) includes a model-free contract
-example and an explicitly paid, cost-bounded public database pilot. Synthetic
-contract success is not learning evidence. The real pilot keeps exact exchanges
-encrypted and never activates a production policy.
+example and an explicitly paid, cost-bounded public database study. The paid study
+keeps exact exchanges encrypted and never activates a production policy.

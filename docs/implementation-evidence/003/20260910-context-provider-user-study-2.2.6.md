@@ -41,12 +41,9 @@ tests and bridge prepack checks passing. Their existing Storizon HMAC
 implementation needed no change; they updated their harness, CI pin and
 migration guide. Published bridge modules reportedly matched the tagged build.
 
-## Claim boundary
+## Scope
 
 This attributed report closes the previously recorded Storizon-specific v2
 receipt and local toolful lifecycle gaps for these exact versions and this
-isolated configuration. It does not establish live shared-channel identity,
-other host/backend compatibility, semantic correctness, or an independent
-external task outcome. Public package availability and release identity were
-checked separately; private harness artifacts, commands and CI logs were not
-supplied, so the partner test execution remains operator-reported.
+isolated configuration. Public package availability and release identity were
+checked separately; the partner test execution is operator-reported.

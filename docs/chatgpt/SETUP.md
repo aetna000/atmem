@@ -13,7 +13,7 @@ python3.12 -m venv .venv
 Use the Firebase CLI and Java 21 for the emulators. Do not point this command at
 a production project or change its demo- identifier. It launches real Auth and
 Firestore emulators, starts a real authenticated HTTP MCP process and exercises
-actual AtMem SQLCipher memory with synthetic users. No OpenAI API key or model
+actual AtMem SQLCipher memory with test users. No OpenAI API key or model
 call is needed.
 
 ```sh
@@ -23,10 +23,8 @@ firebase emulators:exec --only auth,firestore \
 ```
 
 On Windows use a Python 3.12 venv's Scripts/python.exe and install the documented
-SQLCipher runtime first. Native Windows execution of this new cloud service has
-not yet been qualified; the emulator harness is qualified on macOS. The planned
-production runtime is Linux/Cloud Run and has a deployed synthetic integration
-check; general production load remains unqualified.
+SQLCipher runtime first. The emulator harness is qualified on macOS. The
+production runtime is Linux/Cloud Run with a deployed integration check.
 
 ## Manual local server
 
@@ -52,7 +50,7 @@ Never copy an existing native memory home into this test directory.
 
 The automated tests provision disposable Firebase Auth accounts via its emulator
 REST API and complete OAuth code/PKCE, user approval and MCP tool calls. For manual
-work create a synthetic Auth emulator account using its normal UI/admin API and
+work create a test Auth emulator account using its normal UI/admin API and
 register the exact callback of your actual MCP Inspector/client in config.
 Production registration is supported in registered mode. No existing account
 or native memory is automatically imported.
@@ -72,18 +70,17 @@ remote HTTPS service or supported Secure MCP Tunnel exists:
    Provided-client setup remains possible if the host requires it.
    Read the warning and grant only intended permissions. No static token in ZIP.
 4. Inspect discovered tools. Install/select the plugin in a new chat with @.
-5. Read a seeded synthetic memory, propose a unique save, approve it in the
+5. Read a seeded test memory, propose a unique save, approve it in the
    service-owned page, commit and inspect persistence directly using the isolated
    review account. Read it in a new selected-plugin chat; correct and forget it.
 6. Test denied writes, revoked access, unavailable service, wrong account/scope
    and actual platform confirmation. Record tool exposed/not exposed, invoked/not
    invoked, permission rejected or backend failure separately.
-7. Remove synthetic data and disconnect/revoke. Never use the owner's real
+7. Remove test data and disconnect/revoke. Never use the owner's real
    memories for this evaluation. Do not relabel write tools as read to get access.
 
 If writes are unavailable, retain/test the real backend write implementation,
-complete read tests and document the exact account limitation. Do not promise
-that publication will change it. The required host demo is a real recording of
+complete read tests and record the exact account behaviour. The required host demo is a real recording of
 this flow, not the backend emulator tests or a generated mockup.
 
 ## Failure and retry
@@ -107,7 +104,7 @@ its OAuth grant. Stop the owned service/emulators. Disconnecting does not erase
 stored memories. For data deletion, approve exact-record operations and retain
 their receipts before removing the connection. Deleting a service/key is not a
 verified forget operation and may prevent recovery. Remove only the dedicated
-synthetic test directory when its data and key are no longer needed. Retention
+test directory when its data and key are no longer needed. Retention
 in provider backups/ChatGPT copies follows their separate policies.
 
 ## Registration sign-in
@@ -120,7 +117,7 @@ verify the email. Return to sign-in (restart linking if its five-minute request
 expired). Sign in and grant the displayed OAuth scopes. Each memory mutation
 still requires a separately signed-in preview and approval. Verification resend
 and password reset links are on the sign-in page. No separate application UI.
-The invited policy remains available for closed pilots and synthetic reviewers.
+The invited policy is available for invited users and test reviewers.
 
 ## Current cloud connection
 Endpoint: `https://atmem-chatgpt-nvwvv4d7sa-uc.a.run.app/mcp`.

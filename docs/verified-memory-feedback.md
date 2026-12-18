@@ -22,8 +22,8 @@ The offline baseline preflight validates immutable baseline identities, a fixed
 memory snapshot, explicit action/check requirements, episode/paraphrase separation,
 chronology, finite resources and unchanged acceptance thresholds. A manifest cannot
 grant itself authority, assert measured success or enable a paid call. The six
-contract scenarios are synthetic metadata, not task results or efficacy evidence.
-See `docs/benchmarks/verified-memory-feedback.md` for definitions and limits.
+contract scenarios are metadata fixtures. See
+`docs/benchmarks/verified-memory-feedback.md` for definitions.
 
 ## Initial host boundary and tested remediation
 
@@ -70,7 +70,7 @@ The actual tool invocation must revalidate the final canonical arguments and
 current policy/source generations after all transformations. Policy loading or
 dispatch failure must deny covered writes, including failure outside AtMem's own
 callback. Admission must bind and consume approval exactly once at that boundary,
-preserve existing vetoes, and expose honest scoped/versioned capability.
+preserve existing vetoes, and expose accurate scoped/versioned capability.
 
 A host change must demonstrate those properties. The candidate adds read-only
 `authorize_tool_call` checks after final transformations and fails closed on
@@ -143,10 +143,8 @@ ATMEM_HERMES_CANDIDATE=/path/to/reviewed/candidate python -m pytest -q \
 ```
 
 The test imports real host modules and uses real encrypted AtMem state with
-synthetic tool effects; it never invokes the Hermes CLI/bootstrap. Test-seeded
-accepted receipts exercise consumers only. They are not emitted by the offline
-qualifier and do not establish efficacy, supported production deployment or
-cross-platform Hermes conformance.
+test tool effects; it never invokes the Hermes CLI/bootstrap. Test-seeded
+accepted receipts exercise consumers only; the offline qualifier does not emit them.
 
 ### Frozen comparison readback binding (development)
 
@@ -169,11 +167,9 @@ for uploading qualification scores. Missing or mismatched evidence is unknown.
 The comparison retains each exact outcome digest and eligible verification
 receipt set as an encrypted `evaluation_trial` row. Contradictory independent
 readbacks remain disputed. Trial rows and the report share a serialized-payload
-budget; this is explicitly **not** a measurement of total database, encryption,
+budget that covers serialized payloads only, not total database, encryption,
 backup or filesystem consumption. Evaluation budget counters survive cleanup.
-Production power, corpus provenance, resource measurement and acceptance gates
-remain unfinished; the service continues to issue only inconclusive diagnostic
-qualification receipts. These changes do not establish an efficacy result.
+The service issues diagnostic qualification receipts only.
 
 ### Direct canonical database restore
 
@@ -193,5 +189,5 @@ household key and policy with the supported recovery materials. A database-only
 backup is not a complete Home/evidence/account backup, and this API does not
 silently import a plaintext snapshot into an encrypted household. Cross-key
 conversion and arbitrary filesystem replacement require a separate operator
-procedure. Full rollback of the Home, keys, witnesses and feedback evidence has
-no external monotonic witness and is not claimed detectable.
+procedure. A full rollback of the Home, keys, witnesses and feedback evidence
+together has no external monotonic witness, so AtMem cannot detect it.

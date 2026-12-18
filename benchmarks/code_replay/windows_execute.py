@@ -130,7 +130,7 @@ def main(*, resume_descriptors=False, resume_terminal=False):
     capture_plan = next(e['envelope']['payload'] for e in predecessor if e['envelope']['event_type'] == 'external.first_repair_capture_planned')
     capture_program = capture_plan['program'].replace('atmem-windows-first-pair-', 'atmem-windows-selected-')
     modules = [('benchmarks.code_replay.' + name, Path('benchmarks/code_replay', name + '.py').read_text())
-        for name in ('source_policy', 'source_capture')]
+        for name in ('source_policy', 'portable_fs', 'source_capture')]
     runner, helpers = runner_helpers()
     transport = command()
     model_transport = transport[:-1] + [frozen['root_transport'][-1].replace(' -u root ', ' ')]

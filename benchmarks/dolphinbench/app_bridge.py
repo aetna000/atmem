@@ -52,7 +52,12 @@ def short_socket():
     # /private/tmp is macOS-specific; /tmp is short on both macOS and Linux.
     base = Path('/tmp') if Path('/tmp').is_dir() else Path(tempfile.gettempdir())
     with tempfile.TemporaryDirectory(prefix='am-app-', dir=base) as directory:
-        os.chmod(directory, 0o700)
+        if os.name == 'nt':
+            # Mode bits are ignored on Windows: apply an owner-only protected DACL.
+            from atmem.private_paths import protect_private_path
+            protect_private_path(directory)
+        else:
+            os.chmod(directory, 0o700)
         path = Path(directory) / 'a.sock'
         if len(os.fsencode(path)) >= 104:
             raise ValueError('App socket exceeds portable macOS Unix path limit')

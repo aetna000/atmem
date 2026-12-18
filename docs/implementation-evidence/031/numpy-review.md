@@ -30,10 +30,9 @@ Implemented the approved design and 28 targeted tests passed.
 
 ## Measurement-driven revision
 
-SHA-256 validation dominated the synthetic workload: at 350 x 384 dimensions,
+SHA-256 validation dominated the benchmark workload: at 350 x 384 dimensions,
 kernel median 0.235 ms uncached versus 2.510 ms reused; full plaintext search p95
-3.528 ms uncached versus 4.416 ms reused. These are failed optimization results,
-not a speed claim. Proposed exact tuple-of-bytes comparison instead, retaining
+3.528 ms uncached versus 4.416 ms reused, so this optimization was rejected. Proposed exact tuple-of-bytes comparison instead, retaining
 source blobs under the same total ceiling; sent for another read-only review
 before implementing that revision.
 
@@ -49,12 +48,11 @@ background erasure or zeroization claim is made.
 
 ## Final Claude CLI code review
 
-Verdict: APPROVE as experimental, opt-in, not-release-ready implementation.
-Confirmed exact byte keys, default disabled, purge/policy/discard cleanup,
-realistic-width tests and honest negative measurements. No substantive blockers.
-Remaining limitations: rebuild does not eagerly clear old matrices (next search
-invalidates); score bit-equality is tested on the installed NumPy, not guaranteed
-across every BLAS build. Codex agrees with approval under the explicit opt-in scope.
+Verdict: APPROVE as an opt-in implementation, disabled by default.
+Confirmed exact byte keys, purge/policy/discard cleanup, realistic-width tests and
+recorded negative measurements. No substantive blockers. Rebuild leaves old
+matrices until the next search invalidates them; score bit-equality is tested on
+the installed NumPy. Codex agrees with approval for the opt-in scope.
 
 Final command:
 `./.venv/bin/python -m pytest -q tests/test_benchmark_external.py tests/test_semantic_search.py tests/test_semantic_rebuild.py tests/test_retrieval_quality.py tests/test_atbot_companion.py tests/test_semantic_matrix_cache.py`
