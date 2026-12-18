@@ -20,11 +20,42 @@ DIRECTORIES = (
 )
 
 
+def user_home() -> Path:
+    """The OS account home, even in a minimal child environment.
+
+    POSIX falls back to the password database when ``HOME`` is unset. Windows
+    has no such fallback in :meth:`Path.home`, so ask the shell's Known Folder
+    API for the profile directory when ``USERPROFILE``/``HOMEPATH`` are absent.
+    """
+
+    try:
+        return Path.home()
+    except RuntimeError:
+        if os.name != "nt":
+            raise
+    import ctypes
+    from ctypes import wintypes
+    import uuid
+
+    profile = uuid.UUID("5E6C858F-0E22-4760-9AFE-EA3317B67173")  # FOLDERID_Profile
+    shell = ctypes.WinDLL("shell32")
+    ole = ctypes.WinDLL("ole32")
+    shell.SHGetKnownFolderPath.argtypes = [ctypes.c_char_p, wintypes.DWORD, wintypes.HANDLE,
+                                           ctypes.POINTER(ctypes.c_wchar_p)]
+    result = ctypes.c_wchar_p()
+    if shell.SHGetKnownFolderPath(profile.bytes_le, 0, None, ctypes.byref(result)) != 0 or not result.value:
+        raise RuntimeError("Could not determine home directory.")
+    try:
+        return Path(result.value)
+    finally:
+        ole.CoTaskMemFree(result)
+
+
 def resolve_home(explicit: str | Path | None = None) -> Path:
     """Resolve CLI, environment and default home precedence."""
 
     selected = explicit if explicit is not None else os.environ.get("ATMEM_HOME")
-    target = Path(selected or (Path.home() / ".atmem")).expanduser()
+    target = Path(selected or (user_home() / ".atmem")).expanduser()
     if target.is_symlink():
         raise ValueError("AtMem Home must not be a symlink")
     return target.resolve(strict=False)

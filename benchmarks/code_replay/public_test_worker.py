@@ -83,8 +83,10 @@ def validate_request(payload):
 
 def run_bounded(command, *, cwd, environment, seconds=120, byte_cap=4_000_000):
     with tempfile.TemporaryFile() as log:
+        # Self-contained worker source: no AtMem import. POSIX owns a session;
+        # Windows stops the still-live tree by parent PID with taskkill /T.
         process = subprocess.Popen(command, cwd=cwd, env=environment, stdout=log,
-            stderr=subprocess.STDOUT, start_new_session=True)
+            stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
         start, reason = time.monotonic(), None
         while process.poll() is None:
             if time.monotonic() - start >= seconds:
@@ -93,7 +95,11 @@ def run_bounded(command, *, cwd, environment, seconds=120, byte_cap=4_000_000):
                 reason = "public_test_output_budget"
             if reason:
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                                       capture_output=True, timeout=30, check=False)
+                    else:
+                        os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
                 process.wait(timeout=5)

@@ -37,6 +37,15 @@ def portable_open_flags(flags: int, *, nonblocking: bool = False) -> int:
 
 def _identity(path: Path) -> tuple[int, str]:
     absolute = os.path.abspath(os.fspath(path))
+    if _is_windows():
+        # Path.resolve() may return the extended-length form (``\\?\C:\...``)
+        # for the same file depending on whether components existed yet. Two
+        # spellings must never become two in-process entries: the second would
+        # block on the OS lock while holding the registry guard (deadlock).
+        if absolute.startswith("\\\\?\\UNC\\"):
+            absolute = "\\\\" + absolute[8:]
+        elif absolute.startswith("\\\\?\\"):
+            absolute = absolute[4:]
     return os.getpid(), os.path.normcase(absolute)
 
 
@@ -111,6 +120,23 @@ def _unlock_descriptor(descriptor: int) -> None:
     import fcntl
 
     fcntl.flock(descriptor, fcntl.LOCK_UN)
+
+
+def try_lock_descriptor(descriptor: int, *, exclusive: bool = True, blocking: bool = False) -> None:
+    """Lock one open descriptor (``flock`` on POSIX, ``LockFileEx`` on Windows).
+
+    Unlike :class:`ProcessFileLock` this is not process-reentrant: a second
+    descriptor for the same file conflicts even inside one process. Contention
+    raises :class:`BlockingIOError`.
+    """
+
+    _lock_descriptor(descriptor, exclusive=exclusive, blocking=blocking)
+
+
+def unlock_descriptor(descriptor: int) -> None:
+    """Release a lock taken by :func:`try_lock_descriptor`."""
+
+    _unlock_descriptor(descriptor)
 
 
 class ProcessFileLock:

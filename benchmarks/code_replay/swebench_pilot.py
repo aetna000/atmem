@@ -9,14 +9,14 @@ import io
 import json
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import base64
-import signal
 import shutil
 import subprocess
 import sys
 import time
 import urllib.request
+from atmem.process_tree import kill_group, spawn
 
 DATASET = 'SWE-bench/SWE-bench_Lite'
 REVISION = 'b0dde1093fe417d83b7184254edf8199c1f0dff5'
@@ -69,7 +69,7 @@ def validate_product_runtime(value):
         path = value[key]
         if (not isinstance(path, str) or not path.startswith(REMOTE + '/')
                 or re.fullmatch(r'[A-Za-z0-9_./-]+', path) is None
-                or '..' in Path(path).parts or str(Path(path)) != path):
+                or '..' in PurePosixPath(path).parts or str(PurePosixPath(path)) != path):
             raise ValueError('benchmark-owned runtime paths required')
     if (not value['python'].endswith('/bin/python')
             or type(value['wheel_sha256']) is not str or type(value['worker_image_id']) is not str
@@ -127,7 +127,7 @@ def validate_cognee_runtime(value):
     for key in ('python', 'wheel_path', 'server_path'):
         path = value.get(key)
         if (not isinstance(path, str) or not path.startswith(REMOTE + '/cognee-runtime-')
-                or re.fullmatch(r'[A-Za-z0-9_./-]+', path) is None or '..' in Path(path).parts):
+                or re.fullmatch(r'[A-Za-z0-9_./-]+', path) is None or '..' in PurePosixPath(path).parts):
             raise ValueError('pinned benchmark Cognee path required')
     for key in ('wheel_sha256', 'server_sha256', 'dependencies_sha256'):
         if re.fullmatch(r'[a-f0-9]{64}', value.get(key, '')) is None:
@@ -293,10 +293,10 @@ def patch_allowed(patch, stage):
     if patch['head'] != stage['baseline_head'] or patch['exit_code'] != 0:
         return False
     for path in patch['changed_paths']:
-        pieces = Path(path).parts
+        pieces = PurePosixPath(path).parts  # Git/remote paths are POSIX on every host
         if (path.startswith('/') or '..' in pieces or '.git' in pieces
             or any(p in {'test', 'tests', 'testing'} for p in pieces)
-            or Path(path).name == 'conftest.py' or Path(path).name.startswith('test_')):
+            or PurePosixPath(path).name == 'conftest.py' or PurePosixPath(path).name.startswith('test_')):
             return False
     # New source files need an explicit safe binary/file projection. Do not
     # silently omit them and present that as a correctly captured solution.
@@ -505,14 +505,14 @@ def execute(root, *, count, continue_unstarted=False):
                     model_started = True
                     print(json.dumps({'task': identity, 'arm': arm, 'state': 'model_started'}), flush=True)
                     tick = time.monotonic()
-                    process = subprocess.Popen(argv, cwd=config_dir, env=env, stdout=subprocess.PIPE,
-                        stderr=subprocess.PIPE, start_new_session=True)
+                    process = spawn(argv, cwd=config_dir, env=env, stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE)
                     stop_reason = None
                     try:
                         stdout, stderr = process.communicate(timeout=300)
                     except subprocess.TimeoutExpired:
                         stop_reason = 'wall_cap'
-                        os.killpg(process.pid, signal.SIGKILL)
+                        kill_group(process)
                         stdout, stderr = process.communicate()
                     elapsed = time.monotonic() - tick
                     stream = [json.loads(line) for line in stdout.splitlines() if line.startswith(b'{')]

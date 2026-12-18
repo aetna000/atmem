@@ -6,9 +6,6 @@ from benchmarks.code_replay.source_capture import capture_stopped_workspace
 from benchmarks.code_replay.source_policy import SourcePolicy, collect_source_patch, governed_solution
 
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX-only worker boundary")
-
-
 def capture(root):
     return capture_stopped_workspace(root, writers_stopped=True)
 
@@ -36,7 +33,8 @@ def test_exact_bytes_and_git_metadata_exclusion(tmp_path):
     assert capture(tmp_path) == {"package/a.py": b"name = '\xe4\xb8\xad'\r\n"}
 
 
-@pytest.mark.parametrize("kind", ["file_link", "directory_link", "hard_link", "fifo"])
+@pytest.mark.parametrize("kind", ["file_link", "directory_link", "hard_link", pytest.param("fifo", marks=pytest.mark.skipif(
+    os.name == "nt", reason="Windows has no filesystem FIFOs (named pipes live outside the file tree)"))])
 def test_external_and_special_entries_refused(tmp_path, kind):
     outside = tmp_path.parent / (tmp_path.name + "-outside")
     outside.mkdir()
@@ -49,6 +47,17 @@ def test_external_and_special_entries_refused(tmp_path, kind):
         os.link(outside / "secret", tmp_path / "bad.py")
     else:
         os.mkfifo(tmp_path / "bad.py")
+    with pytest.raises(ValueError):
+        capture(tmp_path)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="NTFS junctions are Windows reparse points")
+def test_windows_junction_refused(tmp_path):
+    import _winapi
+    outside = tmp_path.parent / (tmp_path.name + "-outside")
+    outside.mkdir()
+    (outside / "secret.py").write_bytes(b"not source")
+    _winapi.CreateJunction(str(outside), str(tmp_path / "package"))
     with pytest.raises(ValueError):
         capture(tmp_path)
 

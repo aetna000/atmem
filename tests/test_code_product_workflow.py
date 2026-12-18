@@ -95,12 +95,12 @@ def test_unknown_anchor_and_secret_metadata_refuse_before_execution(ready):
         configure(ready.app, ready.scope, str(ready.root), image_id='latest')
 
 
-@pytest.mark.skipif(sys.platform == 'win32', reason='POSIX signal-denial branch')
 def test_signal_denial_falls_back_only_to_direct_child(ready, monkeypatch):
     import atmem.code.execution as module
     def denied(*args):
         raise PermissionError('group signalling denied')
-    monkeypatch.setattr(module.os, 'killpg', denied)
+    # Denies the POSIX group signal or the Windows job termination alike.
+    monkeypatch.setattr(module, 'kill_group', denied)
     result = execute(ready, [sys.executable, '-c', 'import time; time.sleep(5)'], timeout=1)
     assert result['stop_reason'] == 'timeout' and result['outcome'] == 'unknown'
 

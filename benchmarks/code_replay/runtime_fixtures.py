@@ -11,6 +11,7 @@ import posixpath
 import re
 import stat
 
+from benchmarks.code_replay import portable_fs as pfs
 from benchmarks.code_replay.source_policy import path_name, file_byte_limit
 
 
@@ -23,9 +24,7 @@ ASSETS = frozenset({
 FIELDS = {"role", "mode", "git_blob", "sha256", "bytes"}
 
 
-def _identity(value):
-    return (value.st_dev, value.st_ino, value.st_mode, value.st_nlink,
-            value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+_identity = pfs.identity
 
 
 def _asset_signature(name, prefix):
@@ -116,24 +115,24 @@ def validate_manifest(manifest, policy):
 def read_member(parent, leaf, name, mode, blob, policy):
     """Read/verify one direct child of an already no-follow opened directory."""
     role = fixture_role(name, mode, policy)
-    before = os.stat(leaf, dir_fd=parent, follow_symlinks=False)
+    before = pfs.lstat(leaf, parent)
     if before.st_nlink != 1:
         raise ValueError("singly linked tracked member required")
     raw = None
     if role == "test_symlink":
         if not stat.S_ISLNK(before.st_mode):
             raise ValueError("fixture link mode differs")
-        raw = os.readlink(os.fsencode(leaf), dir_fd=parent)
+        raw = pfs.readlink(leaf, parent)
         target = _link_target(name, raw)
         size = len(raw)
         git_digest = sha1(b"blob " + str(size).encode() + b"\0" + raw)
         digest = sha256(raw)
     else:
         limit = MAX_ASSET if role else file_byte_limit(name)
-        if (not stat.S_ISREG(before.st_mode) or before.st_size > limit
-            or bool(before.st_mode & 0o111) != (mode == "100755")):
+        if (not stat.S_ISREG(before.st_mode) or pfs.is_link(before) or before.st_size > limit
+            or not pfs.executable_matches(before.st_mode, mode)):
             raise ValueError("bounded regular tracked member with matching mode required")
-        descriptor = os.open(leaf, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=parent)
+        descriptor = pfs.open_read(leaf, parent)
         try:
             opened = os.fstat(descriptor)
             if _identity(opened) != _identity(before):
@@ -162,7 +161,7 @@ def read_member(parent, leaf, name, mode, blob, policy):
                 raw = b"".join(chunks)
         finally:
             os.close(descriptor)
-    if _identity(os.stat(leaf, dir_fd=parent, follow_symlinks=False)) != _identity(before):
+    if _identity(pfs.lstat(leaf, parent)) != _identity(before):
         raise ValueError("tracked member changed after read")
     if git_digest.hexdigest() != blob:
         raise ValueError("tracked member Git blob differs")
@@ -186,8 +185,7 @@ def tracked_projection(root, listing, policy, *, writers_stopped=False):
     if (type(listing) is not bytes or len(listing) > 4_000_000
         or not listing or not listing.endswith(b"\0")):
         raise ValueError("bounded pinned Git tree listing required")
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-    root_fd = os.open(root, flags)
+    root_fd = pfs.open_dir(root)
     source, manifest, identities = {}, {}, {}
     source_bytes, runtime_bytes = 0, 0
     try:
@@ -200,16 +198,16 @@ def tracked_projection(root, listing, policy, *, writers_stopped=False):
             name = path_name(encoded_name.decode("utf-8"))
             if name in identities or len(identities) >= 10000 or kind != "blob" or re.fullmatch("[0-9a-f]{40}", blob) is None:
                 raise ValueError("exact unique bounded Git blob members required")
-            parent = os.dup(root_fd)
+            parent = pfs.dup(root_fd)
             try:
                 parts = name.split("/")
                 for part in parts[:-1]:
-                    child = os.open(part, flags, dir_fd=parent)
-                    os.close(parent)
+                    child = pfs.open_dir(part, parent)
+                    pfs.close(parent)
                     parent = child
                 raw, item = read_member(parent, parts[-1], name, mode, blob, policy)
             finally:
-                os.close(parent)
+                pfs.close(parent)
             identities[name] = blob
             if item["role"]:
                 manifest[name] = item
@@ -221,10 +219,10 @@ def tracked_projection(root, listing, policy, *, writers_stopped=False):
                 if source_bytes > 40_000_000:
                     raise ValueError("source projection byte budget exceeded")
                 source[name] = raw
-        if _identity(os.stat(root, follow_symlinks=False)) != root_identity:
+        if _identity(pfs.lstat_path(root)) != root_identity:
             raise ValueError("workspace root changed during projection")
     finally:
-        os.close(root_fd)
+        pfs.close(root_fd)
     validate_manifest(manifest, policy)
     return source, manifest, {
         "format": "atmem-source-runtime-projection-v2",
@@ -240,36 +238,33 @@ def materialize_fixtures(image_root, workspace, manifest, policy, *, writers_sto
     if writers_stopped is not True:
         raise PermissionError("workspace writers must be stopped")
     validate_manifest(manifest, policy)
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-    source_root, target_root = os.open(image_root, flags), None
+    source_root, target_root = pfs.open_dir(image_root), None
     try:
-        target_root = os.open(workspace, flags)
+        target_root = pfs.open_dir(workspace)
         for name, item in sorted(manifest.items()):
-            source_parent, target_parent = os.dup(source_root), os.dup(target_root)
+            source_parent, target_parent = pfs.dup(source_root), pfs.dup(target_root)
             try:
                 parts = name.split("/")
                 for part in parts[:-1]:
-                    source_child = os.open(part, flags, dir_fd=source_parent)
-                    os.close(source_parent)
+                    source_child = pfs.open_dir(part, source_parent)
+                    pfs.close(source_parent)
                     source_parent = source_child
                     try:
-                        os.mkdir(part, 0o755, dir_fd=target_parent)
+                        pfs.mkdir(part, 0o755, target_parent)
                     except FileExistsError:
                         pass
-                    target_child = os.open(part, flags, dir_fd=target_parent)
-                    os.close(target_parent)
+                    target_child = pfs.open_dir(part, target_parent)
+                    pfs.close(target_parent)
                     target_parent = target_child
                 leaf = parts[-1]
                 verify_fixture(source_parent, leaf, name, item, policy)
                 if item["role"] == "test_symlink":
-                    os.symlink(item["link_target"], leaf, dir_fd=target_parent)
+                    pfs.symlink(item["link_target"], leaf, target_parent)
                 else:
-                    reader = os.open(leaf, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
-                                     dir_fd=source_parent)
+                    reader = pfs.open_read(leaf, source_parent)
                     try:
-                        writer = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
-                                         | os.O_CLOEXEC, 0o755 if item["mode"] == "100755" else 0o644,
-                                         dir_fd=target_parent)
+                        writer = pfs.create_exclusive(leaf, 0o755 if item["mode"] == "100755" else 0o644,
+                                                      target_parent)
                         try:
                             copied = 0
                             while True:
@@ -294,9 +289,9 @@ def materialize_fixtures(image_root, workspace, manifest, policy, *, writers_sto
                 verify_fixture(source_parent, leaf, name, item, policy)
                 verify_fixture(target_parent, leaf, name, item, policy)
             finally:
-                os.close(source_parent)
-                os.close(target_parent)
+                pfs.close(source_parent)
+                pfs.close(target_parent)
     finally:
         if target_root is not None:
-            os.close(target_root)
-        os.close(source_root)
+            pfs.close(target_root)
+        pfs.close(source_root)

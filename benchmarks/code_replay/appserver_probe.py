@@ -9,8 +9,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import selectors
-import signal
 import subprocess
 import time
 
@@ -19,6 +17,7 @@ from benchmarks.code_replay.atmem_bridge import ReplayEvidence
 from benchmarks.code_replay.grade import write_new_tree
 from benchmarks.code_replay.runner import allocate_session
 from benchmarks.code_replay.sandbox import permission_arguments
+from atmem.process_tree import PipeSelector, kill_group, spawn
 
 
 class ConfigRPC:
@@ -28,11 +27,11 @@ class ConfigRPC:
         self.command, self.sent, self.messages = command, [], []
         self.raw = {"stdout": bytearray(), "stderr": bytearray()}
         self.pending = b""
-        self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-        self.selector = selectors.DefaultSelector()
-        self.selector.register(self.process.stdout, selectors.EVENT_READ, "stdout")
-        self.selector.register(self.process.stderr, selectors.EVENT_READ, "stderr")
+        self.process = spawn(command, cwd=cwd, env=env, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.selector = PipeSelector()
+        self.selector.register(self.process.stdout, 1, "stdout")
+        self.selector.register(self.process.stderr, 1, "stderr")
 
     def send(self, message):
         if message.get("method") not in self.ALLOWED | {"initialized"}:
@@ -59,7 +58,7 @@ class ConfigRPC:
         if not self.selector.get_map():
             raise RuntimeError("app-server stream closed before reply")
         for key, _ in self.selector.select(timeout):
-            chunk = os.read(key.fileobj.fileno(), 65536)
+            chunk = self.selector.read(key, 65536)
             if not chunk:
                 self.selector.unregister(key.fileobj)
                 continue
@@ -82,7 +81,7 @@ class ConfigRPC:
         # Do not signal a PID/process group after reaping it.
         if self.process.poll() is None:
             try:
-                os.killpg(self.process.pid, signal.SIGKILL)
+                kill_group(self.process)
             except ProcessLookupError:
                 pass
             except PermissionError:

@@ -22,6 +22,7 @@ from atmem.benchmark.contracts import (
 )
 from atmem.service.household import HouseholdApplication
 from research.production_benchmarks.cost_ledger import DurableCostLedger
+from atmem.process_tree import kill_group, spawn
 
 
 PINNED_COMMIT = "2cc8c540bdb87fe6761629b585e727e1c4704520"
@@ -201,14 +202,14 @@ def _stop_process_group(process: subprocess.Popen[bytes] | None) -> None:
     if process is None or process.poll() is not None:
         return
     try:
-        os.killpg(process.pid, signal.SIGTERM)
+        kill_group(process, signal.SIGTERM)
     except ProcessLookupError:
         return
     try:
         process.wait(timeout=5)
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(process.pid, signal.SIGKILL)
+            kill_group(process)
         except ProcessLookupError:
             pass
         process.wait(timeout=5)
@@ -1075,11 +1076,10 @@ def run_official_pilot_case(
             )
         harness_environment = dict(run_environment)
         harness_environment.pop("OPENAI_API_KEY", None)
-        harness_process = subprocess.Popen(
+        harness_process = spawn(
             command,
             cwd=root,
             env=harness_environment,
-            start_new_session=True,
         )
         while harness_process.poll() is None:
             if cancellation_event is not None and cancellation_event.is_set():

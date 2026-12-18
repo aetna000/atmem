@@ -53,6 +53,7 @@ def projection_modules():
     directory = Path(__file__).parent
     return [
         ("benchmarks.code_replay.source_policy", (directory / "source_policy.py").read_text()),
+        ("benchmarks.code_replay.portable_fs", (directory / "portable_fs.py").read_text()),
         ("benchmarks.code_replay.runtime_fixtures", (directory / "runtime_fixtures.py").read_text()),
         ("benchmarks.code_replay.result_transport", (directory / "result_transport.py").read_text()),
     ]

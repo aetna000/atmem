@@ -41,11 +41,21 @@ def write_exclusive(path, raw):
         stream.flush(); os.fsync(stream.fileno())
 
 
+def external_volume(path):
+    """macOS mounts external media under /Volumes; on Windows any non-system drive is external."""
+    resolved = Path(path).resolve()
+    if resolved.is_relative_to(Path('/Volumes').resolve()):
+        return True
+    if os.name == 'nt':
+        return resolved.drive.upper() != os.environ.get('SystemDrive', 'C:').upper()
+    return False
+
+
 def export_snapshot(raw, *, run_id, output, key_root, segment_bytes=SEGMENT_BYTES):
     if (not 1 <= len(raw) <= MAX_RAW_BYTES or not 1 <= segment_bytes <= SEGMENT_BYTES
         or (len(raw) + segment_bytes - 1) // segment_bytes > MAX_SEGMENTS):
         raise ValueError('bounded full snapshot required')
-    if key_root.resolve().is_relative_to(Path('/Volumes')):
+    if external_volume(key_root):
         raise ValueError('private export keys must remain internal')
     if output.exists() or key_root.exists():
         raise ValueError('new export/key directories required; never overwrite')

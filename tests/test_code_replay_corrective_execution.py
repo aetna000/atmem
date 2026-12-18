@@ -66,7 +66,7 @@ def test_operator_imports_resolve_new_scopes_without_changing_product(monkeypatc
         load_support(sources)
         from benchmarks.code_replay.confirmation_v3_process_scope import ROOT, CHILD_BOOTSTRAP
         assert 'corrective-development' in str(ROOT)
-        assert str(ROOT) in CHILD_BOOTSTRAP
+        assert ROOT.as_posix() in CHILD_BOOTSTRAP  # a Linux cgroup path on every host
         assert sys.modules[SUPPORT_NAMES[1]].captured_case.__module__ == SUPPORT_NAMES[1]
     with pytest.raises(ValueError):
         load_support({})

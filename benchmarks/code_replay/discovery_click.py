@@ -11,9 +11,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import selectors
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -28,6 +26,7 @@ from benchmarks.code_replay.frozen import digest_files, grader_tree, solution_tr
 from benchmarks.code_replay.grade import tree_files, write_new_tree, grade_files
 from benchmarks.code_replay.pilot import stage_workspace, collect_patch, summary_counts, installed_matches
 from benchmarks.code_replay.sandbox import permission_arguments
+from atmem.process_tree import PipeSelector, kill_group, spawn
 
 REPO = Path(__file__).resolve().parents[2]
 PACKAGE = Path('/Volumes/MEM/AtMem-Code-Replay-20261017/efficiency-p11c1-frozen.json')
@@ -70,11 +69,11 @@ def bootstrap(module):
 
 
 def bounded(command, *, cwd, env, timeout=240):
-    p = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-    selector = selectors.DefaultSelector()
+    p = spawn(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    selector = PipeSelector()
     for stream, name in ((p.stdout, 'stdout'), (p.stderr, 'stderr')):
-        selector.register(stream, selectors.EVENT_READ, name)
+        selector.register(stream, 1, name)
     captured = {'stdout': bytearray(), 'stderr': bytearray()}
     started = time.monotonic()
     stop, killed = None, None
@@ -86,14 +85,14 @@ def bounded(command, *, cwd, env, timeout=240):
                 stop = 'output_cap'
             if stop and killed is None:
                 try:
-                    os.killpg(p.pid, signal.SIGKILL)
+                    kill_group(p)
                 except ProcessLookupError:
                     pass
                 killed = time.monotonic()
             if killed is not None and time.monotonic() - killed > 2:
                 break
             for key, _ in selector.select(.2):
-                chunk = os.read(key.fileobj.fileno(), 65536)
+                chunk = selector.read(key, 65536)
                 if not chunk:
                     selector.unregister(key.fileobj)
                 else:
@@ -105,7 +104,7 @@ def bounded(command, *, cwd, env, timeout=240):
     finally:
         selector.close()
         try:
-            os.killpg(p.pid, signal.SIGKILL)
+            kill_group(p)
         except ProcessLookupError:
             pass
         p.wait(timeout=5)

@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -26,6 +25,7 @@ from benchmarks.code_replay.frozen import digest_files, grader_tree, solution_tr
 from benchmarks.code_replay.grade import tree_files, grade_files
 from benchmarks.code_replay.pilot import installed_matches, stage_workspace, collect_patch, summary_counts
 from benchmarks.code_replay.sandbox import permission_arguments
+from atmem.process_tree import kill_group, spawn
 
 ROOT = Path('/Users/javadtaghia/Library/Application Support/AtMem Benchmarks/click-20261017/claude-three-arm-clean-20261018')
 RAM = Path('/Volumes/AtMemReplayRAM-20261017-Localization')
@@ -277,14 +277,14 @@ def main(*, resume_unstarted_preflight=False, curated=False, require_graph_consu
             save('trial.started', {'arm': arm, 'command': command, 'tool_inventory': case['tools']})
             print(json.dumps({'arm': arm, 'state': 'solver_started'}), flush=True)
             tick = time.monotonic()
-            process = subprocess.Popen(command, cwd=case['root'], env=env, stdout=subprocess.PIPE,
-                                       stderr=subprocess.PIPE, start_new_session=True)
+            process = spawn(command, cwd=case['root'], env=env, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE)
             stopped = None
             try:
                 stdout, stderr = process.communicate(timeout=240)
             except subprocess.TimeoutExpired:
                 stopped = 'wall_cap'
-                os.killpg(process.pid, signal.SIGKILL)
+                kill_group(process)
                 stdout, stderr = process.communicate()
             elapsed = int((time.monotonic() - tick) * 1000)
             events = [json.loads(line) for line in stdout.splitlines() if line.startswith(b'{')]

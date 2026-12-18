@@ -61,8 +61,11 @@ p=EvidencePrincipal("operator",EvidenceRole.ADMINISTRATOR,s)
 print(json.dumps(v.inspect(p,"dead-agent")[0]["envelope"]["payload"]))
 '''
     root = Path(__file__).resolve().parents[1]
+    environment = {"PATH": os.defpath, "PYTHONPATH": str(root)}
+    # A Windows interpreter cannot initialise without its system root.
+    environment.update({k: os.environ[k] for k in ("SYSTEMROOT",) if os.name == "nt" and k in os.environ})
     result = subprocess.run([sys.executable, "-c", script, str(backup)], cwd=root,
-        env={"PATH": os.defpath, "PYTHONPATH": str(root)}, capture_output=True, check=True, timeout=30)
+        env=environment, capture_output=True, check=True, timeout=30)
     assert json.loads(result.stdout) == payload
     for path in backup.rglob("*"):
         if path.is_file():

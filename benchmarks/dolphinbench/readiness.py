@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import time
 
+from atmem.durability import fsync_directory
+
 from .execution_profile import PROFILE, ROUTED_PROFILE, ROUTED_PROFILES, CHECKPOINT_PROFILE, FACTS_PROFILE, PROFILES
 
 SCHEMA = 'dolphin-execution-condition-v1'
@@ -97,11 +99,7 @@ def save(path, value):
         output.write('\n')
         output.flush()
         os.fsync(output.fileno())
-    directory = os.open(path.parent, os.O_RDONLY)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    fsync_directory(path.parent)
 
 
 def pin(path):

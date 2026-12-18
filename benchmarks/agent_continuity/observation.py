@@ -6,11 +6,11 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 
 from .adapters.atflows import otlp_attempt
 from .manifest import digest, file_digest
+from atmem.process_tree import kill_group, spawn
 
 
 def current_source(root: Path) -> dict:
@@ -92,16 +92,16 @@ def run(root: Path, output: Path) -> dict:
     plan = fixtures()
     output.mkdir(parents=True, exist_ok=False)
     env = {"PATH": os.environ.get("PATH", "")}
-    child = subprocess.Popen([bun, "--no-env-file", str(root / "tests/continuity/http-probe.ts"),
+    child = spawn([bun, "--no-env-file", str(root / "tests/continuity/http-probe.ts"),
                               str(output / "server")], cwd=output, env=env,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True, start_new_session=True)
+                             text=True)
     try:
         stdout, stderr = child.communicate(json.dumps(plan), timeout=90)
     except BaseException:
         # Kill only this owned process group, including its owned test server.
         try:
-            os.killpg(child.pid, signal.SIGKILL)
+            kill_group(child)
         except ProcessLookupError:
             pass
         child.communicate()

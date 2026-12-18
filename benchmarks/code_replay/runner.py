@@ -9,13 +9,12 @@ import json
 import os
 from pathlib import Path
 import plistlib
-import selectors
 import shutil
-import signal
 import subprocess
 import time
 from uuid import uuid4
 
+from atmem.process_tree import PipeSelector, kill_group, release, spawn
 from benchmarks.code_replay.sandbox import permission_arguments
 
 
@@ -103,20 +102,27 @@ def run_cli(session: Session, prompt: str, *, runtime_roots=(), max_seconds=180,
     environment = {"PATH": "/usr/bin:/bin:/opt/homebrew/bin", "CODEX_HOME": str(session.cli_home),
                    "LANG": "en_US.UTF-8", "TMPDIR": str(session.temporary),
                    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-    process = subprocess.Popen(command, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               start_new_session=True)
+    if os.name == "nt":
+        # Windows processes cannot start without their system locations.
+        environment.update({key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT")
+                            if key in os.environ})
+        environment["PATH"] = os.pathsep.join(filter(None, (os.environ.get("SYSTEMROOT", "") + "\\System32",
+                                                            os.environ.get("SYSTEMROOT"))))
+        environment["TEMP"] = environment["TMP"] = str(session.temporary)
+    process = spawn(command, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         process.stdin.write(prompt.encode())
         process.stdin.close()
         if on_submitted is not None:
             on_submitted()
     except BaseException:
-        os.killpg(process.pid, signal.SIGKILL)
+        kill_group(process)
         process.wait(timeout=5)
+        release(process)
         raise
-    selector = selectors.DefaultSelector()
-    selector.register(process.stdout, selectors.EVENT_READ, "stdout")
-    selector.register(process.stderr, selectors.EVENT_READ, "stderr")
+    selector = PipeSelector()
+    selector.register(process.stdout, 1, "stdout")
+    selector.register(process.stderr, 1, "stderr")
     captured, events, pending = {"stdout": bytearray(), "stderr": bytearray()}, [], b""
     start, tools, stop = time.monotonic(), 0, None
     started_items = set()
@@ -134,14 +140,14 @@ def run_cli(session: Session, prompt: str, *, runtime_roots=(), max_seconds=180,
                 # The CLI parent may already have exited while a descendant
                 # still owns a pipe. Bound that drain as well as parent life.
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    kill_group(process)
                 except ProcessLookupError:
                     pass
                 killed_at = time.monotonic()
             if killed_at is not None and time.monotonic() - killed_at > 2:
                 break
             for key, _ in selector.select(0.2):
-                chunk = os.read(key.fileobj.fileno(), 65536)
+                chunk = selector.read(key, 65536)
                 if not chunk:
                     selector.unregister(key.fileobj)
                     continue
@@ -175,10 +181,11 @@ def run_cli(session: Session, prompt: str, *, runtime_roots=(), max_seconds=180,
         # descendant-pipe timeout path above.
         if process.returncode is None:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
+                kill_group(process)
             except ProcessLookupError:
                 pass
             process.wait(timeout=5)
+        release(process)
     return {"exit_code": process.returncode, "elapsed_ms": int((time.monotonic() - start) * 1000),
             "stop_reason": stop, "tool_calls": tools, "events": events,
             "stdout": bytes(captured["stdout"]), "stderr": bytes(captured["stderr"]),
