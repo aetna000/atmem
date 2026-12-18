@@ -143,7 +143,8 @@ class HistoryService:
         try:
             hosts = self.readable_hosts(host)
             results = self.store.search(
-                query, hosts=hosts, projects=self._projects(), project=project, kind=kind, since=parse_since(since),
+                query, hosts=hosts, projects=self._projects(), project=_project(project), kind=kind,
+                since=parse_since(since),
                 file=file, limit=limit, boost_project=project_key(cwd or _cwd()),
                 exclude_projects=self.config.exclude_projects, exclude_sessions=self.config.exclude_sessions)
         except PermissionError:
@@ -202,7 +203,7 @@ class HistoryService:
         except PermissionError:
             self._receipt("history_sessions", args, None, denied=True)
             raise
-        rows = self.store.list_sessions(hosts=hosts, projects=self._projects(), project=project,
+        rows = self.store.list_sessions(hosts=hosts, projects=self._projects(), project=_project(project),
                                         since=parse_since(since), limit=limit,
                                         exclude_projects=self.config.exclude_projects)
         sessions = [{"ref": self.store.ref_for(r["host"], r["native_id"], 0), "host": r["host"],
@@ -331,6 +332,16 @@ class HistoryService:
             from atmem.receipts.gateway import failed
 
             failed(RuntimeError("history receipt"))
+
+
+def _project(value: str | None) -> str | None:
+    """A project given as a path (``.``, ``~/work/x``, a subfolder) becomes its git root, like indexed sessions."""
+    if not value:
+        return None
+    expanded = os.path.expanduser(value)
+    if any(c in expanded for c in "*?[") or not os.path.isdir(expanded):
+        return value
+    return project_key(os.path.abspath(expanded))
 
 
 def _cwd() -> str | None:

@@ -161,8 +161,10 @@ def _settings(args: argparse.Namespace) -> int:
         if kind is None:
             raise ValueError("give --project, --session or --path")
         value = getattr(args, kind)
-        if kind == "project":
-            value = os.path.abspath(os.path.expanduser(value)) if not any(c in value for c in "*?[") else value
+        if kind in {"project", "path"}:
+            value = os.path.expanduser(value)
+            if kind == "project" and not any(c in value for c in "*?["):
+                value = os.path.abspath(value)
         target = lists[kind]
         if args.action == "add" and value not in target:
             target.append(value)

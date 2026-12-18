@@ -127,9 +127,12 @@ class HistoryConfig:
         return any(value in {native, f"{host}:{native}"} or fnmatch(native, value) for value in self.exclude_sessions)
 
     def path_excluded(self, path: Path | str) -> bool:
-        text = os.fspath(path)
-        return any(fnmatch(text, pattern) or text.startswith(pattern.rstrip("*")) and pattern.endswith("*")
-                   for pattern in self.exclude_paths)
+        text = os.path.normcase(os.fspath(path))
+        for raw in self.exclude_paths:
+            pattern = os.path.normcase(os.path.expanduser(raw))
+            if fnmatch(text, pattern) or (pattern.endswith("*") and text.startswith(pattern.rstrip("*"))):
+                return True
+        return False
 
     # ------------------------------------------------------------------ access
     def allowed(self, agent_id: str | None, hosts: list[str]) -> tuple[list[str], list[str] | None]:
