@@ -204,7 +204,7 @@ Phase 8 remains separate future integration work.
 - [x] [T052a] Consume context invocation IDs, reject false pairing in Black Box, and test terminal-result correlation, cache reload, duplicate/conflicting/missing and cross-turn evidence.
 
 Verification: [latest-release Mem0 evidence](../../docs/implementation-evidence/003/20260909T052000Z-740c5c89d63c-mem0-latest-hosts.md)
-and [attributed Storizon 2.2.6 report](../../docs/implementation-evidence/003/20260910-storizon-published-2.2.6.md). The [earlier source-only entry](../../docs/implementation-evidence/003/20260909T043658Z-740c5c89d63c-host-compatibility.md)
+and [attributed Storizon 2.2.6 report](../../docs/implementation-evidence/003/20260910-context-provider-user-study-2.2.6.md). The [earlier source-only entry](../../docs/implementation-evidence/003/20260909T043658Z-740c5c89d63c-host-compatibility.md)
 remains historical; this new entry supersedes its local-host/toolful limitations.
 
 ## Phase 10: Standalone full-fidelity delegated evidence
