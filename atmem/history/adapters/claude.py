@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any, Iterator
 
-from ._jsonl import block_text, count_unknown, iso, iter_records, next_seq, read_lines, short_json
+from ._jsonl import block_text, count_unknown, iso, iter_records, next_seq, read_lines, short_json, walk_files
 from .base import SessionInfo, Turn
 
 # Record types that carry no conversation text worth keeping.
@@ -50,11 +50,14 @@ class ClaudeAdapter:
         return [base / "projects"]
 
     def discover(self) -> Iterator[Path]:
+        def accept(parts: tuple[str, ...]) -> bool:
+            if len(parts) == 2:
+                return parts[1].endswith(".jsonl")
+            return (len(parts) == 4 and parts[2] == "subagents" and parts[3].startswith("agent-")
+                    and parts[3].endswith(".jsonl"))
+
         for root in self.roots():
-            if not root.is_dir():
-                continue
-            yield from root.glob("*/*.jsonl")
-            yield from root.glob("*/*/subagents/agent-*.jsonl")
+            yield from walk_files(root, accept, 3)
 
     def parse(self, path: Path, start_offset: int, state: dict) -> tuple[list[SessionInfo], list[Turn], int]:
         lines, offset = read_lines(path, start_offset)

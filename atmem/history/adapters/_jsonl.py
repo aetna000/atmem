@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 # One pass reads at most this much of a file; the pipeline calls parse again
 # until the stored offset reaches the end, so huge sessions never load whole.
@@ -22,6 +22,36 @@ def os_path(path: Path | str) -> str:
         if len(text) >= 248 and not text.startswith("\\\\?\\"):
             text = "\\\\?\\UNC\\" + text[2:] if text.startswith("\\\\") else "\\\\?\\" + text
     return text
+
+
+def plain_path(text: str) -> Path:
+    """Undo :func:`os_path` so stored paths and comparisons use the ordinary spelling."""
+    if text.startswith("\\\\?\\UNC\\"):
+        text = "\\\\" + text[8:]
+    elif text.startswith("\\\\?\\"):
+        text = text[4:]
+    return Path(text)
+
+
+def walk_files(root: Path, accept: Callable[[tuple[str, ...]], bool], max_depth: int) -> Iterator[Path]:
+    """Files under ``root`` whose path parts (relative to root) ``accept`` approves.
+
+    Uses ``os.walk`` on the long-path spelling so deep project folders on
+    Windows are not silently skipped.
+    """
+    base = os_path(root)
+    if not os.path.isdir(base):
+        return
+    depth0 = base.rstrip("\\/").count(os.sep)
+    for directory, dirs, files in os.walk(base):
+        depth = directory.rstrip("\\/").count(os.sep) - depth0
+        if depth >= max_depth:
+            dirs[:] = []
+        relative = os.path.relpath(directory, base)
+        parts = () if relative == os.curdir else tuple(relative.split(os.sep))
+        for name in files:
+            if accept((*parts, name)):
+                yield plain_path(os.path.join(directory, name))
 
 
 def read_lines(path: Path, start_offset: int, max_bytes: int = MAX_CHUNK) -> tuple[list[tuple[int, int, bytes]], int]:

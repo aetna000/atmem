@@ -85,7 +85,10 @@ CORE_TOOLS = frozenset({
     "add_memory", "search_memory", "list_memories", "delete_memory", "get_profile",
     # Host turn-staging hooks used by integrations; not listed in tools/list.
     "memory_stage_user_message", "memory_clear_user_message",
+    # Session history: search past agent sessions, add app conversations.
+    "search_history", "read_history", "history_sessions", "history_append",
 })
+HISTORY_TOOLS = frozenset({"search_history", "read_history", "history_sessions", "history_append"})
 
 class MCPServer:
     def __init__(
@@ -245,6 +248,8 @@ class MCPServer:
         }
         # `tool_set` narrows what agents are shown; integrations (e.g. the
         # OpenClaw bridge) may still call any tool by name.
+        if name in HISTORY_TOOLS:
+            handlers[name] = self._history_tools().handlers()[name]
         handler = handlers.get(name)
         if handler is None:
             return _error(request_id, -32602, f"unknown tool: {name}")
@@ -257,7 +262,9 @@ class MCPServer:
         token = _rendered_records.set(selection)
         try:
             context_budget = None
-            if self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}:
+            # History tools check one governance scope per host (history:<host>) themselves.
+            if (self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}
+                    and name not in HISTORY_TOOLS):
                 context_budget = self.governance_guard.check(self._subject(arguments))
             outcome = handler(arguments)
             serialized = json.dumps(outcome, indent=2, sort_keys=True)
@@ -301,6 +308,14 @@ class MCPServer:
                                  selection=selection, events=events, policy=getattr(self.governance_guard, "policy", None))
         except Exception as error:
             failed(error)
+
+    def _history_tools(self) -> Any:
+        tools = self.__dict__.get("_history")
+        if tools is None:
+            from atmem.history.mcp import HistoryTools
+
+            tools = self.__dict__["_history"] = HistoryTools(self)
+        return tools
 
     def _tool_capabilities(self, arguments: dict[str, Any]) -> Any:
         if arguments:
@@ -1349,9 +1364,16 @@ class MCPServer:
                 required=["action_type"],
             ),
         ]
+        from atmem.history.mcp import tool_definitions as history_tool_definitions
+
+        tools += history_tool_definitions(
+            lambda name, description, properties, required: _tool(name, description, properties, required=required)
+        )
         for tool in tools[:2]:
             tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
         for tool in tools:
+            if tool["name"] in {"search_history", "read_history", "history_sessions"}:
+                tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
             if tool["name"] in {"search_memory", "list_memories", "get_profile"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
             elif tool["name"] == "delete_memory":

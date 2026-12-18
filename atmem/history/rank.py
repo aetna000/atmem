@@ -107,4 +107,6 @@ def merge_hits(hits: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
         kept.append(hit)
         if len(kept) >= limit:
             break
+    for hit in kept:
+        hit["score"] = float(f"{hit['score']:.6g}")
     return kept

@@ -423,7 +423,24 @@ class Memory(Mem0CompatibleAPI):
             )
             vector_index.close()
 
+    @property
+    def history(self) -> Any:
+        """Session history (``search``/``read``/``sessions``/``append``).
+
+        Calling ``memory.history(memory_id)`` still returns the Mem0-compatible
+        change history of one memory.
+        """
+        accessor = self.__dict__.get("_history_accessor")
+        if accessor is None:
+            from atmem.history.api import MemoryHistory
+
+            accessor = self.__dict__["_history_accessor"] = MemoryHistory(self)
+        return accessor
+
     def close(self) -> None:
+        accessor = self.__dict__.pop("_history_accessor", None)
+        if accessor is not None:
+            accessor.close()
         try:
             if self._auto_vectors:
                 for subject_id in sorted(self._vector_dirty_subjects):

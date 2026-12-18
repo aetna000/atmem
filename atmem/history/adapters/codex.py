@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from typing import Any, Iterator
 
-from ._jsonl import block_text, count_unknown, iso, iter_records, next_seq, read_lines, short_json
+from ._jsonl import block_text, count_unknown, iso, iter_records, next_seq, read_lines, short_json, walk_files
 from .base import SessionInfo, Turn
 
 SKIPPED = frozenset({
@@ -57,8 +57,7 @@ class CodexAdapter:
 
     def discover(self) -> Iterator[Path]:
         for root in self.roots():
-            if root.is_dir():
-                yield from root.rglob("rollout-*.jsonl")
+            yield from walk_files(root, lambda parts: parts[-1].startswith("rollout-") and parts[-1].endswith(".jsonl"), 6)
 
     def parse(self, path: Path, start_offset: int, state: dict) -> tuple[list[SessionInfo], list[Turn], int]:
         lines, offset = read_lines(path, start_offset)

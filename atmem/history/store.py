@@ -369,7 +369,7 @@ class HistoryStore:
                 "snippet": rank.snippet(row["content"], tokens),
                 "content_sha256": row["content_sha256"],
                 "provenance": rank.PROVENANCE,
-                "score": round(rank.score(row["bm"], row["kind"], row["ts"], row["project_key"], boost_project, now), 6),
+                "score": rank.score(row["bm"], row["kind"], row["ts"], row["project_key"], boost_project, now),
             })
         return rank.merge_hits(prepared, limit)
 
