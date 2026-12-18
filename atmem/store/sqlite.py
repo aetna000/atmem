@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+import threading
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -7741,8 +7742,25 @@ def _record_visibility_clause(
     return "AND " + " AND ".join(clauses), params
 
 
+_last_utc_now: datetime | None = None
+_utc_now_lock = threading.Lock()
+
+
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    """UTC timestamp that strictly increases within this process.
+
+    Some platform clocks (notably Windows) tick in milliseconds, so two writes
+    in quick succession could share a timestamp and newest-first ordering
+    would depend on random record ids. Bumping by one microsecond keeps
+    write order stable on every OS.
+    """
+    global _last_utc_now
+    with _utc_now_lock:
+        now = datetime.now(timezone.utc)
+        if _last_utc_now is not None and now <= _last_utc_now:
+            now = _last_utc_now + timedelta(microseconds=1)
+        _last_utc_now = now
+    return now.isoformat(timespec="microseconds")
 
 
 def _new_id(prefix: str) -> str:
