@@ -77,6 +77,22 @@ def isolated_env(
         "PYTHONDONTWRITEBYTECODE": "1",
         "PATH": os.pathsep.join([*(path_dirs or []), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
     }
+    if os.name == "nt":
+        # Windows keeps per-user state under the profile and AppData folders; point them at the
+        # fake home too, and keep only the system variables a Windows process needs to start.
+        system_root = os.environ.get("SystemRoot", r"C:\Windows")
+        env.update({
+            "USERPROFILE": home,
+            "APPDATA": str(paths.home / "AppData" / "Roaming"),
+            "LOCALAPPDATA": str(paths.home / "AppData" / "Local"),
+            "TEMP": str(tmp),
+            "TMP": str(tmp),
+            "SystemRoot": system_root,
+            "windir": system_root,
+            "COMSPEC": os.environ.get("COMSPEC", system_root + r"\System32\cmd.exe"),
+            "PATHEXT": os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
+            "PATH": os.pathsep.join([*(path_dirs or []), system_root + r"\System32", system_root]),
+        })
     if extra:
         env.update(extra)
     return env

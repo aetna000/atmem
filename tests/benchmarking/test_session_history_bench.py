@@ -10,7 +10,6 @@ import itertools
 import json
 import os
 import re
-import stat
 import sys
 import textwrap
 from pathlib import Path
@@ -234,7 +233,11 @@ def test_isolated_env_points_only_at_fake_home(converted: Any, tmp_path: Path) -
     assert env["CLAUDE_CONFIG_DIR"] == str(paths.claude_config_dir)
     assert env["CODEX_HOME"].startswith(str(paths.home))
     real = str(Path.home())
-    assert not any(v == real or v.startswith(real + os.sep) for v in env.values())
+    # On Windows the test's own temp folder sits under the user profile; only that is allowed.
+    allowed = str(tmp_path.resolve())
+    inside_real = [v for v in env.values()
+                   if (v == real or v.startswith(real + os.sep)) and not str(Path(v).resolve()).startswith(allowed)]
+    assert not inside_real, inside_real
 
 
 @pytest.mark.skipif(
@@ -371,10 +374,9 @@ class Memory:
 
 @pytest.fixture
 def stub(tmp_path: Path) -> tuple[Path, Path]:
-    cli = tmp_path / "stubbin" / "atmem"
+    cli = tmp_path / "stubbin" / "atmem_stub.py"
     cli.parent.mkdir()
-    cli.write_text(f"#!{sys.executable}\n" + STUB_CLI)
-    cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+    cli.write_text(STUB_CLI)
     mod_dir = tmp_path / "stubmod"
     mod_dir.mkdir()
     (mod_dir / "stub_atmem_memory.py").write_text(textwrap.dedent(STUB_MEMORY))
@@ -384,7 +386,7 @@ def stub(tmp_path: Path) -> tuple[Path, Path]:
 def test_atmem_cli_adapter_against_stub(converted: Any, stub: tuple[Path, Path]) -> None:
     _, paths, key = converted
     cli, _ = stub
-    system = AtMemSystem(paths, sorted(key["sessions"]), AtMemConfig(command=[str(cli)]))
+    system = AtMemSystem(paths, sorted(key["sessions"]), AtMemConfig(command=[sys.executable, str(cli)]))
     assert system.describe()["version"] == "atmem 2.9.0-stub"
     idx = system.index()
     assert idx.ok, idx.error
@@ -402,7 +404,7 @@ def test_atmem_cli_adapter_against_stub(converted: Any, stub: tuple[Path, Path])
 def test_atmem_python_adapter_against_stub(converted: Any, stub: tuple[Path, Path]) -> None:
     _, paths, key = converted
     cli, mod_dir = stub
-    cfg = AtMemConfig(command=[str(cli)], mode="python", memory_factory="stub_atmem_memory:Memory",
+    cfg = AtMemConfig(command=[sys.executable, str(cli)], mode="python", memory_factory="stub_atmem_memory:Memory",
                       extra_env={"PYTHONPATH": str(mod_dir)})
     system = AtMemSystem(paths, sorted(key["sessions"]), cfg)
     assert system.index().ok
@@ -414,10 +416,9 @@ def test_atmem_python_adapter_against_stub(converted: Any, stub: tuple[Path, Pat
 
 def test_atmem_reports_failed_sync(converted: Any, tmp_path: Path) -> None:
     _, paths, key = converted
-    bad = tmp_path / "bad-atmem"
-    bad.write_text(f"#!{sys.executable}\nimport sys; print('no such command: history', file=sys.stderr); sys.exit(2)\n")
-    bad.chmod(0o755)
-    res = AtMemSystem(paths, sorted(key["sessions"]), AtMemConfig(command=[str(bad)])).index()
+    bad = tmp_path / "bad_atmem.py"
+    bad.write_text("import sys; print('no such command: history', file=sys.stderr); sys.exit(2)\n")
+    res = AtMemSystem(paths, sorted(key["sessions"]), AtMemConfig(command=[sys.executable, str(bad)])).index()
     assert not res.ok and "no such command" in (res.error or "")
 
 
