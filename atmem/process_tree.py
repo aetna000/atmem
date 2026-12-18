@@ -116,7 +116,14 @@ def kill_group(process: subprocess.Popen, sig: int | None = None) -> None:
     """Stop the owned tree; a vanished POSIX group raises ProcessLookupError."""
 
     if os.name != "nt":
-        os.killpg(process.pid, signal.SIGKILL if sig is None else sig)
+        try:
+            os.killpg(process.pid, signal.SIGKILL if sig is None else sig)
+        except PermissionError:
+            # macOS reports EPERM, not ESRCH, for a group whose members have
+            # all exited but not been reaped. Treat that as already gone.
+            if process.poll() is not None:
+                raise ProcessLookupError(process.pid) from None
+            raise
         return
     job = getattr(process, "_atmem_job", None)
     if job is None:

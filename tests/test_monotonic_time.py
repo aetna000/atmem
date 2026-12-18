@@ -51,3 +51,25 @@ def test_a_real_backwards_clock_change_is_not_masked(monkeypatch) -> None:
 
     monkeypatch.setattr(store_module, "datetime", _September)
     assert store_module.utc_now() == "2026-09-09T08:42:00.000000+00:00"
+
+
+def test_kill_group_treats_eperm_for_an_exited_group_as_gone(monkeypatch) -> None:
+    import os
+    import subprocess
+    import sys
+
+    import pytest
+
+    from atmem import process_tree
+
+    if os.name == "nt":
+        pytest.skip("POSIX process groups only")
+    child = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    child.wait()
+
+    def eperm(pid, sig):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(process_tree.os, "killpg", eperm)
+    with pytest.raises(ProcessLookupError):
+        process_tree.kill_group(child)
