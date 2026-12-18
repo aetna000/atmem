@@ -156,6 +156,9 @@ def test_shared_store_keys_chain_and_offline_window(db):
     assert journal.db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
     if os.name != "nt":
         assert journal.key_path.stat().st_mode & 0o777 == 0o600
+    else:
+        from atmem.private_paths import private_path
+        assert private_path(journal.key_path)  # owner-only protected DACL
     assert journal.key_id == sha(bytes.fromhex(journal.public)).hex()[:16]
     bundle = export_window(journal, 0)
     assert verify_window(bundle, journal.public).valid

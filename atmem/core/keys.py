@@ -58,6 +58,16 @@ def _write_file_key(value: str, path: Path | None = None) -> None:
         raise ValueError(f"database key already exists: {path}")
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        if os.name == "nt":
+            # 0o600 is ignored on Windows: apply an owner-only protected DACL
+            # before the key bytes are written. Volumes without ACL support
+            # (FAT/exFAT) keep the previous unprotected behaviour.
+            from atmem.private_paths import protect_private_path
+
+            try:
+                protect_private_path(path)
+            except (OSError, ValueError):
+                pass
         handle.write(value + "\n")
         handle.flush()
         os.fsync(handle.fileno())

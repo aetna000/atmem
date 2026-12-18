@@ -373,11 +373,25 @@ def test_atsys_stop_terminates_isolated_benchmark_descendants():
         descendant = int(process.stdout.readline())
         module.stop_group(process)
         assert process.poll() is not None
-        state = subprocess.run(['ps', '-p', str(descendant), '-o', 'stat='], capture_output=True, text=True).stdout.strip()
-        assert not state or state.startswith('Z')
+        if os.name == 'nt':
+            import time
+            listing = ''
+            for _ in range(50):  # taskkill /T returns before every member has exited
+                listing = subprocess.run(['tasklist', '/FI', f'PID eq {descendant}', '/NH'],
+                                         capture_output=True, text=True).stdout
+                if str(descendant) not in listing.split():
+                    break
+                time.sleep(.1)
+            assert str(descendant) not in listing.split()
+        else:
+            state = subprocess.run(['ps', '-p', str(descendant), '-o', 'stat='], capture_output=True, text=True).stdout.strip()
+            assert not state or state.startswith('Z')
     finally:
-        try: os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError): pass
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)], capture_output=True)
+        else:
+            try: os.killpg(process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError): pass
         process.wait()
 
 
@@ -395,9 +409,15 @@ def test_private_app_socket_is_short_and_binds():
     from benchmarks.dolphinbench.app_bridge import short_socket
     with short_socket() as path:
         assert len(os.fsencode(path)) < 104
-        assert path.parent.stat().st_mode & 0o777 == 0o700
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
-            server.bind(str(path))
+        if os.name == 'nt':
+            from atmem.private_paths import private_path
+            assert private_path(path.parent)  # owner-only protected DACL
+        else:
+            assert path.parent.stat().st_mode & 0o777 == 0o700
+        # CPython exposes no AF_UNIX on Windows; the bind check needs a Unix socket API.
+        if hasattr(socket, 'AF_UNIX'):
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(path))
     assert not path.parent.exists()
 
 
