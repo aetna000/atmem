@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest something AtMem should do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem, not the solution. What gets in your way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you'd like AtMem to handle it.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of AtMem?
+      options:
+        - Recall (finding the right memories)
+        - Poisoned memory (incident, trace, receipts)
+        - Agent control (keys, scopes, access)
+        - Mem0 compatibility
+        - MCP or CLI
+        - Integrations (OpenClaw, Hermes, frameworks)
+        - Something else
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried already?
