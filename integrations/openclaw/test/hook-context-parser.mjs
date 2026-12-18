@@ -46,3 +46,13 @@ assert.deepEqual(extractTypeFields(requesterModels, 'OpenClawPluginToolContext')
 assert.equal(extractTypeFields(requesterModels.replace('= 1>', '= 2>'), 'OpenClawPluginToolContext'), null);
 assert.equal(extractTypeFields(requesterModels.replace('} : OpenClawPluginToolContextBase;', '} : UnknownContext;'), 'OpenClawPluginToolContext'), null);
 assert.equal(extractTypeFields(requesterModels.replace('models?: PluginRequesterModels;', 'models: UnknownAuthority;'), 'OpenClawPluginToolContext'), null);
+
+// OpenClaw 2026.12.15 dropped the doc comment above runtimeContext; the reviewed
+// shape is otherwise identical and must still resolve to the default-v1 base.
+const requesterModelsNoComment = requesterModels.replace(
+  '  /** Optional on older hosts and on turns without admitted requester/session authority. */\n', '');
+assert.deepEqual(extractTypeFields(requesterModelsNoComment, 'OpenClawPluginToolContext'), extractTypeFields(source, 'OpenClawPluginToolContext'));
+assert.equal(extractTypeFields(requesterModelsNoComment.replace('= 1>', '= 2>'), 'OpenClawPluginToolContext'), null);
+assert.equal(extractTypeFields(requesterModelsNoComment.replace('models?: PluginRequesterModels;', 'models: UnknownAuthority;'), 'OpenClawPluginToolContext'), null);
+assert.equal(extractTypeFields(requesterModelsNoComment.replace('runtimeContext?: {', 'runtimeContext: {'), 'OpenClawPluginToolContext'), null);
+console.log('hook-context parser: 2026.12.15 comment-free requester models branch verified');

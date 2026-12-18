@@ -226,3 +226,31 @@ installed-runtime qualification or an expansion of native authorization.
 Missing identity/owner values must still fail closed.
 
 Snapshot SHA-256: `c508845d4c119f1c0433df8dfcbe4f93d72cb29dc629c38c3cab6ca34bd180bd`.
+
+## OpenClaw 2026.12.15 review — 2026-12-18
+
+Source: the published npm archive `openclaw@2026.12.15`, which made the `latest`
+matrix job fail on PR #70. The locally packed archive's SHA-512 matches the
+official npm registry integrity:
+
+`sha512-8e/vK3xsGpHcLPp8Z8uU9LnukZPRVeAIt1qoe981jOQTRpbB/jp3/qm+9I6w6aqA8J5XcmuM3aidCrpjBPxAEA==`
+
+Only `package.json` and the declaration files were kept; no upstream
+application code or lifecycle script was executed. Two changes from the
+reviewed 2026.12.14 probe:
+
+- The v2 branch of `OpenClawPluginToolContext` no longer carries the doc
+  comment above `runtimeContext?`. Fields, types and optionality are
+  unchanged. The reviewed-branch reader now accepts the branch with or without
+  that comment; a changed default, base, field type or optionality is still
+  refused (new negative tests in `test/hook-context-parser.mjs`).
+- `OpenClawPluginToolContext` gains one optional field,
+  `resolveUserMessageExcerpt`. It is not a governed task identity or an owner
+  signal, and the bridge does not read it.
+
+Session identity and `senderIsOwner` remain declared with the same optionality.
+The declaration-only compatibility test passes. This is a declaration probe
+only, not installed-runtime qualification or an expansion of native
+authorization. Missing identity/owner values must still fail closed.
+
+Snapshot SHA-256: `cbbdc816de8835ac6f082dadfe24c8f4d0ab6b57a37db3ba21f2db7220041925`.
