@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import time
 from typing import Any, Iterable, Iterator
 
 from . import rank
@@ -112,7 +113,8 @@ class HistoryStore:
                 os.close(descriptor)
                 _private(self.path)
             self.db = _connect(self.path)
-            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA busy_timeout=10000")
+            self._wal()
         else:
             self.db = sqlite3.connect(":memory:", isolation_level=None)
             self.db.row_factory = sqlite3.Row
@@ -120,6 +122,20 @@ class HistoryStore:
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(SCHEMA)
         self.db.execute("INSERT OR IGNORE INTO history_meta VALUES('schema_version', ?)", (str(SCHEMA_VERSION),))
+
+    def _wal(self) -> None:
+        # Two processes opening a new index at once can both try to switch it to WAL; the loser
+        # gets SQLITE_BUSY without the busy handler, so wait and look again.
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                if str(self.db.execute("PRAGMA journal_mode").fetchone()[0]).lower() != "wal":
+                    self.db.execute("PRAGMA journal_mode=WAL")
+                return
+            except sqlite3.OperationalError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
 
     @classmethod
     def open_default(cls, home: str | Path | None = None) -> "HistoryStore":

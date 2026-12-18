@@ -14,12 +14,12 @@ MAX_CHUNK = 16 * 1024 * 1024
 MAX_LINE = 96 * 1024 * 1024
 
 
-def os_path(path: Path | str) -> str:
-    """A path the OS accepts, with the Windows long-path prefix past 260 chars."""
+def os_path(path: Path | str, *, always: bool = False) -> str:
+    """A path the OS accepts, with the Windows long-path prefix past 260 chars (or ``always``)."""
     text = os.fspath(path)
     if os.name == "nt":
         text = os.path.abspath(text)
-        if len(text) >= 248 and not text.startswith("\\\\?\\"):
+        if (always or len(text) >= 248) and not text.startswith("\\\\?\\"):
             text = "\\\\?\\UNC\\" + text[2:] if text.startswith("\\\\") else "\\\\?\\" + text
     return text
 
@@ -39,7 +39,7 @@ def walk_files(root: Path, accept: Callable[[tuple[str, ...]], bool], max_depth:
     Uses ``os.walk`` on the long-path spelling so deep project folders on
     Windows are not silently skipped.
     """
-    base = os_path(root)
+    base = os_path(root, always=True)  # deeper folders may pass 260 characters
     if not os.path.isdir(base):
         return
     depth0 = base.rstrip("\\/").count(os.sep)

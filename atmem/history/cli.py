@@ -163,8 +163,10 @@ def _settings(args: argparse.Namespace) -> int:
         value = getattr(args, kind)
         if kind in {"project", "path"}:
             value = os.path.expanduser(value)
-            if kind == "project" and not any(c in value for c in "*?["):
-                value = os.path.abspath(value)
+            if kind == "project" and os.path.isdir(value):
+                from .store import project_key
+
+                value = project_key(os.path.abspath(value)) or value
         target = lists[kind]
         if args.action == "add" and value not in target:
             target.append(value)

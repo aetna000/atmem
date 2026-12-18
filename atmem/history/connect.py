@@ -41,6 +41,7 @@ from atmem.code.adapters.base import (
 )
 
 from .adapters import BINARIES, DISPLAY_NAMES, load_adapter
+from .adapters._jsonl import os_path
 from .config import HistoryConfig, history_dir
 
 HOOK_MARK = "history brief"
@@ -358,7 +359,7 @@ def detect_hosts() -> list[dict[str, Any]]:
             for path in adapter.discover():
                 sessions += 1
                 try:
-                    size += os.stat(path).st_size
+                    size += os.stat(os_path(path)).st_size
                 except OSError:
                     pass
         except OSError:
