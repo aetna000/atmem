@@ -84,8 +84,8 @@ def governed_langgraph_tools(runner: GovernedToolRunner):
     """
     def node(state, config):
         from importlib.metadata import version
-        if version("langgraph") not in {"1.1.5", "1.2.12"}:
-            raise RecoveryBlocked("unqualified_langgraph_version_use_1_1_5_or_1_2_12")
+        if version("langgraph") not in {"1.1.5", "1.2.12", "1.2.14"}:
+            raise RecoveryBlocked("unqualified_langgraph_version_use_1_1_5_1_2_12_or_1_2_14")
         configured = config.get("configurable", {})
         if configured.get("__pregel_durability") != "sync" or configured.get("__pregel_checkpointer") is None:
             raise RecoveryBlocked("invoke_with_sync_durability_and_persistent_checkpointer")
