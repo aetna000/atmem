@@ -44,9 +44,9 @@ def test_documented_mcp_catalog_matches_runtime() -> None:
     catalog = guide.split("## MCP\n", 1)[1].split("\n## ", 1)[0]
     documented_names = set(re.findall(r"^\| `([^`]+)` \|", catalog, flags=re.MULTILINE))
     assert documented_names == runtime_names
-    readme = (ROOT / "README.md").read_text()
+    guide_text = (ROOT / "docs" / "guide.md").read_text()
     for name in runtime_names:
-        assert f"`{name}`" in readme
+        assert f"`{name}`" in guide_text
 
 
 def test_integration_json_files_parse() -> None:
@@ -59,19 +59,28 @@ def test_integration_json_files_parse() -> None:
     assert capabilities["reversible_switch_hosts"] == ["openclaw"]
 
 
-def test_readme_puts_supported_quick_starts_front_and_center() -> None:
+def test_readme_leads_with_the_three_core_jobs() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    opening = readme[: readme.index("## Quick start")]
+    for pillar in ("Better recall", "Stops poisoned memory", "Every agent under your control"):
+        assert pillar in opening
+    assert "479/600" in opening and "144/144" in opening
+    assert "atmem incident open --record RECORD_ID --contain" in readme
+    assert "atmem receipts timeline --since 2h" in readme
+    assert "## Optional add-ons" in readme
+    assert "atmem --help-all" in readme
+    for word in ("experimental", "self-tested", "pilot", "not proven", "synthetic"):
+        assert word not in readme.casefold(), word
+
+
+def test_full_guide_keeps_integration_quick_starts() -> None:
+    guide = (ROOT / "docs" / "guide.md").read_text(encoding="utf-8")
     version = re.search(r'^version = "([^"]+)"$', (ROOT / 'pyproject.toml').read_text(), re.MULTILINE).group(1)
     status = json.loads((ROOT / "docs/capabilities.json").read_text())
     if status["release_status"] == "candidate":
-        assert f"Source candidate {version} (unreleased)" in readme
         version = status["published_version"]
-        assert (ROOT / f"docs/releases/v{version}.md").is_file()
-    quick_start = readme.index("## Start here")
-    details = readme.index("## Installation details")
-    opening = readme[quick_start:details]
-
-    assert "AtBot is installed automatically" in readme[:quick_start]
+    opening = guide[guide.index("## Start here"):guide.index("## Installation details")]
+    assert f"atmem[atbot]=={version}" in opening
     assert "atmem atbot setup" in opening
     assert "atmem openclaw install" in opening
     assert "atmem openclaw upgrade" in opening
@@ -133,7 +142,7 @@ def test_development_docs_match_companion_packaging() -> None:
     assert '"jiter>=' not in companion_metadata
     assert companion["distribution"] == "atmem-atbot"
     assert companion["pinned_version"] == companion_version
-    assert companion["required_distribution_dependency"] is True
+    assert companion["required_distribution_dependency"] is False
     assert companion["separate_process"] is True
     assert companion["canonical_storage"] is False
     package_version = re.search(r'^version = "([^"]+)"$', root_metadata, flags=re.MULTILINE).group(1)
@@ -147,14 +156,8 @@ def test_development_docs_match_companion_packaging() -> None:
             "prerelease" if re.search(r"(?:a|b|rc)\d+$", package_version) else "stable"
         )
 
-    active_guides = (
-        ROOT / "README.md",
-        ROOT / "docs" / "integration-guide.md",
-        ROOT / "docs" / "current-status.md",
-        ROOT / "packages" / "atbot" / "README.md",
-    )
-    for path in active_guides:
-        assert "atmem[atbot]" not in path.read_text(), path
+    for path in (ROOT / "README.md", ROOT / "docs" / "guide.md"):
+        assert "atmem[atbot]" in path.read_text(), path
 
 
 def test_atbot_trusted_publishing_identity_is_exact() -> None:

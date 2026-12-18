@@ -9,7 +9,7 @@
     "package": "atbot",
     "distribution": "atmem-atbot",
     "pinned_version": "0.1.3",
-    "required_distribution_dependency": true,
+    "required_distribution_dependency": false,
     "separate_process": true,
     "loopback_protocol": "1",
     "canonical_storage": false,

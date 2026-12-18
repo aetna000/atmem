@@ -235,20 +235,21 @@ def _run_install_status(args: argparse.Namespace) -> None:
         _print(report)
         return
     print("AtMem installation\n")
-    for label, package in (("AtMem", "atmem"), ("AtBot", "atmem-atbot"), ("AtFlows", "atflows")):
-        print(f"  {label:<18}{report['packages'][package]}")
+    print(f"  {'AtMem':<18}{report['packages']['atmem']}")
+    for label, package in (("AtBot", "atmem-atbot"), ("AtFlows", "atflows")):
+        if report['packages'][package] != "not installed":
+            print(f"  {label:<18}{report['packages'][package]}")
     print(f"  {'AtMem Home':<18}{report['home']}")
-    if flows.get("bun_available"):
+    if flows.get("bun_available") and report['packages']['atflows'] != "not installed":
         ownership = "AtMem-managed" if flows.get("bun_managed_by_atmem") else "system"
         print(f"  {'Bun runtime':<18}{flows.get('bun_version')} ({ownership}: {flows.get('bun_path')})")
-    else:
-        print(f"  {'Bun runtime':<18}not installed; `atmem init --with-atflows` downloads and SHA-256-verifies AtMem's private copy")
     if shell_python and not launcher["same_python_as_shell"]:
         print(f"  ACTION             `atmem` uses {sys.executable}, but `python` uses {shell_python}. Upgrade through the intended Python environment or remove a stale launcher from PATH.")
-    print("\nIntelligence")
-    print("  AtBot              " + ("safe fallback (model assistance off)" if bot["fallback_selected"] else "ready" if bot["available"] else "not configured; memory uses safe fallback"))
-    for action in bot["actions"][:2]:
-        print(f"  ACTION             {action}")
+    if report['packages']['atmem-atbot'] != "not installed":
+        print("\nIntelligence")
+        print("  AtBot              " + ("safe fallback (model assistance off)" if bot["fallback_selected"] else "ready" if bot["available"] else "not configured; memory uses safe fallback"))
+        for action in bot["actions"][:2]:
+            print(f"  ACTION             {action}")
     print("\nLocal dashboards")
     if dashboard.get("running"):
         print(f"  AtMem              {dashboard.get('url')} (running {dashboard.get('atmem_version', 'unknown')})")
@@ -265,21 +266,18 @@ def _run_install_status(args: argparse.Namespace) -> None:
         print(f"  AtFlows sign-in    {flows['auth_mode']}")
         if flows.get("warning"):
             print(f"  ACTION             {flows['warning']}")
-    else:
-        print("  AtFlows            stopped; install the AtFlows extra and run `atmem init --with-atflows` to start it with AtMem sign-in")
+    elif report['packages']['atflows'] != "not installed":
+        print("  AtFlows            stopped; run `atmem init --with-atflows` to start it with AtMem sign-in")
         if flows.get("warning"):
             print(f"  ACTION             {flows['warning']}")
-    print("\nAdapters")
     if openclaw["detected"]:
+        print("\nAdapters")
         print(f"  OpenClaw           {openclaw['host_version'] or 'version unavailable'}")
         print(f"  AtMem bridge       {openclaw['bridge_version'] or 'not found'} (expected {openclaw['expected_bridge_version']})")
         print(f"  ACTION             {openclaw['next_action']}")
-    else:
-        print("  OpenClaw           not detected (optional)")
-    print("  Other adapters     configured adapters require their own host/runtime health check")
     print("\nNext steps")
-    print("  atmem init         Start/repair both local dashboards; show actual URLs")
-    print("  AtBot setup and behaviour are unchanged.")
+    print("  atmem setup        Give an agent its own key, scopes and MCP configuration")
+    print("  atmem init         Start or repair the local dashboard")
 
 
 def _run_features(args: argparse.Namespace) -> None:
@@ -436,6 +434,24 @@ def _run_incident(args) -> int:
     return 0 if report.get("seeds", True) or report.get("freeze") else 3
 
 
+
+CORE_COMMANDS = (
+    "setup", "connect", "login", "mcp", "remember", "recall", "search", "forget",
+    "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+)
+
+
+def _focus_help(parser: argparse.ArgumentParser, subparsers: Any) -> None:
+    """Show the core commands by default; every other command still works and is listed by --help-all."""
+    if "--help-all" in sys.argv[1:]:
+        parser.print_help()
+        raise SystemExit(0)
+    subparsers._choices_actions[:] = [
+        action for action in subparsers._choices_actions if action.dest in CORE_COMMANDS
+    ]
+    subparsers.metavar = "COMMAND"
+
+
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == 'gateway':
         from atmem.gateway.cli import main as gateway_main
@@ -447,40 +463,32 @@ def main() -> None:
         raise SystemExit(rag_main(sys.argv[2:]))
     parser = argparse.ArgumentParser(
         prog="atmem",
-        description="Governed memory and agent oversight, with optional AtBot intelligence.",
+        description="Shared memory for AI agent teams: better recall, poisoned memory stopped, every agent under control.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Start here:
-  atmem setup
-      Give your agent a project identity and verified MCP configuration from one key.
+  atmem setup --token-stdin --agent my-agent
+      Give an agent its own key, scopes and MCP configuration.
 
-  atmem status
-      Show installed package versions and running local dashboard links.
+  atmem mcp --db ~/.atmem/memories.db --subject my-project
+      Run the memory MCP server locally.
 
-  atmem atbot setup
-      Choose local AI, a hosted API, or the safe deterministic fallback.
+Stop a poisoned memory:
+  atmem incident open --record RECORD_ID --contain
+      Find every agent shown it and every note that repeats it; hold them and freeze rewrites.
+  atmem incident release INCIDENT_ID
+      Undo the holds and lift the freeze.
 
-  atmem openclaw install
-      Connect OpenClaw in shadow mode, verify the bridge, and preserve restore.
-
-  atmem control shadow --host generic --memory-db ~/.atmem/memories.db
-      Connect another agent framework through the generic control contract.
-
-  atmem dashboard
-      Open the local memory, configuration, provenance, and agent-evidence UI.
-
+See what each agent was shown:
   atmem receipts timeline --since 2h
-      List signed Context Receipts for the selected memory database and subject.
-
   atmem trace RECORD_ID
-      Find recorded exposures and subsequent notes in the same agent sessions.
 
-  atmem gateway --help
-      Configure a source gateway and per-agent access.
-
-  atmem rag --help
-      Connect an explicitly scoped document store, or use the opt-in MCP/feedback tools.
-
-Run `atmem COMMAND --help` for command-specific examples.""",
+Run `atmem COMMAND --help` for details and `atmem --help-all` for every command,
+including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
+    )
+    parser.add_argument(
+        "--help-all",
+        action="store_true",
+        help="Show every command, including integrations and labs",
     )
     parser.add_argument(
         "--version",
@@ -2023,6 +2031,7 @@ or input errors.""",
         sub.add_argument("--subject", default="default", help="Memory scope (default: default)")
         sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB or AtMem Home)")
         sub.add_argument("--json", action="store_true")
+    _focus_help(parser, subparsers)
     args = parser.parse_args()
     if args.command == "incident":
         raise SystemExit(_run_incident(args))

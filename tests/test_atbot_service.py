@@ -24,11 +24,11 @@ def test_pinned_version_matches_the_monorepo_package() -> None:
     assert PINNED_ATBOT_VERSION == value["project"]["version"]
 
 
-def test_atbot_is_a_required_pinned_atmem_dependency() -> None:
+def test_atbot_is_an_optional_pinned_extra() -> None:
     value = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-    assert f"{ATBOT_DISTRIBUTION}=={PINNED_ATBOT_VERSION}" in value["project"][
-        "dependencies"
-    ]
+    pinned = f"{ATBOT_DISTRIBUTION}=={PINNED_ATBOT_VERSION}"
+    assert pinned in value["project"]["optional-dependencies"]["atbot"]
+    assert pinned not in value["project"]["dependencies"]
 
 
 def test_private_installer_resolves_only_the_owned_distribution(
