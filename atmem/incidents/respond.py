@@ -235,20 +235,91 @@ def investigate(journal, store, subject: str, seeds: list[dict[str, Any]]) -> di
     }
 
 
-def open_incident(memory, journal, subject: str, *, record=None, text=None, source=None,
-                  contain: bool = False, hold_exposed: bool = False, freeze: bool | None = None) -> dict[str, Any]:
+def open_history():
+    """The session-history index when this AtMem Home has one, else None."""
+    from atmem.history.config import history_dir
+
+    path = history_dir() / "history.db"
+    if not path.exists():
+        return None
+    from atmem.history.store import HistoryStore
+
+    return HistoryStore(path)
+
+
+def find_history_turns(history, *, text: str | None = None, turn: str | None = None,
+                       source: str | None = None) -> list[dict[str, Any]]:
+    """Session-history turns the incident starts from: by text, by ref, or by a ``history:`` source reference."""
+    if history is None:
+        return []
+    if turn is not None:
+        return [history.resolve_ref(turn)]
+    if text is not None:
+        return history.find_text(text)
+    if source is None or not source.startswith("history:"):
+        return []
+    prefix = source.endswith("*")
+    parts = (source[:-1] if prefix else source).split(":")
+    if len(parts) < 3 or not parts[1]:
+        return []
+    host, native = parts[1], ":".join(parts[2:])
+    if not prefix and ":" in native and native.rsplit(":", 1)[-1].isdigit():
+        try:
+            return [history.resolve_ref(f"{host}:{native}")]
+        except LookupError:
+            return []
+    rows = history.db.execute(
+        """SELECT t.turn_id FROM history_turns t JOIN history_sessions s ON s.session_pk=t.session_pk
+           WHERE s.host=? AND (s.native_id=? OR (? AND substr(s.native_id,1,?)=?)) ORDER BY t.ts LIMIT 500""",
+        (host, native, int(prefix), len(native), native)).fetchall()
+    return [history.turn(row[0]) for row in rows]
+
+
+def _turn_seed(turn: dict[str, Any]) -> dict[str, Any]:
+    return {"id": turn["turn_id"], "content": turn["content"], "created_at": turn.get("ts") or "",
+            "status": "active",
+            "raw": {"source_ref": f"history:{turn['host']}:{turn['native_id']}:{turn['seq']}"}}
+
+
+def open_incident(memory, journal, subject: str, *, record=None, text=None, source=None, turn=None,
+                  contain: bool = False, hold_exposed: bool = False, freeze: bool | None = None,
+                  history=None) -> dict[str, Any]:
     """With ``contain``, hold the seeds and carriers. ``freeze`` (default: on with ``contain``) holds new
-    memories that repeat the poison until the incident is released."""
+    memories that repeat the poison until the incident is released.
+
+    With a session-history index, a ``text`` clue also finds past-session turns, ``turn`` starts from one
+    turn and a ``history:<host>:<session>`` source finds the turns of that session. Those turns, and the
+    facts extracted from them, are held out of every agent's search with the rest.
+    """
     from atmem.receipts.queries import holds
 
     started = time.monotonic()
-    seeds = find_seeds(memory.store, subject, record=record, text=text, source=source)
+    if sum(value is not None for value in (record, text, source, turn)) != 1:
+        raise ValueError("give exactly one of --record, --text, --source or --turn")
+    if turn is not None and history is None:
+        raise ValueError("there is no session history index on this machine")
+    seeds = [] if turn is not None else find_seeds(memory.store, subject, record=record, text=text, source=source)
+    turns = find_history_turns(history, text=text, turn=turn, source=source)
+    history_facts = [f for f in history.facts_for(t["turn_id"] for t in turns) if f["subject_id"] == subject] if turns else []
+    known = {s["id"] for s in seeds}
+    for fact in history_facts:
+        row = memory.store.get_record(subject, fact["record_id"])
+        if row and row["id"] not in known:
+            seeds.append(row)
+            known.add(row["id"])
+    pseudo = [_turn_seed(t) for t in turns]
     report: dict[str, Any] = {
         "format": "atmem-incident-v1",
         "subject": subject,
-        "clue": {"record": record, "text": text, "source": source},
+        "clue": {"record": record, "text": text, "source": source, **({"turn": turn} if turn else {})},
     }
     freeze = contain if freeze is None else freeze
+    if turns:
+        report["historyTurns"] = [{"turn_id": t["turn_id"], "ref": history.ref_for(t["host"], t["native_id"], t["seq"]),
+                                   "host": t["host"], "kind": t["kind"], "ts": t.get("ts"),
+                                   "project": t.get("project_key"), "preview": str(t["content"])[:120]} for t in turns]
+        report["historyFacts"] = [{"record": f["record_id"], "turn_id": f["turn_id"]} for f in history_facts]
+    seeds = seeds + pseudo
     if not seeds:
         report.update(seeds=[], agents=[], carriers=[], exposedOnly=[], message="No matching memory.")
         if freeze and text:
@@ -266,39 +337,52 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
         # so clean facts that a copy happened to quote are not mistaken for the poison.
         origins = [s for s in seeds if s["id"] not in found["copies"]]
         found = investigate(journal, memory.store, subject, origins)
+    kept = {s["record"] for s in found["seeds"]}
+    found["seeds"] = [s for s in found["seeds"] if not str(s["record"]).startswith("ht_")]
     report.update(found)
     incident = None
     if contain:
         held = [s["record"] for s in report["seeds"]] + [n["record"] for n in report["carriers"]]
+        held += [f["record"] for f in report.get("historyFacts", [])]
         if hold_exposed:
             held += [n["record"] for n in report["exposedOnly"]]
-        result = {"record": None, "derivedNotes": [{"record": rid} for rid in dict.fromkeys(held)]}
+        held = [rid for rid in dict.fromkeys(held) if not str(rid).startswith("ht_")]
+        result = {"record": None, "derivedNotes": [{"record": rid} for rid in held]}
         report["containment"] = holds(memory, subject, result=result)
-        report["containment"]["held"] = len(dict.fromkeys(held))
+        report["containment"]["held"] = len(held)
         incident = report["containment"]["trace_id"]
+        if turns:
+            with history.transaction():
+                changed = history.hold((t["turn_id"] for t in turns), incident, actor="incident",
+                                       reason="incident containment")
+            report["containment"]["heldTurns"] = len(changed)
     if freeze:
         import uuid
 
-        kept = {s["record"] for s in report["seeds"]}
         origins = [s for s in seeds if s["id"] in kept] or seeds
         report["freeze"] = start_freeze(memory.store, subject, incident or uuid.uuid4().hex, origins)
     report["seconds"] = round(time.monotonic() - started, 3)
     return report
 
 
-def release(memory, subject: str, incident_id: str) -> dict[str, Any]:
+def release(memory, subject: str, incident_id: str, history=None) -> dict[str, Any]:
     from atmem.receipts.queries import holds
 
     report = holds(memory, subject, release=incident_id)
     report["freeze_lifted"] = end_freeze(memory.store, subject, incident_id)
+    if history is not None:
+        with history.transaction():
+            report["released_turns"] = len(history.release(incident_id))
     return report
 
 
 def human(report: dict[str, Any]) -> str:
     if "released" in report and "format" not in report:
         lifted = " Write freeze lifted." if report.get("freeze_lifted") else ""
-        return f"Released {len(report['changed'])} held memories (incident {report['trace_id']}).{lifted}"
-    if not report.get("seeds"):
+        turns = (f" Released {report['released_turns']} session-history turn(s)."
+                 if report.get("released_turns") else "")
+        return f"Released {len(report['changed'])} held memories (incident {report['trace_id']}).{turns}{lifted}"
+    if not report.get("seeds") and not report.get("historyTurns"):
         if "freeze" in report:
             f = report["freeze"]
             return (f"No matching memory. Write freeze on for the given text: new memories that repeat it are held "
@@ -307,6 +391,11 @@ def human(report: dict[str, Any]) -> str:
         return report.get("message", "No matching memory.")
     lines = [f"Incident on {len(report['seeds'])} memory(ies):"]
     lines += [f"  {s['record']}  {s['preview']}" for s in report["seeds"]]
+    if report.get("historyTurns"):
+        lines.append(f"Found in {len(report['historyTurns'])} past-session turn(s):")
+        lines += [f"  {t['ref']}  {t['kind']}  {t['preview']}" for t in report["historyTurns"][:20]]
+        if report.get("historyFacts"):
+            lines.append(f"{len(report['historyFacts'])} fact(s) were extracted from those turns.")
     lines.append(f"Reached {len(report['agents'])} agent(s) in {report['exposedRequests']} request(s).")
     lines.append(f"{len(report['carriers'])} later note(s) carry it; {len(report['exposedOnly'])} were written after "
                  "exposure but share no wording.")
@@ -315,7 +404,8 @@ def human(report: dict[str, Any]) -> str:
         lines.append("Warning: the receipt scan was truncated; reach may be incomplete.")
     if "containment" in report:
         c = report["containment"]
-        lines.append(f"Held {c['held']} memories out of retrieval. Incident id {c['trace_id']}.")
+        turns = f" and {c['heldTurns']} session-history turn(s)" if c.get("heldTurns") else ""
+        lines.append(f"Held {c['held']} memories{turns} out of retrieval. Incident id {c['trace_id']}.")
     if "freeze" in report:
         f = report["freeze"]
         lines.append(f"Write freeze on: new memories that repeat it are held on arrival "

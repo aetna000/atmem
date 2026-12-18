@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import os
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +19,16 @@ CODEX_SESSION = "7c6b5a49-3827-4165-9054-a3b2c1d0e9f8"
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "realhost: runs a real agent CLI (Claude Code or Codex); skipped when absent")
+
+
+def pytest_collection_modifyitems(config, items):
+    # Real-host runs spend a few model tokens: only with `-m realhost` or ATMEM_REALHOST=1.
+    if "realhost" in (config.getoption("-m") or "") or os.environ.get("ATMEM_REALHOST") == "1":
+        return
+    skip = pytest.mark.skip(reason="real-host test: run with -m realhost or ATMEM_REALHOST=1")
+    for item in items:
+        if "realhost" in item.keywords:
+            item.add_marker(skip)
 
 
 def iso(delta: timedelta = timedelta()) -> str:
