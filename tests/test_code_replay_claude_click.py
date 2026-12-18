@@ -57,7 +57,7 @@ def test_command_child_never_inherits_mcp_stdin_and_exports_runtime(monkeypatch)
     def launch(argv, **kwargs):
         seen.update(argv=argv, **kwargs)
         return SimpleNamespace(returncode=0, communicate=lambda timeout: (b'ok', b''))
-    monkeypatch.setattr(tools.subprocess, 'Popen', launch)
+    monkeypatch.setattr(tools, 'spawn', launch)  # the owned-process-tree launcher
     config = {'codex': '/bin/codex', 'workspace': '/source', 'permissions': [],
         'shell_environment': {'PATH': '/source/.solver-tmp/bin:/usr/bin:/bin', 'PYTHONPATH': '/source/src'}}
     result = tools.shell(config, 'cat > /dev/null')
