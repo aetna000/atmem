@@ -40,6 +40,21 @@ Hits are turns. A session takes the rank of its best hit. Each search asks for 1
 N hits, which gives a matched budget if one system caps its results (AtMem's plan caps
 the MCP tool at 20).
 
+## cocomem baseline (2026-12-19)
+
+cocomem 0.1.5 (cocoindex 1.4.0) from PyPI, all 500 V1-S questions, 470 scored, Apple M2,
+macOS 26.5.2. Full report: [`reports/cocomem-v1s-baseline.md`](reports/cocomem-v1s-baseline.md).
+
+| Query | R_any@1 | R_any@3 | R_any@5 | R_any@10 | R_all@5 | R_all@10 | MRR@10 |
+|---|---|---|---|---|---|---|---|
+| question | 84.9 | 92.1 | 94.3 | 96.8 | 81.5 | 87.4 | 0.891 |
+| keywords | 88.1 | 94.7 | 96.0 | 98.1 | 79.6 | 86.0 | 0.917 |
+
+Index build per question: 8.0 s median with 4 questions at once (5.8 s run alone),
+4.5 MiB on disk. Search: 1.3 s median run alone, of which about 0.8 s is CLI start-up.
+Weakest type: single-session-preference (66.7 / 76.7 R_any@5). At a 20-hit budget
+(`--max-hits 20`) R_any@1 to @5 are unchanged and R_any@10 drops by at most 0.4 points.
+
 ## Files
 
 | File | Role |
@@ -53,6 +68,7 @@ the MCP tool at 20).
 | `systems/atmem.py` | AtMem adapter (CLI or Python mode; every command is a template) |
 | `run.py` | Convert, index, query, score; one JSON line per question; resumable |
 | `report.py` | Markdown report |
+| `reports/` | Committed reports (no raw results) |
 
 Tests: `tests/benchmarking/test_session_history_bench.py` (converter shape, leaks,
 keywords, metrics, AtMem adapter against a stub CLI and a stub `Memory`, report).
