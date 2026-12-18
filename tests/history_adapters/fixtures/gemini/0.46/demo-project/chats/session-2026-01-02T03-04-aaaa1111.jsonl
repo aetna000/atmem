@@ -1,0 +1,20 @@
+{"sessionId":"aaaa1111-0000-4000-8000-000000000001","projectHash":"0000000000000000000000000000000000000000000000000000000000000000","startTime":"2026-01-02T03:04:05.000Z","lastUpdated":"2026-01-02T03:04:05.000Z","kind":"main"}
+{"id":"m1","timestamp":"2026-01-02T03:04:10.000Z","type":"user","content":[{"text":"How do I list the files here?"}]}
+{"$set":{"lastUpdated":"2026-01-02T03:04:10.000Z"}}
+{"id":"m2","timestamp":"2026-01-02T03:04:11.000Z","type":"info","content":"Signed in with a demo account."}
+{"id":"m3","timestamp":"2026-01-02T03:04:12.000Z","type":"gemini","content":"","thoughts":[{"subject":"Plan","description":"run ls","timestamp":"2026-01-02T03:04:12.000Z"}],"model":"gemini-demo"}
+{"id":"m3","timestamp":"2026-01-02T03:04:12.000Z","type":"gemini","content":"","thoughts":[{"subject":"Plan","description":"run ls","timestamp":"2026-01-02T03:04:12.000Z"}],"model":"gemini-demo","toolCalls":[{"id":"call-1","name":"run_shell_command","args":{"command":"ls"},"result":[{"functionResponse":{"id":"call-1","name":"run_shell_command","response":{"output":"alpha.txt\nbeta.txt"}}}],"status":"success","timestamp":"2026-01-02T03:04:13.000Z","resultDisplay":"alpha.txt\nbeta.txt","displayName":"Shell","description":"Runs a shell command","renderOutputAsMarkdown":false}],"tokens":{"input":10,"output":5,"cached":0,"thoughts":1,"tool":0,"total":16}}
+{"$set":{"lastUpdated":"2026-01-02T03:04:13.000Z"}}
+{"id":"m4","timestamp":"2026-01-02T03:04:14.000Z","type":"gemini","content":[{"text":"Thinking about it.","thought":true},{"text":"There are two files."}],"model":"gemini-demo"}
+{"id":"m5","timestamp":"2026-01-02T03:04:15.000Z","type":"error","content":"Demo quota reached."}
+{"id":"m6","timestamp":"2026-01-02T03:04:16.000Z","type":"warning","content":[{"text":"Demo warning."}]}
+{"id":"m7","timestamp":"2026-01-02T03:04:17.000Z","type":"user","content":[{"text":"Summarize @alpha.txt\n--- Content from alpha.txt ---\nalpha body"},{"inlineData":{"mimeType":"image/png","data":"AAAA"}}],"displayContent":[{"text":"Summarize @alpha.txt"}]}
+{"$set":{"summary":"List the files in the demo project"}}
+{"$set":{"messages":[{"id":"m1","timestamp":"2026-01-02T03:04:10.000Z","type":"user","content":[{"text":"How do I list the files here?"}]},{"id":"m3","timestamp":"2026-01-02T03:04:12.000Z","type":"gemini","content":"","toolCalls":[{"id":"call-1","name":"run_shell_command","args":{"command":"ls"},"result":[{"functionResponse":{"id":"call-1","name":"run_shell_command","response":{"output":"alpha.txt\nbeta.txt"}}}],"status":"success","timestamp":"2026-01-02T03:04:13.000Z"}]},{"id":"m4","timestamp":"2026-01-02T03:04:14.000Z","type":"gemini","content":[{"text":"There are two files: alpha.txt and beta.txt."}]},{"id":"m7","timestamp":"2026-01-02T03:04:17.000Z","type":"user","content":[{"text":"Summarize @alpha.txt"}],"displayContent":[{"text":"Summarize @alpha.txt"}]},{"id":"m8","timestamp":"2026-01-02T03:04:18.000Z","type":"gemini","content":[{"functionCall":{"id":"call-2","name":"read_file","args":{"path":"alpha.txt"}}}]},{"id":"m9","timestamp":"2026-01-02T03:04:19.000Z","type":"user","content":[{"functionResponse":{"id":"call-2","name":"read_file","response":{"output":"alpha body"}}}]}],"lastUpdated":"2026-01-02T03:04:19.000Z"}}
+{"$rewindTo":"m9"}
+{"id":"m10","timestamp":"2026-01-02T03:04:20.000Z","type":"user","content":"Start again after the rewind."}
+{"id":"m11","timestamp":"2026-01-02T03:04:21.000Z","type":"gemini","content":"Starting again.","toolCalls":[{"id":"call-3","name":"write_file","args":{"path":"gamma.txt"},"result":[{"functionResponse":{"id":"call-3","name":"write_file","response":{"error":"Permission denied."}}}],"status":"error","timestamp":"2026-01-02T03:04:22.000Z"},{"id":"call-4","name":"web_fetch","args":{"url":"https://example.invalid"},"result":null,"status":"cancelled","timestamp":"2026-01-02T03:04:23.000Z"}]}
+{"$set":{"memoryScratchpad":{"notes":"demo"},"directories":["/work/demo-project"],"futureKey":1}}
+{"$futureRecord":{"x":1}}
+{"id":"m12","timestamp":"2026-01-02T03:04:24.000Z","type":"mystery","content":"not a known type"}
+{"this is not valid json"

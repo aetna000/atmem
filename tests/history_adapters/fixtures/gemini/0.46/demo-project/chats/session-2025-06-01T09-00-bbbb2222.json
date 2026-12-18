@@ -1,0 +1,14 @@
+{
+  "sessionId": "bbbb2222-0000-4000-8000-000000000002",
+  "projectHash": "1111111111111111111111111111111111111111111111111111111111111111",
+  "startTime": "2025-06-01T09:00:00.000Z",
+  "lastUpdated": "2025-06-01T09:01:00.000Z",
+  "summary": "Older whole-file session",
+  "messages": [
+    {"id": "o1", "timestamp": "2025-06-01T09:00:10.000Z", "type": "user", "content": "What is in the readme?"},
+    {"id": "o2", "timestamp": "2025-06-01T09:00:20.000Z", "type": "gemini", "content": "Let me read it.", "toolCalls": [
+      {"id": "oc1", "name": "read_file", "args": {"path": "README.md"}, "status": "success", "timestamp": "2025-06-01T09:00:21.000Z", "result": [{"functionResponse": {"id": "oc1", "name": "read_file", "response": {"output": "# Demo readme"}}}]}
+    ]},
+    {"id": "o3", "timestamp": "2025-06-01T09:00:30.000Z", "type": "gemini", "content": "It has a title only."}
+  ]
+}
