@@ -48,6 +48,8 @@ DB_NAME = "state.vscdb"
 TOOL_ARGS_LIMIT = 2000
 _COMPOSER_PREFIX = "composerData:"
 _LIVE_STATUSES = {"generating", "streaming", "running"}
+# toolFormerData.status values meaning the call has not finished yet.
+_LIVE_TOOL_STATUSES = {"loading", "running", "pending"}
 
 
 def _platform() -> str:
@@ -175,6 +177,7 @@ class _Builder:
         self.state = state
         self.known: dict = state.setdefault("composers", {})
         self.parents: dict = state.setdefault("parents", {})
+        self.live: set[str] = set()
 
     def build(self, snapshot: dict) -> tuple[list[SessionInfo], list[Turn]]:
         parsed: dict[str, dict] = {}
@@ -202,7 +205,11 @@ class _Builder:
             signature = snapshot["composers"][composer_id][0]
             info, new_turns = self._composer(composer_id, data, snapshot["bubbles"].get(composer_id, {}))
             entry = self.known.setdefault(composer_id, {})
-            live = data.get("status") in _LIVE_STATUSES or bool(data.get("generatingBubbleIds"))
+            live = (
+                data.get("status") in _LIVE_STATUSES
+                or bool(data.get("generatingBubbleIds"))
+                or composer_id in self.live
+            )
             # A conversation still being written is read again next pass.
             entry["sig"] = None if live else signature
             sig = short_hash(info.title, info.cwd, info.started_at, info.parent_native_session)
@@ -246,6 +253,9 @@ class _Builder:
             if cwd is None and isinstance(bubble.get("lastTerminalCwd"), str) and bubble["lastTerminalCwd"]:
                 cwd = bubble["lastTerminalCwd"]
             pending.extend(self._bubble(bubble))
+            tool = bubble.get("toolFormerData")
+            if isinstance(tool, dict) and tool.get("status") in _LIVE_TOOL_STATUSES:
+                self.live.add(composer_id)
 
         summary = data.get("latestConversationSummary")
         if isinstance(summary, dict):

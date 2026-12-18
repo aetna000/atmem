@@ -176,6 +176,38 @@ def test_composer_being_generated_is_read_again(db):
     assert turns == []
 
 
+def test_tool_call_still_loading_is_read_again(db):
+    adapter = fast()
+    running = {
+        "_v": 3,
+        "type": 2,
+        "bubbleId": "c-a2",
+        "createdAt": "2026-01-02T03:06:00.000Z",
+        "toolFormerData": {
+            "tool": 15,
+            "toolCallId": "tc-9",
+            "status": "loading",
+            "name": "run_terminal_cmd",
+            "rawArgs": json.dumps({"command": "make lint"}),
+        },
+    }
+    put(db, "bubbleId:comp-c:c-a2", running)
+    composer = get(db, "composerData:comp-c")
+    composer["fullConversationHeadersOnly"].append({"bubbleId": "c-a2", "type": 2})
+    put(db, "composerData:comp-c", composer)
+    state: dict = {}
+    _, turns, _ = adapter.parse(db, 0, state)
+    assert [t.native_id for t in turns if t.native_session == "comp-c"] == ["c-u1", "c-a2:call"]
+    assert state["composers"]["comp-c"]["sig"] is None
+    running["toolFormerData"].update(status="completed", result=json.dumps({"output": "clean"}))
+    put(db, "bubbleId:comp-c:c-a2", running)
+    _, turns, _ = adapter.parse(db, 0, state)
+    assert [(t.seq, t.native_id, t.content, t.ts) for t in turns] == [
+        (2, "c-a2:result", '{"output":"clean"}', "2026-01-02T03:06:00Z")
+    ]
+    assert state["composers"]["comp-c"]["sig"] is not None
+
+
 def test_locked_database_is_skipped_then_read(db):
     writer = sqlite3.connect(db, isolation_level=None, timeout=0)
     writer.execute("BEGIN EXCLUSIVE")

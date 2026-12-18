@@ -99,8 +99,10 @@
       ]
     },
     "composerData:comp-c": {
-      "_v": 3,
+      "_v": 10,
       "composerId": "comp-c",
+      "isArchived": false,
+      "subtitle": "",
       "createdAt": 1767322900000,
       "status": "completed",
       "fullConversationHeadersOnly": [{"bubbleId": "c-u1", "type": 1}],
