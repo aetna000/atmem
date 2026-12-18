@@ -56,7 +56,12 @@ export const AMENDMENT_HOOKS = [
  * install.
  */
 function probeRoot() {
-  return process.env.OPENCLAW_PROBE_DIR || import.meta.dirname;
+  if (process.env.OPENCLAW_PROBE_DIR) return process.env.OPENCLAW_PROBE_DIR;
+  // Default: the pinned declarations fetched by test/lib/openclaw-declarations.mjs.
+  const manifest = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "package.json"), "utf8"));
+  const pinned = manifest.config?.openclawDeclarations;
+  const root = pinned ? path.join(import.meta.dirname, "..", "..", ".openclaw-declarations", pinned) : null;
+  return root && existsSync(root) ? root : import.meta.dirname;
 }
 
 /**
