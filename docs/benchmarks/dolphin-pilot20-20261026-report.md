@@ -78,7 +78,7 @@ The isolated execution profile recovered 10 known failures while preserving the 
 ## Evidence
 
 - Machine report: `/Volumes/MEM/atmem-dolphinbench-20261020/readiness-pilot20-recovered-20261026-6f7753bf37b73a6fa08b/pilot-report.json`
-- Validated handoff: `/Users/javadtaghia/gitlab/atmem-dolphin-execution-audit-20261025/specs/048-dolphin-execution-readiness/atsys/pilot20-recovered-handoff.json`
+- Validated handoff: `specs/048-dolphin-execution-readiness/atsys/pilot20-recovered-handoff.json`
 - Handoff SHA-256 recorded by the independent validator: `14053f1dc6c0e67ae791392010d6174556d2f71eb964ebf4e6ce5465cb294c2a`
 - Exact frozen condition and qualification receipts: `~/.local/share/atmem-dolphin-readiness-20261026/parent-recovery-v2/launch-00002.json`
 - AtSys task/attempt/validation history: `http://127.0.0.1:4311/tasks/task-fde52452-dc80-484c-875c-2e732bb6d5e2`
