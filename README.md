@@ -2,6 +2,8 @@
 
 <!-- mcp-name: io.github.aetna000/atmem -->
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-aetna000-atmem-cb42c782/badge.svg)](https://www.tensorblock.co/mcp/servers/github-aetna000-atmem-cb42c782)
+
 [![Version 2.7.0](https://img.shields.io/badge/version-2.7.0-blue)](./docs/releases/v2.7.0.md)
 
 **`atmem incident`: from one poisoned memory, find every agent shown it and every later note that repeats it, and hold them out of retrieval in one reversible step. New in 2.7.0, a write freeze keeps agents that still remember the poison from writing it back, while corrections go through. Since 2.5.0, Context Receipts show which memories a gateway showed each agent.** If a shared memory is wrong, Trace follows retained receipts to the agents shown that memory and to later notes linked to those reads. You can hold those notes out of retrieval while you investigate. [Try Context Receipts and Trace](docs/website/context-receipts.md)
