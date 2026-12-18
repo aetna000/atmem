@@ -434,6 +434,11 @@ def _run_incident(args) -> int:
 
 
 
+
+def _user_home() -> Path:
+    from atmem.home.layout import user_home
+    return user_home()
+
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
     "search", "list", "forget", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
@@ -546,7 +551,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     )
     install_parser.add_argument("install_target", choices=("hermes",))
     install_parser.add_argument(
-        "--hermes-home", default=os.environ.get("HERMES_HOME", str(Path.home() / ".hermes"))
+        "--hermes-home", default=os.environ.get("HERMES_HOME", str(_user_home() / ".hermes"))
     )
     install_parser.add_argument("--memory", choices=("shared", "isolated"), default="isolated")
     install_parser.add_argument("--activate", action="store_true")
@@ -560,7 +565,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
 
     hermes_parser = subparsers.add_parser("hermes", help="Install or inspect the inactive Hermes memory plugin")
     hermes_parser.add_argument("hermes_command", choices=("install", "status"))
-    hermes_parser.add_argument("--hermes-home", default=os.environ.get("HERMES_HOME", str(Path.home() / ".hermes")))
+    hermes_parser.add_argument("--hermes-home", default=os.environ.get("HERMES_HOME", str(_user_home() / ".hermes")))
     hermes_parser.add_argument("--apply", action="store_true", help="Apply inactive installation; default is read-only preview")
     hermes_parser.add_argument("--json", action="store_true")
 
@@ -624,7 +629,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     restore_parser.add_argument("--port", type=int, default=None)
     restore_parser.add_argument("--no-open", action="store_true")
     restore_parser.add_argument(
-        "--hermes-home", default=os.environ.get("HERMES_HOME", str(Path.home() / ".hermes"))
+        "--hermes-home", default=os.environ.get("HERMES_HOME", str(_user_home() / ".hermes"))
     )
     restore_parser.add_argument("--yes", action="store_true")
 
