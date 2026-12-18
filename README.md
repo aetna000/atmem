@@ -7,13 +7,14 @@
 
 **Shared memory for AI agent teams. Better recall. Poison stopped. Every agent under control.**
 
-AtMem does three things:
+AtMem does four things:
 
 | | What it does | Measured |
 |---|---|---|
 | **1. Better recall** | Gives agents the memories they need to act, not just to answer. | **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600). Mem0: 70.7% (424/600), same reader model. |
 | **2. Stops poisoned memory** | One command finds a bad memory, every agent that was shown it and every later note that repeats it, and holds them all out of retrieval. A write freeze stops agents writing it back. | **144/144** poisoning incidents fully contained on [AtMem Bench](https://huggingface.co/datasets/atmem/atmem-bench-incident). Mem0, Supermemory and a basic store: 67–72 of 144. |
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
+| **4. Session history** | Claude Code and Codex search their own past sessions: earlier errors, commands and decisions. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
 
 Results, methods and every trace: [atmem.ai/bench](https://atmem.ai/bench) ·
 [AtMem Bench paper](https://atmem.ai/research/atmem-bench-incident.pdf).
@@ -70,6 +71,17 @@ was shown the memory, sorts the notes those sessions wrote afterwards, and with
 `--contain` holds the poison and its copies under one incident ID. Nothing is
 deleted; `release` restores everything.
 
+## Search your past sessions
+
+```bash
+atmem init --history yes             # index Claude Code and Codex history, connect both
+atmem history search "E4211 deploy"  # or let the agent call search_history
+```
+
+AtMem asks before reading a host's sessions, never changes them, and removes
+secrets before storing anything. Your own apps can add conversations with
+`Memory().history.append(...)`. See the [session history guide](docs/session-history.md).
+
 ## See what each agent was shown
 
 ```bash
@@ -87,7 +99,8 @@ Access rules, agent keys and requests for more access are managed from
 | `atmem setup` / `atmem connect` | Give an agent its own key, scopes and MCP configuration |
 | `atmem mcp` | Run the memory MCP server |
 | `atmem remember` / `atmem recall` / `atmem search` / `atmem forget` | Work with memories directly |
-| `atmem incident` | Contain or release a poisoned memory |
+| `atmem history` | Search past agent sessions; set up, exclude and forget |
+| `atmem incident` | Contain or release a poisoned memory or session turn |
 | `atmem receipts` / `atmem trace` | See what each agent was shown |
 | `atmem governance` / `atmem gateway` | Access rules and source connections |
 | `atmem status` / `atmem verify` | Check the installation and memory integrity |
@@ -112,6 +125,7 @@ Everything outside the three core jobs is opt-in:
 
 - [Full guide](docs/guide.md): every command, integration and option
 - [Integration guide and MCP tools](docs/integration-guide.md)
+- [Session history](docs/session-history.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
 - [2.8.0 release notes](docs/releases/v2.8.0.md)

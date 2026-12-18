@@ -662,11 +662,22 @@ MCP tools: `receipts_status`, `trace`, `memory_capabilities`, `governance_worksp
 `memory_verify`, `memory_graph_status`, `memory_graph_merges`,
 `memory_graph_history`, `memory_log_action`, and the Mem0/Supermemory-style
 aliases `add_memory`, `search_memory`, `list_memories`, `delete_memory` and
-`get_profile`.
+`get_profile`, and the session-history tools `search_history`, `read_history`,
+`history_sessions` and `history_append` (see [Session history](session-history.md)).
 
 See the [integration guide](integration-guide.md),
 [audit search](audit-search.md), [semantic search](semantic-search.md),
 and [multimodal observations](multimodal-observations.md).
+
+## Session history
+
+`atmem history` lets Claude Code and Codex search their own past sessions.
+`atmem init` asks per host before reading anything (`--history yes|no` answers
+without prompts); `atmem history enable claude codex`, `sync`, `search`,
+`read`, `sessions`, `exclude`, `forget`, `connect claude|codex --apply` and
+`hold`/`release` cover the rest. Agents use the `search_history`,
+`read_history`, `history_sessions` and `history_append` MCP tools. The full
+walk-through is in [Session history](session-history.md).
 
 ## Data, privacy, and recovery
 
@@ -707,6 +718,7 @@ Website publication follows a separate owner-reviewed, main-only deployment.
 - [Agent Black Box](agent-blackbox.md)
 - [Integration guide](integration-guide.md)
 - [Mem0 compatibility](mem0-compatibility.md)
+- [Session history](session-history.md)
 - [OpenClaw setup](openclaw-setup.md)
 - [OpenClaw control-plane guarantees](control-plane.md)
 - [SaaS integration and go-live checklist](saas-integration.md)
