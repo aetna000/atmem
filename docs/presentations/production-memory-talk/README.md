@@ -21,5 +21,5 @@ python docs/presentations/production-memory-talk/build.py
 ```
 
 Facts, commands and figures come from the README and the guides under `docs/`.
-The benchmark slide reports the frozen ~5% development samples with their
-caveats; re-check it against the current release notes before presenting.
+The benchmark slide reports the frozen ~5% development samples; check it against
+the current release notes before presenting.

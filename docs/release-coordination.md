@@ -16,10 +16,10 @@ make the website current, and a merged website PR is not a deployment.
 - Write a capability/coverage matrix from shipped code and tests: installation,
   upgrade and migration, CLI/status, AtBot, AtFlows, OpenClaw and other supported
   adapters, memory and retrieval, evidence/multimodal, security/privacy, UI,
-  limitations and opt-ins. Review only affected rows in depth, but check every
+  boundaries and opt-ins. Review only affected rows in depth, but check every
   public guide for contradictory versions or capability claims.
 - Put exact install/upgrade commands, compatibility, defaults/opt-ins, migration,
-  user-visible changes, and honest limitations in each changed package's release
+  user-visible changes, and known boundaries in each changed package's release
   note. Keep AtMem's `docs/website/manifest.json`, imported guides, reference,
   examples, and release index in sync. AtFlows' user guide and release note must
   describe its standalone and AtMem-managed modes accurately.

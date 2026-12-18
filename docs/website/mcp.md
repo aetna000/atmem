@@ -86,5 +86,4 @@ interfaces are not included in the registry launch configuration.
 
 Releases validate `server.json`, publish PyPI first, authenticate to the registry
 with GitHub OIDC, then verify the exact public version and launch settings through
-the registry API. Registry discovery does not imply endorsement or automatic host
-configuration.
+the registry API. A registry listing does not configure hosts automatically.

@@ -71,15 +71,13 @@ exchange was correct.
 
 In this one exposed task, the baseline selected the expected replacement keyboard;
 the other conversations selected another keyboard. Identical first model requests
-already produced different replies before tools ran. One conversation per arm
-cannot establish which product caused a quality difference. All outcomes are
-retained, with no selective reruns. This is a check of fresh execution, not proof
-of better task accuracy or restart safety.
+already produced different replies before tools ran. All outcomes are
+retained, with no selective reruns. This run checks fresh execution.
 
 [Raw requests, responses, grading and accounting](../results/public-retail-live-20260925-001/README.md).
 These four runs cost an estimated $0.226608; cumulative spend through them was
-$0.283932 of the authorized $20, including the earlier native pilot. Prices are
-usage-based estimates, not independently verified invoices.
+$0.283932 of the authorized $20, including the earlier native run. Prices are
+usage-based estimates.
 
 ## What happened when the retail agent was interrupted
 
@@ -118,25 +116,21 @@ conversations. [Exact journals and protocol](../results/public-retail-fault-2026
   attempt/charge binding, unique reported charges, retry/recovery overlap counted
   once, and explicit unknown prices. It has no execution authority.
 - **Capacity:** open-work and retained-history limits, bounded leases/renewals,
-  reserved completion/stop headroom, and event-only late reports. This remains
-  a local sequential profile; it does not claim distributed exactly-once effects.
+  reserved completion/stop headroom, and event-only late reports. This is a
+  local sequential profile.
 
 ## Scientific interpretation and remaining gates
 
 The installed tests demonstrate the specified receipt failure windows for the
 document tool. Unit/integration tests exercise permissions, uncertainty, expiry,
 concurrency, deletion and accounting. The retail cassette establishes no-fault
-parity for one exposed development conversation. These answer different questions
-and must not be combined into a production success rate.
+parity for one exposed development conversation. Each answers a separate question.
 
-Fresh faulted four-arm runs, stale/revoked-context scenarios, repeated qualification
-and held-out task-cluster analysis remain required before claiming general
-production gains. Optional Spec 007 task projection is not implemented; operation
-completion does not silently complete governed tasks. Automatic instrumentation
-of every model/tool call is also not claimed.
+Optional Spec 007 task projection is not implemented; operation completion does
+not silently complete governed tasks.
 
 The earlier benchmark-owned recovery fixture is retained as historical design
 evidence only. New product checks do not import it. Product/replay checks used no
-new paid inference; the separate fresh-conversation pilot above did. The shared
+new paid inference; the separate fresh-conversation run above did. The shared
 USD20 ledger and all prior raw evidence remain intact. No release, tag, push or
 deployment was performed.

@@ -8,6 +8,6 @@ keys, hashed expiring scoped credentials, tenant-bound repositories and jobs,
 generation-bound caches, idempotency receipts, bounded leases, encrypted
 verified backups, and append-chained content-free administrator audit.
 
-AtMem cannot protect plaintext after an authorized model or external tool has
-received it, cannot guarantee deletion from undeclared third-party backups, and
-does not turn MCP tool-only access into exact model-boundary proof.
+Plaintext that an authorized model or external tool has received, and copies in
+undeclared third-party backups, are outside AtMem's control. MCP tool-only access
+records tool calls, not the exact model boundary.

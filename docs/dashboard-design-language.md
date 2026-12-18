@@ -25,8 +25,7 @@ well as red/yellow errors. Icons, color and relative time remain supplemental.
 
 Spec 022 (`specs/022-unified-agent-workspace/`) owns the next dashboard shell:
 **Overview, Executions, Context, Connections, Policies, Tasks, Settings**. This is the target
-design, not a claim that the current application already implements these routes.
-It supersedes the four-workspace restriction for future work, preserves existing
+design for these routes. It replaces the four-workspace restriction for future work, preserves existing
 task authority and requires legacy-route redirects with scoped selection intact.
 
 Spec 025 adds the Connections destination to the earlier six-section target.
@@ -210,7 +209,7 @@ pivots; the remaining legacy layout notes describe the pre-migration UI only.
 Task UI is rendered only when the authoritative runtime capability says it is
 available. When disabled, the existing memory-only dashboard is unchanged and
 contains no empty task panels. Shadow mode is labelled **Observing only** and
-must not imply that task context affects an agent. An unavailable or legacy
+must not suggest that task context affects an agent. An unavailable or legacy
 adapter gets one short boundary explanation and at most one safe next action.
 
 Selecting a task establishes one persistent task context. Activity, Decisions,

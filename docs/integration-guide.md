@@ -126,9 +126,9 @@ A complete adapter must implement:
 7. atomic activation with capability checks;
 8. restore material captured before mutation;
 9. verified restore, including handling divergent files or state;
-10. honest reporting of any evidence the host cannot expose.
+10. explicit reporting of any evidence the host cannot expose.
 
-The generic adapter supplies the control and evidence protocol but cannot prove
-that an implementation reports its boundaries truthfully. Describe native-state
+The generic adapter supplies the control and evidence protocol; each implementation
+is responsible for reporting its boundaries truthfully. Describe native-state
 migration and restore as complete only when the host adapter also meets the
 copy, mutation, and restore requirements above.

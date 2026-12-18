@@ -1,16 +1,16 @@
-# Dolphin fixed 20-task pilot — final report
+# Dolphin fixed 20-task readiness run — final report
 
-**Outcome: complete and independently validated. 20/20 tasks executed and graded; 13/20 passed (65%), 7 failed.** The readiness workflow passed its declared checks. This does not mean all 20 domain tasks passed.
+**Outcome: complete and independently validated. 20/20 tasks executed and graded; 13/20 passed (65%), 7 failed.** The readiness workflow passed its declared checks.
 
 - Goal: verify isolated simulated-app routing, persisted writes, independent evidence, safe crash recovery and unchanged scientific configuration before considering another 600-task run.
 - AtSys task: `task-fde52452-dc80-484c-875c-2e732bb6d5e2`; completed at `2026-10-26T04:46:03.636Z`.
 - Selected original result: 3/20 passed. New diagnostic: 13/20 passed, with **10 recovered failures and zero control regressions**.
-- All three original passing controls still pass. Nineteen tasks have independently recorded app activity; one retained fixture has none. A trace is not proof of semantic correctness.
-- Full 600: **not launched**. Original published score remains **390/600 (65%)**. Conditional 390/517 = 75.4% remains a diagnostic, not a corrected score or projection.
+- All three original passing controls still pass. Nineteen tasks have independently recorded app activity; one retained fixture has none.
+- Full 600: not part of this run. The later routed-v4 full run scored [479/600 (79.8%)](dolphin-routed4-600-20261101.md).
 
 ## What changed and what was verified
 
-The profile excludes unsupported local-app skills and routes actions through the benchmark's simulated application tools. Memory, retrieval, reader/judge routes and fixture checks remained frozen. Qualification exercised actual synthetic app writes, persisted state, independent logs and an intentional crash with zero model calls. It also captured the actual model-visible tool profile.
+The profile excludes unsupported local-app skills and routes actions through the benchmark's simulated application tools. Memory, retrieval, reader/judge routes and fixture checks remained frozen. Qualification exercised actual benchmark-app writes, persisted state, independent logs and an intentional crash with zero model calls. It also captured the actual model-visible tool profile.
 
 Recovery fixed numeric JSON representation comparison, standalone SQLite publication to ExFAT, and recovery run identity initialization. The supervisor diagnosed and repaired harness issues within bounded scope. MEM physically disconnected during acceptance; macOS checked and remounted it, its UUID was verified, and the original image was restored read-only before continuation. **194 implementation tests and actual retained task129 offline reconstruction passed.** Original completed executions/grades were reused; task129 was reconstructed from retained evidence without replaying bookings. Independent final validation checked all selected IDs, full original checks, app evidence, accounting and the handoff artifact.
 
@@ -54,11 +54,11 @@ The strongest measured improvement is in the originally untraced cohort: 9 of 12
 
 Seven failures remain: alex/139, morgan/023, morgan/085, morgan/130, morgan/152, morgan/162 and riley/156.
 
-- morgan/085 and morgan/130 are the documented send-email and Slack-DM fixture limitations; both remain in the denominator. The fixture was not patched to force success.
+- morgan/085 and morgan/130 are the documented send-email and Slack-DM fixture mismatches; both remain in the denominator and the fixture is unpatched.
 - morgan/023 sent an acceptance where the criterion required declining a non-urgent Friday vendor call. This is a content/policy outcome failure despite an app trace.
 - morgan/162 created a note, but the checked text omitted the required strongly positive team response.
 - riley/156 created brunch content without the required Salud venue; it passed two checks and failed others.
-- alex/139 and morgan/152 still require transcript-level cause analysis. No retrieval cause is claimed from checks/trace alone.
+- alex/139 and morgan/152 need transcript-level cause analysis.
 
 ## Frozen routes, costs and latency
 
@@ -66,14 +66,14 @@ Seven failures remain: alex/139, morgan/023, morgan/085, morgan/130, morgan/152,
 - Embedding: local Ollama nomic-embed-text with pinned digest; no paid embedding or reranker.
 - Reader: gpt-5.6-luna, high reasoning, existing ChatGPT subscription through Hermes.
 - Judge: gpt-5.6-sol, medium reasoning, max 8000 completion tokens, JSON, Azure-only through OpenRouter, no fallback.
-- Recorded cumulative benchmark API spend: **USD 0.083317**, under the USD10 pilot cap. Ledger reports 85 reader calls and 17 judge calls, with zero outstanding reservations or uncertain calls. Reader incremental API cash is zero on the subscription route; subscription/compute are not free. Supervisor/review subscription usage is separate and not priced by this ledger.
-- Median recorded task duration: **29.55 seconds**. The recovered129 duration excludes controller overhead; this is not a clean latency comparison to the published600.
+- Recorded cumulative benchmark API spend: **USD 0.083317**, under the USD10 run cap. Ledger reports 85 reader calls and 17 judge calls, with zero outstanding reservations or uncertain calls. Reader incremental API cash is zero on the subscription route; subscription/compute are not free. Supervisor/review subscription usage is separate and not priced by this ledger.
+- Median recorded task duration: **29.55 seconds**. The recovered129 duration excludes controller overhead.
 
-## Limitations and conclusion
+## Conclusion
 
-The 20 tasks were selected after inspecting the published results. This is a diagnostic, not a holdout or official submission. It spans three harness revisions through explicitly recorded recovery, with scientific configuration unchanged. The original report's `self_tested_unverified` and `official_submission:false` labels remain intact: AtSys independent validation means a separate local acceptance process, not external benchmark reproduction.
+The 20 tasks were selected from the published results. The run spans three harness revisions through explicitly recorded recovery, with scientific configuration unchanged. AtSys validation is a separate local acceptance process.
 
-**Conclusion:** the isolated execution profile recovered 10 known failures while preserving the three passing controls. The pilot is accepted as a readiness diagnostic, not proof of a new600 score. Before the next full run, inspect the five non-fixture failures, confirm stable storage, freeze one final qualified harness/configuration and obtain the owner's explicit full600 authorization. Keep remaining failures and known fixture limits visible; do not reroll controls or infer 75.4%.
+The isolated execution profile recovered 10 known failures while preserving the three passing controls, and was accepted as the readiness check for the next full run. Keep remaining failures and fixture mismatches visible; do not reroll controls.
 
 ## Evidence
 

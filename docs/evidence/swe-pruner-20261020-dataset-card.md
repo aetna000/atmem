@@ -58,7 +58,7 @@ actually ran twice: 3,456 source bytes became 1,174 (66.0% reduction), in 1.155
 GPU seconds combined. The agent subsequently reread 3,002 unpruned bytes through
 the shell. Total input increased 17.8% and agent time 33.0%. Source compression
 did not become end-to-end token savings. The full-source patch missed a custom
-help-option collision case. One pair cannot establish a causal quality benefit.
+help-option collision case.
 
 ## Browse and use
 
@@ -98,14 +98,13 @@ without private keys. Environment files, SSH keys, archive secret keys, runtime
 databases and owner configuration are not uploaded. No solver was rerun for
 publication. No new labels or conversation examples were generated.
 
-## Experimental scope
+## Run scope
 
 Claude Opus 5.5 medium, one fixed-order attempt per arm, one previously inspected
 public task. Cached tokens are included in input; GPU skimmer tokens are not
 Claude tokens. The two protocols must not be pooled. Frozen grading also skipped
 25 tests, deselected 31,001 and xfailed one. No experience memory was used.
-These are workflow diagnostics, not an untouched confirmation set or evidence
-of general superiority. Full method/runtime details are in `reports/`.
+Full method/runtime details are in `reports/`.
 
 RTX A4000 16 GB; torch 2.8.0+cu128; transformers 4.57.1; flash-attn 2.8.3.post2;
 swe-pruner 0.1.1; unmodified upstream wrapper, threshold 0.5. Model revision
@@ -121,5 +120,5 @@ Incorporated Cognee material remains under its upstream license and notices
 patches remain under BSD-3-Clause (`LICENSE-CLICK`, copied from the pinned parent
 commit rather than a changing default branch).
 Upstream license terms are not replaced by this evidence publication. Model
-weights are referenced, not redistributed. The archive does not claim ownership
-of upstream software or confer a new blanket license over its contents.
+weights are referenced, not redistributed. Upstream software remains owned by
+its authors, and the archive grants no new blanket license over its contents.

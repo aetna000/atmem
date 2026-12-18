@@ -10,7 +10,7 @@ New durable state resolves from `ATMEM_HOME`, otherwise `~/.atmem`. The Home
 contains `config/`, `identity/`, `memory/`, `evidence/`, `artifacts/`,
 `migrations/` and disposable `runtime/`/`indexes/` directories.
 Original media is retained within the encrypted evidence boundary and artifact
-vault; a host path is provenance, not a substitute for retained bytes.
+vault; a host path records provenance only, and the retained bytes are the copy.
 
 ```bash
 atmem home status

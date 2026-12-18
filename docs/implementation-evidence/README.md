@@ -15,7 +15,7 @@ Every entry records:
 - Source commit, branch, dirty-tree state and relevant patch/artifact digests.
 - Exact package, host, deployment and test-suite versions/configuration.
 - Commands, UTC start/end time, result, skips and unmet prerequisites.
-- Evidence/artifact references and digests, measurements and limitations.
+- Evidence/artifact references and digests, measurements and scope.
 - Whether results are simulated, installed-host, independently verified or
   human-protocol measurements; do not combine those evidence classes.
 - Related previous entries and any correction or supersession reason.
@@ -23,7 +23,7 @@ Every entry records:
 Never overwrite an existing entry. Corrections and new runs create new entries
 that reference prior evidence. Apply access control and redaction to artifacts;
 do not commit credentials or customer content. Append-only here is a repository
-workflow rule, not a claim of tamper-proof storage.
+workflow rule.
 
 `docs/current-status.md` is a maintained summary linking to these entries. Update
 it when the user-visible implementation status changes; routine feature runs

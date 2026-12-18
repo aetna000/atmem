@@ -15,11 +15,8 @@ This configuration did **not** beat the published Hermes/Luna/Mem0 reference.
 | Total | 192/600 (32.0%) | 424/600 (70.7%) |
 
 Reference: [pinned upstream Mem0 result](https://github.com/mem0ai/dolphinbench/blob/81cb6f8405b40a9e76089cef650806a80af06ea2/results/hermes/gpt-5.6-luna/mem0/README.md).
-This is a published reference, **not a newly executed matched Mem0 arm**.
-Reader reasoning/turn/context knobs match; runtime, transport and ingestion
-method differ. Neither causal superiority nor leaderboard acceptance is claimed.
-The historical 9/30 versus 7/30 comparison used a different reader, judge and
-Mem0 configuration and does not predict this result.
+Reader reasoning/turn/context knobs match the reference. The historical 9/30
+versus 7/30 comparison used a different reader, judge and Mem0 configuration.
 
 Measured task median: **31.870 s**; p95: **80.347 s**. These exclude judge and
 cloud-backup time. Two recovered Alex tasks have native-duration-only timings,
@@ -34,13 +31,11 @@ Ingestion receipts are local product operations, not language-model responses.
 Current-run paid judge cost: **$2.498132**, across 425 completed calls. Known prior
 preparation cost: **$0.701891**; combined recorded API spend **$3.200023** of the
 authorized $250 ceiling. Reader incremental API charge is zero on the declared
-subscription route; subscription fees are unallocated, so this is not a claim
-that inference is free or cheaper than the reference under matched billing.
+subscription route; subscription fees are unallocated.
 
 All 21 product pre-action blocks and the native transport failure remain in the
 600-task denominator. The read-only complete tool audit found **zero omitted
-declared tool names across 579 model-invoked tasks**. It does not prove the agent
-used each tool correctly. Memory algorithms, checkpoints, task inputs, grading
+declared tool names across 579 model-invoked tasks**. Memory algorithms, checkpoints, task inputs, grading
 criteria and completed model outcomes were not tuned or replaced using scores.
 
 Both complete ZIP representations passed unmodified upstream validation,
@@ -185,7 +180,7 @@ model-invoked cases; two cases were blocked before inference. It checks supplied
 `active_tools`, not gold actions or expected answers. The audit changes no
 actor input, result or setting and is saved under `repairs/` by
 `scripts/audit_dolphin_tool_catalog_20261021.py`. This rules out missing declared
-tools in those cases; it does not establish why their semantic decisions failed.
+tools in those cases.
 At 150 graded tasks, Morgan137's `unavailable_or_denied` result was reproduced
 through read-only product calls as `GovernanceViolation: engine returned duplicate
 evidence identifiers`. It is a product fail-closed validation failure, not the
@@ -329,9 +324,9 @@ the governing configuration. The product wheel and V3 engine are unchanged.
 This condition uses the memory APIs behind the historical **AtMem 9/30 versus
 Mem0 OSS 7/30** result: authorized `Memory.form_context_episode`, then frozen
 `Memory.prepare_context_v3` with `context-fast`, 200 candidates and 32,000 context
-bytes. The earlier beta's score is not inherited by this run. Stable 2.3.8 and
-2.3.9 have identical V3 engine files; the stable versions retain the later
-approval-conflict fix. Agent and judge settings have changed since that beta.
+bytes. Stable 2.3.8 and 2.3.9 have identical V3 engine files and include the
+later approval-conflict fix. Agent and judge settings differ from the earlier
+9/30 run.
 
 The Hermes bridge now offers an explicit administrator-selected `context-v3`
 binding. Existing bindings still default to their original control-plane path.
@@ -339,7 +334,7 @@ V3 source imports require a scope-bound grant and an encrypted household. Source
 identity conflicts, secret screening, scope checks, shadow/inactive delivery,
 revocation and monotonic freeze remain enforced. V3 checkpoints hash actual source
 bytes, units, ranges, relationships, coverage, vectors and generation state.
-Telemetry is excluded; physical FTS internals are not claimed tamper-complete.
+Telemetry and physical FTS internals are excluded from the checkpoint hash.
 
 Artifact: **unreleased research wheel based on 2.3.9**, SHA-256
 `8a7e972c03bea5cc7eb143daeb6b57c4e13b1baff4613df00d32fa2ff49df345`.

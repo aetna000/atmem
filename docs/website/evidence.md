@@ -8,7 +8,7 @@
 | Evidence Collector | Investigator access plus confirmed plaintext export and evidence settings |
 | Administrator | Ultimate local evidence access and user administration |
 
-Agent/API role headers do not independently grant these evidence privileges.
+Agent/API role headers never grant these evidence privileges on their own.
 
 ## First sign-in
 Run `atmem init`, keep the printed temporary Administrator password and open

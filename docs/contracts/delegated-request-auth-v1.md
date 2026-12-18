@@ -61,7 +61,7 @@ provider routes accept only the two exact paths above. Method is `POST` or `GET`
 For health the body digest is SHA256 of zero bytes. All signed components are
 nonempty printable ASCII with no spaces. Compute HMAC using the decoded 32-byte
 secret and compare signatures in constant time. The companion JSON contains a
-fixed synthetic test vector and negative/stateful vector definitions.
+fixed test vector and negative/stateful vector definitions.
 
 ## Verification and replay ordering
 

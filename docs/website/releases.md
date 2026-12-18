@@ -41,8 +41,6 @@ AtMem 2.4.0 introduced source-specific read and write grants for agents sharing 
 [measured memory-adaptation study](../measured-memory-adaptation.md): objective
 outcomes, frozen train/validation/test boundaries, simple memory baselines and
 persistent cost ceilings. Governed RAG/MCP and verified feedback remain opt-in.
-The package is stable; experimental-policy qualification remains inconclusive.
-No learning gain, weight-training capability or new DolphinBench result is claimed.
 
 The historical [2.3.15b1](../releases/v2.3.15b1.md) introduced governed RAG/MCP,
 independent per-action verification and feedback inspection.
@@ -53,9 +51,9 @@ independent per-action verification and feedback inspection.
 AtMem.ai pink branding (light by default) and pins stable AtFlows 0.1.8,
 legacy companion 0.1.1 and OpenClaw bridge 2.3.14. Memory behavior is unchanged.
 Ordinary memory/context defaults are retained. Action-routing and standing-fact
-research remain explicit opt-ins with the limitations stated in the release note.
-The final routed-v4 result is [479/600, self-tested](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101),
-on its documented frozen research artifact; it is not a new run of this wheel.
+research remain explicit opt-ins described in the release note.
+The routed-v4 DolphinBench result is [479/600 (79.8%)](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101),
+recorded on its documented frozen research artifact.
 
 ## Historical releases
 

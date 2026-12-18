@@ -4,14 +4,14 @@
 
 Invocation uses `--permission-mode plan --tools Read,Grep,Glob`; no write tools.
 Verdict REVISE. Accepted: filter before rank normalization and quotas; do not use
-legacy recall backfill/synthetic fact scores; define lexical and semantic threshold
+legacy recall backfill/generated fact scores; define lexical and semantic threshold
 scales; keep earliest expansion rather than compare cross-query RRF; define mixed
 graph routing; emit actual ranks/status/version; use file-backed semantic tests.
 
 Design choice: scoped FTS from all authorized active records, independent fact
 and production semantic nominations, deterministic normalized RRF. Mixed graph
-is explicitly deferred, not invisibly used or claimed implemented. Legacy graph
-API stays unchanged. This scope limitation is in spec and plan; T006/T009 stay open.
+is deferred. Legacy graph API stays unchanged. The spec and plan record this
+scope; T006/T009 stay open.
 
 Pre-change command: `./.venv/bin/python -m pytest -q tests/test_contracts_v1.py tests/test_retrieval_quality.py tests/test_semantic_search.py`
 Result: 41 passed in 6.63s.
@@ -45,8 +45,8 @@ FTS, empty results, fact-only nomination, inactive/media-derived text, changed
 canonical state and explicit self-age versus relative-age support.
 
 The first 12-case comparison included the now-removed bonus and is invalid as a
-pure-fusion comparison: legacy MRR .9375, prototype .9333; respective p95 63.84
-and 69.38 ms. It is preserved here as a rejected prototype, not a release claim.
+pure-fusion comparison: legacy MRR .9375, rejected candidate .9333; respective p95
+63.84 and 69.38 ms.
 An intermediate rerun overlapped regression tests and is excluded from latency
 evidence. Final timing must run without those tests in parallel.
 
@@ -65,8 +65,8 @@ MRR .8917 versus legacy .9375 blocks default rollout/quality claims.
 ## Final code review — APPROVE
 
 Claude verified both disclosure fixes and their tests, with no remaining
-substantive blockers for experimental opt-in use. Codex agrees only with this
-bounded implementation approval, not quality clearance or Mem0 superiority.
+substantive blockers for opt-in use. Codex agrees with this implementation
+approval.
 
 Final core/contract/retrieval/semantic/graph suite: **100 passed in 12.88s**.
 Separate delegated/context/framework/transport suite: **112 passed, 4 skipped

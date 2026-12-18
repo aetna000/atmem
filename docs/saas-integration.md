@@ -94,8 +94,8 @@ For production SaaS deployments:
 5. Apply authorization before every remember, recall, inspect, export, promote,
    or forget operation.
 
-A shared database with values such as `tenant-id:user-id` can be acceptable for
-a prototype, but it increases the impact of an application authorization bug.
+A shared database with values such as `tenant-id:user-id` works for
+development, but it increases the impact of an application authorization bug.
 It should not be treated as hard tenant isolation.
 
 ## Minimal embedded integration
@@ -289,7 +289,7 @@ the tenant-authorized reports and redacts sensitive fields.
 
 ### Stage 1: development
 
-- Use a test tenant and synthetic data.
+- Use a test tenant and test data.
 - Integrate authenticated subject, session, and turn IDs.
 - Exercise remember, bounded recall, response capture, forget, and verification.
 - Confirm that no model-controlled value can select another tenant database.
@@ -335,7 +335,7 @@ shadow/activate/restore commands are specific to OpenClaw.
 - [ ] Audit chains are verified and checkpoints are anchored externally.
 - [ ] Restore and disaster recovery are tested, not merely documented.
 - [ ] Customer-facing audit access is authenticated and tenant-filtered.
-- [ ] The product accurately states what evidence proves and does not prove.
+- [ ] The product states exactly what each evidence record proves.
 
 ## What “full AtMem coverage” means today
 

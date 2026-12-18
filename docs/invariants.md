@@ -15,5 +15,5 @@ Registry 1.1.0 retains INV-009 as **Host integration remains reversible** under
 amendment [018-A001](../specs/018-cross-cutting-invariants/amendments/018-A001-host-reversibility.md).
 OpenClaw retains the initial `delivery.openclaw_restore` assertion. Additional
 hosts require their own executed restoration evidence through Spec 011;
-historical `base` results cannot certify other hosts. The offline registry and
-aggregate suite result alone do not establish a live-host restoration claim.
+historical `base` results cover only the `base` host. Live-host restoration is
+proven by that host's own executed evidence.

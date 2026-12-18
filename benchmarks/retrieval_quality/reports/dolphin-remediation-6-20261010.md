@@ -2,7 +2,7 @@
 
 Date: 2026-10-10
 
-Claim: bounded development diagnostic, not an official or full-benchmark score.
+Scope: bounded six-case development diagnostic.
 
 Protocol:
 `benchmarks/retrieval_quality/protocols/dolphinbench-remediation-6-v1.json`

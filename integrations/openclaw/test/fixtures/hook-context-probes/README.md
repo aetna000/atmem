@@ -91,8 +91,7 @@ application code or lifecycle script was executed. The independent declaration
 probe matches the CI snapshot, SHA-256 `a6a6cfba944b8322b6744c0896f05086627792a3f729c1d107ef255ba7481cdf`.
 Compared with 2026.11.11, the version is the only change: hook bindings, fields
 and optionality are identical. The declaration-only compatibility test passes.
-Native permission/version allowlists are unchanged; this does not establish
-new native takeover authorization or a live host outcome.
+Native permission/version allowlists are unchanged.
 
 ## OpenClaw 2026.11.13 review — 2026-12-02
 

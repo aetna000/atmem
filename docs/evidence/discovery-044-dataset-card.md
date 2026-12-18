@@ -60,10 +60,9 @@ path, not AtMem's incorporated implementation or its other search modes.
 
 ## Evidence and interpretation
 
-This is one previously inspected task, one attempt per cell per condition: a
-diagnostic, not a full coding-benchmark score. The optional condition had zero
-navigation use. An error or empty lookup is not treated as use of code evidence;
-token differences alone cannot establish a backend benefit.
+This is one previously inspected task, one attempt per cell per condition. The
+optional condition had zero navigation use. An error or empty lookup is not
+treated as use of code evidence.
 
 `archives/` contains original signed/encrypted event exports. Recovery keys stay
 with the owner and are not uploaded. Readable traces are decoded, privacy-redacted
@@ -72,15 +71,15 @@ Independent recovery is checked with access to the original vault disabled.
 All qualification failures are retained separately from scored task attempts.
 
 If present, `swe-pilot-metrics.json` contains only the metric projection of one
-SWE-bench Verified qualification task. It is not the full 500-task benchmark.
+SWE-bench Verified qualification task.
 SWE evaluator/reference material is excluded from this public export.
 
 ## Versions and licenses
 
-AtMem source-preview wheel SHA256:
+AtMem source wheel SHA256:
 `77a67773e33adcfe2c8a60d5a1da29326f0bc2dfe27663fc5f14297d0e272d92`.
 The exact wheel is retained under `artifacts/` for reproduction. It is a private
-source-preview build with 2.3.8 metadata, not a new public package release.
+source build with 2.3.8 metadata.
 Cognee source revision: `f154b32a9e544dac73e7ddf2010327cf9988edcd`.
 Click parent: `8c1a0a7abbc1c36f70d1f65f3604acc46c5ce6ab`.
 Coding agents: Claude Code/Opus 5.5 and Codex/GPT-6 Luna; host/model identities

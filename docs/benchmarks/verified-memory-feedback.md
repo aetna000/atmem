@@ -48,7 +48,7 @@ independent verifier authority, hardware, budgets and permitted egress. Previous
 inspected items are diagnostic. LoCoMo, LongMemEval and BEAM must be included
 where applicable to a production retrieval claim under Constitution VIII.
 Missing corpus, power, permissions or independent verification means
-`inconclusive`; a synthetic fallback cannot replace them.
+`inconclusive`.
 
 ## Verification and denominators
 
@@ -85,7 +85,7 @@ the evidence was delivered; do not infer retrieval failure from output alone.
 Qualification expires after seven days at most and immediately on a relevant
 source/policy/verifier/compiler/adapter change. A report cannot modify thresholds
 after seeing results. Record p50/p95, throughput, errors/refusals, resources and
-every failed or inconclusive attempt. These gates do not imply universal safety.
+every failed or inconclusive attempt.
 
 ## Cost and stop rules
 
@@ -98,7 +98,7 @@ then reassess. A failed held-out corpus cannot be retuned and reused as untouche
 
 Keep raw results and content-free cost summaries. Protect semantic artifacts in
 the existing encrypted evidence store, never plaintext temporary experiment logs.
-Do not expand to a large campaign because a synthetic fixture passes.
+A passing contract fixture alone does not authorize a large campaign.
 
 ## Reproducible preflight
 

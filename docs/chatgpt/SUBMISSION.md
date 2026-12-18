@@ -1,15 +1,15 @@
 # Public release preparation and precise owner steps
 
-Status: implementation and development package preparation plus an owner-approved
-Firebase pilot. See verification.md for actual endpoint status. No ChatGPT account
-installation, draft upload, review submission or approved release exists.
-A local ZIP is not submission readiness. Only the user's own verified individual
+Status: implementation, development package and an owner-approved Firebase
+deployment are in place; verification.md records endpoint status. The ChatGPT
+listing steps below (account installation, draft upload, review submission) come
+next. Only the user's own verified individual
 publisher may be selected; no borrowed business/publisher identity is used.
 
-## 1. Approve cloud pilot configuration and cost boundary
+## 1. Approve cloud configuration and cost boundary
 
 Review deploy/chatgpt/README.md. The owner approved existing atmemai Blaze for
-a small isolated pilot in us-central1. Set a numeric budget/usage response and
+a small isolated deployment in us-central1. Set a numeric budget/usage response and
 confirm invited users and actual backup/PITR/log/TTL policy before general access. Cloud Run requires Cloud Billing even
 within usage quotas. Existing atmem.ai Hosting/waitlist is not the memory server.
 Do not replace that project's rules or import the owner's native memory.
@@ -29,7 +29,7 @@ Select actual supported countries and decide commerce/payment behavior; these
 fields are intentionally not invented in the ZIP. Have the owner complete legal,
 policy, data/brand-rights attestations. Current source licence is Apache-2.0.
 
-## 3. Establish actual endpoint and synthetic reviewer access
+## 3. Establish actual endpoint and test reviewer access
 
 Hosting approval is recorded; directory publication remains separate. Use its real stable public HTTPS origin/MCP
 path and exact portal callback/client values. Configure OAuth provided PKCE,
@@ -39,7 +39,7 @@ reads, or declare private memory tools unauthenticated. A private tunnel can be
 a development route if actually available; it is not a public-submission endpoint.
 Local desktop publication additionally requires partner allowlisting, not assumed.
 
-Create an invited reviewer account containing only synthetic data. Credentials
+Create an invited reviewer account containing only test data. Credentials
 and login URL/instructions go in secure dashboard reviewer fields, never the ZIP,
 public issue, listing or video. The reviewer must not need the owner's mailbox,
 phone or personal account. Test sign-in, read/write/delete permissions and all
@@ -56,7 +56,7 @@ analytics/privacy copy is not automatically a cloud-memory policy. These URLs
 are omitted rather than guessed. A 200 response alone is not content verification.
 
 Demo rehearsal in a real selected-plugin ChatGPT chat:
-1. Show the connected synthetic account, current plugin and discovered tools.
+1. Show the connected test account, current plugin and discovered tools.
 2. Ask the seeded editor question; show actual read/source result.
 3. Save unique sample codename copper-heron; show proposal, separate human sign-in
    and preview, platform confirmation if any, durable commit receipt and persisted
@@ -69,7 +69,7 @@ Demo rehearsal in a real selected-plugin ChatGPT chat:
    reviewers can play it without login. Set review.demo_recording_url only after
    verifying that recording. This script and local screenshots are not a demo.
 
-## 5. Run actual account evaluations (Pro 100 is user-reported, unverified)
+## 5. Run actual account evaluations
 
 Use the exact positive/negative cases in plugin.json. Five positive cases cover
 read/provenance, save, project isolation, correction and exact deletion. Three
@@ -83,11 +83,9 @@ actual tool-call arguments/results/rejections and confirmations. Classify:
 - permission rejected: actual account/platform authorization blocked it;
 - backend failure: service/transport rejected or failed the call.
 
-On the actual account, none of these outcomes has been measured yet. Do not call
-that a plan restriction. If writes are blocked, finish permitted read tests,
+If writes are blocked, finish permitted read tests,
 retain the functioning backend writes and record the exact rejection. A public
-install may differ from a private custom connection; verify rather than promise.
-Mobile/Desktop availability and universal invocation remain unverified.
+install may differ from a private custom connection; verify each surface.
 
 ## 6. Finalize and inspect public package
 

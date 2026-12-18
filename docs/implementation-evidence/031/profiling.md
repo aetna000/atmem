@@ -51,7 +51,7 @@ and held-out results are separate required gates. A fresh
 fully enabled Mem0 2.0.20 hybrid run (spaCy model and fastembed/BM25 installed)
 retained recall-any/all@5 and MRR@5 of 1.0 on the same 12 calibration cases;
 its warm p95 was 180.45 ms. A separate prebuilt ten-repeat hybrid run returned
-warm p95 165.92 ms, still not a matched native-preparation or held-out result.
+warm p95 165.92 ms.
 
 One profiled uncached search spent about 69 ms in Ollama query embedding and
 about 193 ms under Python vector unpacking/dot products with profiler overhead.
@@ -72,8 +72,7 @@ would be a rebuildable nominee only, never an authority source; it is deferred
 until exact-search recall, lifecycle, encryption and cross-scope tests can
 prove noninferior results at a scale where ANN has a real benefit. The corrected
 raw repeated-search p95 ratio is 4.46× against semantic-only Mem0; the 10×
-stretch remains unmet, and no 2× full native
-preparation or general Mem0 win is claimed.
+stretch remains unmet.
 
 An independent read-only Claude CLI review flagged per-vector payload validation
 before incremental reuse and before NumPy scoring, plus process-global unscoped

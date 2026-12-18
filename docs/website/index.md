@@ -35,10 +35,11 @@ Existing memory, evidence and integration boundaries remain in force.
 - [Releases](releases.md): changes, compatibility and upgrade instructions.
 
 ## Know what the evidence proves
-AtMem retains what supported host boundaries supply. A tool returning successfully
-is not independent proof that a purchase or message succeeded externally.
+AtMem retains what supported host boundaries supply. A successful tool return shows
+what the host observed; confirming an external purchase or message needs evidence
+from that system.
 Missing historical content cannot be reconstructed from a hash.
 Read [evidence and roles](evidence.md) before choosing a capture profile.
 
-Guides describe stable package behavior and explicitly mark experimental features. For older installations, read that version's release
+Guides describe stable package behavior and mark opt-in features. For older installations, read that version's release
 notes and upgrade instructions; full historic guide sets are not published here.

@@ -2,8 +2,7 @@
 
 ## Status
 
-These are complete, frozen development slices. They are not official leaderboard
-submissions and must not be presented as full-benchmark or paper results.
+These are complete, frozen development slices.
 
 ## Typed-retrieval iteration on the frozen enterprise slice
 
@@ -67,7 +66,7 @@ but it is not yet competitive.
 | Reader / agent | Qwen 3.5 9B revision `c202236…` | Qwen 3.5 9B revision `c202236…` |
 | Runtime | vLLM 0.29.0, BF16, A100-SXM4-80GB | vLLM 0.29.0, BF16, A100-SXM4-80GB, `qwen3_coder` tool parser |
 | Judge | GPT-5.2 snapshot `gpt-5.2-2025-12-11`, medium | GPT-5.2 snapshot `gpt-5.2-2025-12-11`, medium |
-| Claim | 14-question paired development pilot | frozen 18/600 development split |
+| Scope | 14-question paired development run | frozen 18/600 development split |
 
 The LongMemEval input preflight verified 14 questions, 200 trajectories, 5,095
 screenshots, and two question images. Dolphin ingestion processed all 13,539
@@ -139,8 +138,7 @@ corrected result is 4/18, not the invalid initial 0/18.
 | Dolphin provisioning attempts including corrected pod | about `$1.39`; provider invoice not reconciled |
 
 RunPod reported zero active pods after the run. The request-time Dolphin ledger
-is useful for per-case comparison but is not a substitute for wall-clock GPU
-billing, which included image download, model load, and failed provisioning
+is for per-case comparison; wall-clock GPU billing also included image download, model load, and failed provisioning
 attempts.
 
 ## Trajectory

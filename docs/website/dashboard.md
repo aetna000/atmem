@@ -15,7 +15,7 @@ individual tool events. An Investigator can inspect retained text and play captu
 media; a Viewer sees metadata/hashes only. Export requires Evidence Collector or
 Administrator access.
 
-## Interpret gaps honestly
+## Interpret gaps
 Prepared memory is not delivery confirmation. An absent image can mean the host
 did not expose bytes, data capture was disabled, or the event predates supported
 capture. A legacy hash cannot restore the missing content. Inspect coverage rather

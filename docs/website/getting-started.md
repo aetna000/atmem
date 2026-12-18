@@ -1,7 +1,7 @@
 # Your first memory
 
 ## Prerequisites
-Use Python 3.10–3.13 in a virtual environment. This exercise uses synthetic data,
+Use Python 3.10–3.13 in a virtual environment. This exercise uses sample data,
 does not contact a model, and does not enable agent injection.
 
 ```bash
@@ -57,7 +57,7 @@ For a team, the owner issues a setup key in the governance workspace. The truste
 
 ## See what a gateway showed your agent
 
-Configure your host to launch `atmem mcp --db /absolute/project/memory.db --subject default`, substituting a writable project path. Ask the agent to save a synthetic fact with `memory_remember`, then retrieve it with `memory_recall`. In a shell using the same AtMem Home, inspect that read:
+Configure your host to launch `atmem mcp --db /absolute/project/memory.db --subject default`, substituting a writable project path. Ask the agent to save a sample fact with `memory_remember`, then retrieve it with `memory_recall`. In a shell using the same AtMem Home, inspect that read:
 
 ```sh
 atmem receipts timeline --db /absolute/project/memory.db --subject default --since 2h

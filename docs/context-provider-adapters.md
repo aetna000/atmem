@@ -146,7 +146,7 @@ again and remove the instance only once `running` is false. Successful normal
 stop/status output is unchanged. These are process-management bounds, separate
 from provider-request and benchmark model/judge deadlines.
 
-## Authenticated HTTP and beta migration
+## Authenticated HTTP and migration
 
 Beta 10 requires the shared
 [HMAC request profile](contracts/delegated-request-auth-v1.md). Newly initialized instances generate
@@ -188,8 +188,8 @@ bridge 2.2.6 artifacts.
 | Isolated local inject/withhold | Actual CLI, real Mem0, authenticated HTTP and real MCP | Exact receipt/context digests, one/zero deliveries, complete flights |
 | Read/exec and terminal errors | Actual tool execution on both latest releases | Complete success or completed_with_tool_errors, with observed terminal results |
 | Missing completion | Actual tool execution with deliberate result-observation suppression | incomplete_evidence on both releases |
-| Identity role-play | Real Mem0/MCP/bridge; synthetic host principals/scopes | Non-owner, missing owner, cross-user and cross-workspace denied before provider access |
-| Live shared-channel identity | No authenticated shared-channel fixture | Unverified; role-play cannot establish it |
+| Identity role-play | Real Mem0/MCP/bridge; test host principals/scopes | Non-owner, missing owner, cross-user and cross-workspace denied before provider access |
+| Live shared-channel identity | No authenticated shared-channel fixture | Not covered by this matrix |
 
 The CLI sends terminal results on the host tool-event stream when typed completion
 hooks are absent. The bridge matches those observations to requests and records

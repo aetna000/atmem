@@ -14,7 +14,7 @@ Read [HTTP authentication](../http-api.md).
 ## Cannot see exact text or media
 Check [your evidence role](evidence.md) and capture coverage. Viewer access is
 intentionally metadata-only. An uncaptured original cannot be recovered from hashes.
-Supported OpenClaw capture does not imply every host exposes the same media bytes.
+Other hosts may expose fewer media bytes than OpenClaw.
 
 ## Companion or model unavailable
 Review [AtBot setup](atbot.md), endpoint and selected model. Retrieval fallback must
@@ -42,5 +42,5 @@ Check that each gateway has a distinct agent identity, the same governance works
 
 ## Report a bug
 Include package/bridge versions, host, failing command, expected/actual behavior and
-a synthetic reproducer. Never upload your Home, session payloads or credentials to
+a minimal reproducer with test data. Never upload your Home, session payloads or credentials to
 a public issue without reviewing exactly what they contain.

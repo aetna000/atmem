@@ -54,21 +54,20 @@ ATMEM_PLAYWRIGHT_MODULE=/tmp/atmem-ui-validation/node_modules/playwright/index.m
 
 The default preview URL is http://127.0.0.1:8799/; override with
 `ATMEM_DASHBOARD_URL`. Browser fixtures intercept read-only run APIs and do not
-write synthetic evidence into the user's store. Cases cover delayed initial
+write test evidence into the user's store. Cases cover delayed initial
 status, automatic in-progress-to-complete updates, preserved open events, no
 index reload on unchanged revisions, disconnect/reconnect, grouped conflict
 links, background toggling, collapsed IDs, and all four routes at 390px width.
 Desktop inspection used 1440px width.
 
 A local overview check observed 2.364 seconds to the completed-run indicator
-after the loading changes, versus 4.444 seconds in an earlier iteration. These
-are individual local observations, not a controlled or published performance
-benchmark.
+after the loading changes, versus 4.444 seconds in an earlier iteration, in
+individual local observations.
 
-## Limits
+## Scope
 
-No fresh real-agent task or new OpenClaw lifecycle conformance is claimed by
-these browser fixtures. Existing missing completion and conflicting historical
+These browser fixtures cover the dashboard; real-agent tasks and OpenClaw
+lifecycle conformance are covered separately. Existing missing completion and conflicting historical
 records remain unresolved evidence; display improvements do not repair them.
 Background classification is limited to the known host convention and is not
 a new authentication boundary. The revision response is a refresh hint, not

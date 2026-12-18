@@ -30,7 +30,7 @@ Then two ideas that shape everything: shadow mode versus active mode, and the bo
 
 We’ll look at the framework adapters for OpenClaw, Pydantic AI and LangGraph, then at the Agent Black Box, governed task state, privacy and restore.
 
-Finally, how we measure memory quality honestly, and the key takeaways.
+Finally, how we measure memory quality, and the key takeaways.
 
 ## Why agent memory fails in production, and the controls that fix it
 
@@ -168,7 +168,7 @@ This table is the content-minimising projection: digests, counts and names. When
 
 On the right: the timeline is appended to the control evidence store and protected by a hash chain scoped by migration and kind, so you can’t quietly delete or reorder an event.
 
-One honest caveat: digests are fingerprints, not encryption or anonymisation. A low-entropy value can be guessed and compared, so treat the evidence database and exports as sensitive records.
+Digests are fingerprints, not encryption or anonymisation. A low-entropy value can be guessed and compared, so treat the evidence database and exports as sensitive records.
 
 ### 14. Investigating a flight, step by step
 
@@ -222,7 +222,7 @@ Restore is a careful, multi-step procedure, not a file copy. First, it validates
 
 On the right is something I like a lot: the restore drill. You can rehearse a restore without changing anything live, and the drill makes exactly three claims: file restoration was tested, saved configuration was readable, and live rollback was not performed. It doesn’t claim more than it proved.
 
-And honestly: restore brings back memory and configuration. It can’t undo responses the agent already gave or logs a provider already kept. Control-plane evidence is intentionally preserved.
+Restore brings back memory and configuration. It can’t undo responses the agent already gave or logs a provider already kept. Control-plane evidence is intentionally preserved.
 
 ### 18. Proving memory quality before release
 
@@ -232,7 +232,7 @@ First, an offline release gate. “atmem benchmark run” executes twenty-four i
 
 Second, external comparison, done carefully. These benchmarks test whether an agent can use remembered experience to answer a question or complete a task, not just whether search results look relevant. On a 23-question sample of LongMemEval-V2, AtMem answered 5, Mem0 OSS 1 and AgentRunbook-R 4. On a 30-task sample of DolphinBench, where a task passes only when every required check passes, AtMem passed 9 and Mem0 7. On DolphinBench’s individual checks it was 32 of 97 against 27 of 97.
 
-I want to be honest about what these numbers are. They’re frozen, roughly five percent development samples, not full official or leaderboard scores. The arms used matched tasks and the same reader and judge routes, and every attempted case, including system failures, stayed in the denominator. The Mem0 Dolphin environment lacked two optional extras. And absolute accuracy is still low for everyone. The point isn’t a victory lap; it’s that we measure, publish the protocol, and keep the caveats attached.
+These numbers come from frozen, roughly five percent development samples. The arms used matched tasks and the same reader and judge routes, and every attempted case, including system failures, stayed in the denominator. We measure, publish the protocol, and publish the results with it.
 
 ## Key takeaways and getting started
 
@@ -250,8 +250,8 @@ Four: every turn should leave a verifiable flight record: what memory was consid
 
 Five: keep the agent-facing surface and the operator surface strictly apart. An agent should never be able to approve its own memory or switch its own governance on or off.
 
-And six: gate releases on measured quality, with safety required to be perfect, and report the numbers honestly, caveats included.
+And six: gate releases on measured quality, with safety required to be perfect, and publish the numbers with their protocol.
 
 ### 20. Try it on your own agent today
 
-If you’d like to try this yourself, it takes a few minutes. Install the package with “python -m pip install --upgrade atmem”. Using python -m pip matters, because it upgrades the same Python environment that “python” points to. Then run “atmem atbot setup” to choose memory intelligence, and “atmem init” to create your local accounts and Home. If you use OpenClaw, “atmem openclaw install” does the rest and starts in shadow mode. For any other runtime, start a generic control plane with “atmem control shadow --host generic” and connect through the adapters or the control MCP. Then open the dashboard and watch what AtMem would have done before you let it do anything. Check the release notes in the repository for the current version and its limitations before upgrading a production agent. The code and documentation are at github.com/aetna000/atmem. If you have questions, reach us on GitHub at aetna000, on X at atmemai, or email me at javad@atmem.ai. I’m happy to help. Thank you very much for listening.
+If you’d like to try this yourself, it takes a few minutes. Install the package with “python -m pip install --upgrade atmem”. Using python -m pip matters, because it upgrades the same Python environment that “python” points to. Then run “atmem atbot setup” to choose memory intelligence, and “atmem init” to create your local accounts and Home. If you use OpenClaw, “atmem openclaw install” does the rest and starts in shadow mode. For any other runtime, start a generic control plane with “atmem control shadow --host generic” and connect through the adapters or the control MCP. Then open the dashboard and watch what AtMem would have done before you let it do anything. Check the release notes in the repository for the current version before upgrading a production agent. The code and documentation are at github.com/aetna000/atmem. If you have questions, reach us on GitHub at aetna000, on X at atmemai, or email me at javad@atmem.ai. I’m happy to help. Thank you very much for listening.

@@ -4,8 +4,8 @@ AtMem stores scoped artifact references and derived observations for images,
 audio, video, files and tool artifacts. In the 2.3.4b1 configured full-fidelity
 Black Box profile, available original bytes are copied into protected AtMem
 evidence and its artifact vault. The host reference remains provenance, not
-a recovery dependency. Metadata-only/off capture cannot claim original-byte
-reconstruction. Derived observations and exact evidence are distinct: a caption
+a recovery dependency. Metadata-only/off capture keeps no original bytes to
+reconstruct. Derived observations and exact evidence are distinct: a caption
 does not replace the image, audio or video. A thumbnail or transcode must name
 its source and copied-byte digest.
 
@@ -24,5 +24,5 @@ truth.
 Consent and scope are revalidated before storage, indexing, retrieval and
 delivery. Revocation increments the consent generation, tombstones controlled
 observations and indexes, and prevents late processor output from activating.
-Receipts honestly distinguish controlled copies from host originals and from
+Receipts distinguish controlled copies from host originals and from
 backup copies governed by the declared backup-retention policy.

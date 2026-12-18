@@ -42,12 +42,11 @@ changing the source. Separate coverage verifies rollback and live-writer rejecti
 with a non-default `ATMEM_HOME` and checks control, identity keys, AtBot, dashboard,
 delegated-provider and provider-adapter defaults remain beneath that root.
 
-## Honest limits
+## Operating boundaries
 
 - The local design is single-writer and has no cloud sync or concurrent
   multi-primary merge.
-- Snapshot requires a stopped dashboard writer; this release does not claim an
-  online SQLite backup across independently running host writers.
+- Snapshot requires a stopped dashboard writer.
 - Indexes are explicitly rebuildable and adoption marks them for rebuild. Exact
   evidence browsing does not depend on them; automatic cross-platform vector
   rebuild remains an operational follow-up.

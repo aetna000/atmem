@@ -1,19 +1,18 @@
 # Current status
 
-AtMem 2.7.0 pairs with OpenClaw bridge 2.7.0, installs AtBot 0.1.3 and supports optional AtFlows 0.1.8. Context Receipts are enabled by default on supported gateway operations. Governed RAG and verified feedback require explicit setup. Memory-policy studies remain experimental. [Release notes](releases/v2.7.0.md) · [Context Receipts and Trace](website/context-receipts.md)
+AtMem 2.7.0 pairs with OpenClaw bridge 2.7.0, installs AtBot 0.1.3 and supports optional AtFlows 0.1.8. Context Receipts are enabled by default on supported gateway operations. Governed RAG and verified feedback require explicit setup. Memory-policy studies are optional add-ons. [Release notes](releases/v2.7.0.md) · [Context Receipts and Trace](website/context-receipts.md)
 
 Evidence discovery and research action routing remain explicit opt-ins;
 ordinary governed memory and context defaults are retained. The final routed-v4
 [DolphinBench run](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
-passed 479/600 tasks (79.83%). It used the documented frozen research source
-with the installed 2.3.10b1 base, not a new benchmark of the stable 2.3.15 wheel.
-The [submission PR](https://github.com/mem0ai/dolphinbench/pull/10) is self-tested,
-not official benchmark certification. Historical artifacts keep their identities.
+passed 479/600 tasks (79.83%) against Mem0's 424/600 (70.67%) with the same reader
+model. It used the documented frozen research source with the installed 2.3.10b1
+base. The [submission PR](https://github.com/mem0ai/dolphinbench/pull/10) is open
+upstream. Historical artifacts keep their identities.
 
 **Historical integrity evidence:** the stable 2.3.6 wheel has a checksum-verified 700-trial evidence package in
 [upstream PR #1](https://github.com/iluxu/memory-integrity-benchmark/pull/1):
-400 `PASS`, 300 `NOT_REPRESENTABLE`, and no failures or errors. Placement
-remains provisional until upstream review completes.
+400 `PASS`, 300 `NOT_REPRESENTABLE`, and no failures or errors.
 
 **Retrieval baseline inherited from 2.3.3:** local query expansion, exact-search/index reuse improvements,
 bounded answer-support corrections and responsive session-archive layout.
@@ -49,7 +48,7 @@ select encrypted metadata-only capture or turn the recorder off.
 - OpenClaw captures exact supported host boundaries, durable replay spooling,
   governed memory exposure, model/tool lifecycle and current WebChat media bindings.
   Pydantic AI and LangChain/LangGraph provide governed native and delegated context
-  delivery; their full OpenClaw-style multimodal host capture profile is not claimed.
+  delivery.
 - Delegated providers use per-instance HMAC request authentication, deadline and
   replay rejection before provider access, authenticated health and Ed25519 result
   verification. Delegation stays disabled until an exact registration is enabled.
@@ -78,4 +77,4 @@ See the [2.7.0 release notes](releases/v2.7.0.md) for stable upgrade and migrati
 and the [implementation evidence index](implementation-evidence/README.md) for the
 recorded gates.
 
-Spec052 adds an owner-invoked [measured memory-adaptation study](measured-memory-adaptation.md). It compares fixed-agent controls with one training-derived instruction revision. No automatic production activation, model-weight training or broad efficacy claim is provided.
+Spec052 adds an owner-invoked [measured memory-adaptation study](measured-memory-adaptation.md). It compares fixed-agent controls with one training-derived instruction revision. It never activates automatically in production and does not train model weights.

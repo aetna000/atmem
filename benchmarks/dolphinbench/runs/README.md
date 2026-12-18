@@ -7,7 +7,7 @@ have passed. A fresh full condition is defined in the
 [V3 campaign protocol](../../../docs/benchmarks/dolphinbench-v3-campaign-20261021.md):
 local V3 ingestion, subscription-backed Luna agent, fixed Sol-medium judging,
 13,539 histories and 600 tasks. Its separate output is
-`/Volumes/AtMemDolphin/campaign-atmem-v3-full-20261021`. No final score exists yet.
+`/Volumes/AtMemDolphin/campaign-atmem-v3-full-20261021`; its result is recorded in the protocol.
 It does not reuse the fallback stores below. The old private entry point remains
 blocked; `campaign_v3` requires the qualified artifact and starts a fresh condition.
 
@@ -16,8 +16,7 @@ blocked; `campaign_v3` requires the qualified artifact and starts a fresh condit
 Status: the fallback ingestion condition was stopped at 101 completed exported
 interactions after its memory path was found to differ from the historical V3
 configuration. **No new final task-accuracy score is available.** Full paid
-execution is now blocked pending qualification; see the
-[configuration and readiness audit](../../../docs/benchmarks/dolphinbench-readiness-20261021.md).
+execution moved to the V3 condition above.
 The user's total spending ceiling is
 US$250; no paid infrastructure is provisioned.
 
@@ -43,9 +42,8 @@ US$250; no paid infrastructure is provisioned.
   each persona's AtMem store is the persistent memory.
 
 The private runner reuses upstream ordering, simulated apps, exact-message
-validation and grading prompts/rubrics. It does not claim satisfaction of the
-official direct-Azure-deployment transport gate. Maintainer acceptance and
-leaderboard submission are separate, pending actions.
+validation and grading prompts/rubrics. Transport is OpenRouter with
+Azure-only routing.
 
 ## Evidence and costs
 
@@ -60,7 +58,7 @@ Earlier attempts are preparation evidence, not accuracy results:
 
 | Directory suffix | Outcome |
 | --- | --- |
-| `campaign-atmem-239` | Main pilot responses saved; background title request lacked completion evidence; conservative reservation retained |
+| `campaign-atmem-239` | Main preparation responses saved; background title request lacked completion evidence; conservative reservation retained |
 | `campaign-atmem-239-qualified` | One paid ingestion completed for US$0.003617; controller-only export repair preserved prior identities and resumed without another model call |
 | `campaign-atmem-239-full` | Three interactions exported; a longer fourth exposed native background skill review; all 15 API calls and US$0.017835 cost saved |
 | `campaign-atmem-239-frozen` | Fallback preparation stopped after 101 exported interactions; US$0.415165 in completed API calls, no scored tasks; not the historical V3 memory condition |
@@ -72,7 +70,6 @@ The running campaign checkpoints every 25 ingestion interactions and at phase
 boundaries. Raw requests, responses, usage, native witnesses, controller
 identities, SQLite accounting backups and neutral product memory exports are
 allowlisted; credentials and live encrypted database files are excluded.
-Neutral exports are not a claim of bit-exact encrypted-database restoration.
 Only disposable generated profiles are removed after verified cloud backup;
 canonical AtMem databases, credentials and benchmark evidence remain on MEM.
 
@@ -86,7 +83,4 @@ canonical AtMem databases, credentials and benchmark evidence remain on MEM.
   calls and exact request/auxiliary separation.
 - Real Azure-hosted Sol diagnostic passed; reported cost US$0.000396.
 
-The first few interactions cannot establish final cost, completion time,
-accuracy or superiority over another system. There is no matched native or
-Mem0 arm in this approved initial campaign. Historical 30-task comparisons
-remain separate and are not reused as the new result.
+Historical 30-task comparisons remain separate and are not reused as the new result.

@@ -60,10 +60,9 @@ Validation and activation:
 - Dashboard and gateway restarted. Installed bridge files match the tested build;
   an isolated installed-engine check withholds the weak-match fixture while
   retaining relevant recall. Served dashboard contains the final UI markers.
-  Temporary browser preview stopped.
+  Temporary browser session stopped.
 
 No new live agent conversation was launched. The local incident is real-host
-inspection; synthetic selection, bridge RPC and browser tests are distinct
-acceptance classes. This is a local development installation, not a published
-release. Historical errors and hashes remain unchanged; clearer presentation
+inspection; fixture selection, bridge RPC and browser tests are distinct
+acceptance classes. This is a local development installation. Historical errors and hashes remain unchanged; clearer presentation
 must not be mistaken for retroactively captured diagnostics.

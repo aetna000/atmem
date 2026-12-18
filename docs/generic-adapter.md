@@ -53,8 +53,7 @@ For every turn the adapter must:
 7. attach an `outcome_id` when an independent system proves a consequential
    real-world result.
 
-MCP transports memory and evidence; it cannot independently see the model
-request. The runtime hook is responsible for reporting the boundary truthfully.
+MCP transports memory and evidence; it does not see the model request. The runtime hook is responsible for reporting the boundary truthfully.
 
 ## Multi-agent topology
 

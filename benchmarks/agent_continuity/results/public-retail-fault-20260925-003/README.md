@@ -3,8 +3,7 @@
 Pinned tau2-bench commit `b7ea9074c1cba482b30687fecdb5c8425fd6f619`, public retail
 task0. Dataset/source license: MIT, see upstream
 https://github.com/sierra-research/tau2-bench/tree/b7ea9074c1cba482b30687fecdb5c8425fd6f619.
-This replays model responses from the preserved real native pilot. It is not
-fresh autonomous or held-out evaluation. Paid API calls:0.
+This replays model responses from the preserved real native run. Paid API calls:0.
 
 An external HTTP boundary killed each application after the store accepted its
 exchange request but before returning the response. The store process survived.
@@ -33,7 +32,7 @@ covers generated artifacts; this README and LICENSE are ancillary descriptions.
 No product vault, key, access token, private Home data or model credential is exported.
 
 Reproduce using installed development wheels matching the protocol RECORD hashes,
-the pinned upstream checkout, preserved native pilot and an isolated AtFlows:
+the pinned upstream checkout, preserved native run and an isolated AtFlows:
 
 ```sh
 python -m benchmarks.agent_continuity.retail_fault_qualification \

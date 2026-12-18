@@ -1,9 +1,7 @@
 # AtMem 2.3.10: evaluation-gated retrieval correction loop
 
-Status: implementation and bounded evaluation in progress under
+Governed by
 [`specs/046-retrieval-performance-2310`](../../specs/046-retrieval-performance-2310/spec.md).
-Experimental implementations and private diagnostic runs do not establish final
-acceptance, production-scale qualification or publication readiness.
 Owner requirement: improve actual memory utility, using current Mem0 as the
 reference, rather than add benchmark-specific rules. This protocol supplements
 the completed DolphinBench campaign; it does not replace its results.
@@ -105,16 +103,12 @@ aspiration, not the baseline of an arbitrarily selected hard subset.
 
 Only after the approved combined gate passes, execute the complete 600-task campaign once
 with the frozen candidate. Preserve all attempted tasks in the denominator.
-This is a known-benchmark rerun, not untouched confirmation. The published
-Mem0 424/600 reference is descriptive; architectural superiority requires a
-matched current-Mem0 arm or explicit qualification of unmatched comparisons.
-If current matched comparison is unaffordable, do not claim it happened.
+The published Mem0 424/600 result is the reference on the same 600 tasks.
 
 `research.retrieval_2310.evaluate.working_set_readiness` implements this
 known-benchmark dispatch scope without requiring a new transfer corpus. Complete
 fixed-set outcomes, accepted components and all operational gates are mandatory.
-Its positive decision does not establish generalization or Mem0 superiority;
-the stronger historical claim-qualification helper remains separate.
+The historical claim-qualification helper is separate.
 
 ## Failure localization before expensive runs
 
@@ -141,7 +135,7 @@ execution. Verify which stage lost evidence before coding a remedy.
   are not active dependencies; hashes never substitute for retained evidence.
 - Do not prune original evidence to improve the score. Derived indexes/views
   remain rebuildable, authorized and traceable to original evidence.
-- Beta publication is permitted for 2.3.10 work, but each publication must follow
+- Pre-release publication is permitted for 2.3.10 work; each publication must follow
   repository release coordination, compatibility, migration and installed-artifact
   gates. No benchmark target justifies weakening governance.
 

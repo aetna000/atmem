@@ -311,10 +311,10 @@ def test_governed_task_state_ships_no_third_party_research_artefacts() -> None:
             assert name not in text, f"{path.name} references {name!r}"
 
 
-def test_the_governed_task_state_document_states_its_limits() -> None:
+def test_the_governed_task_state_document_states_its_boundaries() -> None:
     text = (ROOT / "docs" / "governed-task-state.md").read_text()
 
-    assert "## Limitations" in text
+    assert "## Boundaries" in text
     assert "Guard *enforcement* is unavailable" in text
     assert "not independent proof" in text
     assert "disabled by default" in text.lower()

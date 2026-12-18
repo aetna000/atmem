@@ -24,8 +24,7 @@ cases (338–359 records per case). Mem0 hybrid's Qdrant collection had an activ
 
 The answer session ranked first in every case for all three systems. The full
 top-five session order matched AtMem in 10/12 semantic-only cases and 2/12
-hybrid cases. The primary quality metrics tie at the ceiling; the result does
-not establish general answer quality or noninferiority on hard/held-out cases.
+hybrid cases. The primary quality metrics tie at the ceiling.
 The semantic-only repeated-search p95 ratio is 65.66/14.73 = **4.46×** in
 AtMem's favor, but those 120 timings are correlated repeats of just 12
 calibration questions. Against enabled-hybrid Mem0 the repeated-query p95

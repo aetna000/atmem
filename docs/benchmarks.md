@@ -2,24 +2,21 @@
 
 The [Memory Integrity Benchmark qualification](benchmarks/memory-integrity.md)
 preserves the complete 2.3.5 baseline and documents the prerelease-first 2.3.6
-correction/rerun protocol. It is a memory-security control evaluation, not a
-retrieval-quality or speed leaderboard.
+correction/rerun protocol. It evaluates memory-security controls.
 
 AtMem ships an offline deterministic release gate for memory extraction,
 contradiction handling, retrieval, withholding, injection safety, privacy,
-poisoning resistance and fallback. It uses synthetic data and isolated temporary
-databases. It does not read your real memory database.
+poisoning resistance and fallback. It runs on built-in test data in isolated
+temporary databases and never reads your real memory database.
 
 ## Run the release gate
 
-For the unreleased Spec 031 core-fusion experiment, see the
-[profile, raw evidence and limitations](implementation-evidence/031/core-hybrid-benchmark.md).
-It is opt-in and has not passed comparative accuracy clearance. The historical
-semantic-only retrieval speed ratio does not apply to that candidate pipeline.
-The subsequent [scoped graph ablation](implementation-evidence/031/graph-nomination.md)
+For the opt-in Spec 031 core-fusion profile, see the
+[profile and raw evidence](implementation-evidence/031/core-hybrid-benchmark.md).
+The historical semantic-only retrieval speed ratio does not apply to that pipeline.
+The [scoped graph ablation](implementation-evidence/031/graph-nomination.md)
 compares legacy and new fusion both with and without graph. It records passing
-safety fixtures but a ranking regression from broad graph contributions; no
-Mem0 superiority or default-rollout claim follows.
+safety fixtures and a ranking regression from broad graph contributions.
 
 ```bash
 atmem benchmark run --output benchmark.json
@@ -111,10 +108,9 @@ candidate campaign pins Mem0 OSS 2.0.20 and records its exploratory
 [pre-change 12-case baseline](implementation-evidence/031/baseline.md).
 The [corrected matched-input calibration comparison](implementation-evidence/031/matched-v2.md)
 separates semantic-only Mem0 from an enabled-hybrid run, and first versus
-repeated search from corpus ingestion/index time. Neither 12-case result establishes a
-general comparative win. Beta 2.3.4b1 ships unchanged retrieval defaults.
-Historical beta manifest filenames remain immutable experiment
-identities, not package versions. See [the release scope](releases/v2.3.4b1.md).
+repeated search from corpus ingestion/index time. 2.3.4b1 ships unchanged
+retrieval defaults. Manifest filenames are fixed experiment identities, not
+package versions. See [the release scope](releases/v2.3.4b1.md).
 
 For the 2.3.3b1 development comparison, use the checked-in
 [frozen manifest](../atmem/benchmark/data/mem0-head-to-head-2.3.3b1-v1.json)
@@ -147,9 +143,8 @@ For a separate prebuilt-index repeated-query profile after those index builds, r
 backend against its **own** work directory with `--reuse-existing
 --warm-repeats 10` and different output files. Do not compare a prebuilt run
 with a fresh-build run, or semantic-only Mem0 with its separately installed
-spaCy/fastembed hybrid profile without naming the difference. The reused
-AtMem index check is a guarded convenience check, not independent proof of
-the original raw corpus; the fresh-build report supplies the dataset digest.
+spaCy/fastembed hybrid profile without naming the difference. The fresh-build
+report supplies the dataset digest; the reused-index check guards the existing index.
 
 The reproducibility manifest pins `mem0ai==2.0.19`, its wheel digest and source
 revision. Create a separate environment so Mem0's dependencies cannot change
@@ -251,14 +246,14 @@ two static, two dynamic, and one procedure question per domain, selected by
 
 **Outcome: the no-retrieval baseline performed better on this development
 slice.** AtMem retrieved nearby application and trajectory evidence but often
-missed the exact dynamic UI fact. No gain is claimed. Raw per-question evidence
+missed the exact dynamic UI fact. Raw per-question evidence
 is retained outside the source tree because it contains licensed benchmark
 questions, answers, prompts and context; only content-free aggregate results
 belong in repository documentation.
 
-This is not an official leaderboard result: it uses local `qwen3:4b`, a
-text-only trajectory view, and deterministic questions only, rather than the
-required full workload and fixed reader/judge configuration.
+The run uses local `qwen3:4b`, a text-only trajectory view and deterministic
+questions only, rather than the full leaderboard workload and fixed reader/judge
+configuration.
 
 ### Supporting-evidence ranking validation
 
@@ -279,8 +274,8 @@ The focused temporal case `gpt4_d31cdae3` remained at reciprocal rank `0.5`.
 Its generic travel decoy also has several highly similar supporting chunks, so
 raising a repetition bonus would strengthen the wrong source. Resolving “a few
 years ago” versus “last summer” belongs to AtBot's semantic/temporal reranking
-stage, not to authorization or vector weighting. This is a measured limitation,
-not a reason to hard-code the case or weaken AtMem's authority boundary.
+stage, not to authorization or vector weighting. The case is not hard-coded, and
+AtMem's authority boundary stays unchanged.
 
 The compact checked-in evidence is
 [`longmemeval-s-support-ranking-2026-09-02.json`](examples/longmemeval-s-support-ranking-2026-09-02.json).

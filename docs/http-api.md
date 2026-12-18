@@ -108,7 +108,7 @@ curl --fail http://127.0.0.1:8765/v1/health \
   -H "Authorization: Bearer $ATMEM_TOKEN"
 ```
 
-Illustrative response; request IDs and mode depend on your installation:
+Example response; request IDs and mode depend on your installation:
 
 ```json
 {"format":"atmem-api-health-v1","status":"healthy","mode":"shadow","limitations":[],"request_id":"example-only"}
@@ -128,7 +128,7 @@ X-AtMem-Subject: demo-user
 Required body fields are non-empty `message` and `idempotency_key`; `session_id`
 is optional. This creates durable state. Reuse the key only for the exact same
 operation and payload. A conflict or unknown mutation outcome requires inspection,
-not blindly generating another key. Use synthetic data for experiments.
+not blindly generating another key. Use test data when experimenting.
 
 ## Retrieve memory
 

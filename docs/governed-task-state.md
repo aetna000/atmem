@@ -69,7 +69,7 @@ Every observed workflow step resolves to exactly one outcome:
 
 `no_change` is possible because a snapshot has a *semantic digest* that excludes
 timestamps and revision bookkeeping. Two snapshots that mean the same thing have
-the same semantic digest, so AtMem can say "nothing changed" honestly instead of
+the same semantic digest, so AtMem can say "nothing changed" accurately instead of
 writing a revision that only differs by a clock reading.
 
 Reason codes are a closed vocabulary. A decision citing an unknown code is
@@ -470,7 +470,7 @@ every supported published floor through create, advance, inspect, complete or
 cancel, and delete, then proves that an interrupted upgrade recovers forward and
 that no pre-existing column changed shape.
 
-## Limitations
+## Boundaries
 
 - AtMem returns state, decisions, guards, and evidence. It does not select or
   execute actions, and it is not a planner, scheduler, or workflow engine.
@@ -479,19 +479,15 @@ that no pre-existing column changed shape.
 - A host-reported tool result is evidence, not independent proof. Stronger
   claims need a registered verifier.
 - Instruction-shaped content in task data is contained structurally, not
-  semantically. The tests prove delimiter and field containment; no test — and
-  no claim here — asserts that a model will obey the framing.
+  semantically. The tests cover delimiter and field containment.
 - The measured p95 below 25 ms covers single-writer transition and context
   overhead on the supported SQLite profile, excluding model, tool, and verifier
-  execution. Contended correctness is guaranteed separately and carries no
-  timing claim.
+  execution. Contended correctness is tested separately.
 - Task progress is not durable personal memory. A fact worth keeping must go
   through the ordinary memory proposal and admission path.
-- Whether a host actually populates `sessionId`, `sessionKey`, or its owner
-  signal at runtime is not proven by any test, and cannot be from outside the
-  host. The declared surface is pinned per version, and everything fails closed
-  on absence. That gap is the reason for the fail-closed rules, not an oversight
-  in them.
+- AtMem cannot observe from outside the host whether it populates `sessionId`,
+  `sessionKey`, or its owner signal at runtime. The declared surface is pinned
+  per version, and everything fails closed on absence.
 - A withholding where no task resolved is not recorded as a delivery: deliveries
   are keyed to a task, and there is none. Inventing a placeholder would put a
   task id in the evidence that never existed. Those turns show up as the absence

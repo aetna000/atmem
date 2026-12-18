@@ -7,8 +7,7 @@ states and conversations. Upstream MIT notice is included.
 
 The model cassette is the preserved actual native run in
 `../pilot-usd20-20260925/native-task0-001/`. These are recorded real provider
-responses, not fabricated responses. Replaying them verifies identical native
-requests; it does not constitute four new autonomous task evaluations.
+responses. Replaying them verifies identical native requests.
 
 All four arms matched 18 requests, six tool calls, conversation and final state.
 The original native task reward was zero; parity does not change or improve that

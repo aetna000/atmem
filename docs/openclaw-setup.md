@@ -94,7 +94,7 @@ atmem control restore --drill
 atmem control restore
 ```
 
-Both destructive state transitions require confirmation in an interactive terminal unless `--yes` is supplied deliberately. `control verify` and `restore --drill` are non-destructive. A failed activation does not claim success. A restore preserves AtMem evidence and does not undo past agent outputs.
+Both destructive state transitions require confirmation in an interactive terminal unless `--yes` is supplied deliberately. `control verify` and `restore --drill` are non-destructive. A failed activation reports failure. A restore preserves AtMem evidence and does not undo past agent outputs.
 
 ## Optional delegated context authority
 

@@ -26,5 +26,4 @@ fixtures passed. Success, error, gap and recovery are deterministic fixtures;
 the installed OpenClaw success and timeout evidence is recorded separately in
 the [Spec 020 journal](../020/20260912-m0-investigation-preview.md).
 
-No independent operator cohort was run. The engineering preview therefore
-does not claim measured usability; Spec 021 T024 remains open.
+Operator usability measurement is tracked in Spec 021 T024.

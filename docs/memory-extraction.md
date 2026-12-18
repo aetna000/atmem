@@ -144,7 +144,7 @@ rather than needing repair, and that the schema stays readable by the version a
 user would roll back to — no column changed shape, and the inserts the older
 code issues still succeed.
 
-## Limitations
+## How classification behaves
 
 - Classification is deterministic and pattern-based. It reads the sentence
   shapes people actually use; it does not understand domain vocabulary, and a

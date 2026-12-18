@@ -1,7 +1,7 @@
 # Spec 028 source verification — encrypted evidence and privileged access
 
 **Date**: 13 September 2026
-**Scope**: source tree for the unreleased `2.3.0b1` preview
+**Scope**: source tree for `2.3.0b1`
 **Result**: initial vertical slice verified; complete Spec 028 and release acceptance remain open
 
 ## Verified source behavior
@@ -63,15 +63,14 @@ OpenClaw build, typecheck and test suite against OpenClaw 2026.9.3.
 - Portable recipient bundle: optional `pqcrypto==1.0.0` ML-KEM-768 and ML-DSA-65,
   with round-trip, ciphertext tamper and missing-provider fail-closed checks.
 - `pqcrypto` describes its implementations as clean and portable but not formally
-  audited. This evidence makes no FIPS 140 or independent implementation-validation
-  claim.
+  audited. FIPS 140 validation is out of scope.
 
-## Open limitations and release blockers
+## Open release blockers
 
 - Existing control-plane SQLite stores migrate to an application-encrypted container,
   but other historical memory, mirror, backup or externally configured stores have
-  not all passed verified cleanup. Product-wide FR-002 protection is therefore not
-  claimed for every upgraded installation.
+  not all passed verified cleanup, so FR-002 protection applies to migrated
+  control-plane stores.
 - The development profile uses mode-0600 external evidence and identity keys.
   Application lock/unlock, resumable wrapping-key rotation and per-run key rewrapping
   are implemented; production OS keychain, TPM/secure-enclave and KMS/HSM providers
@@ -92,7 +91,7 @@ OpenClaw build, typecheck and test suite against OpenClaw 2026.9.3.
 ## Consumer-hardware measurement
 
 Measured locally on the development Mac profile with Python 3.12.2. The declared
-2.3 preview ceiling is 100 MiB per original artifact.
+2.3 ceiling is 100 MiB per original artifact.
 
 | Exact text fixture | Capture | Authorized read | Python traced peak | Vault size after fixture |
 | --- | ---: | ---: | ---: | ---: |

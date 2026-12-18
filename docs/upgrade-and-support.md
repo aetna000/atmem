@@ -24,7 +24,7 @@ snapshot or place credentials in agent prompts or repository artifacts.
 After a release is published and qualified for your selected host, install its
 exact version in the intended environment, run `python -m pip check`, restart
 local MCP/companion processes and verify remember/recall and a denied private
-scope with synthetic data. Use an independently identified agent for each key.
+scope with test data. Use a separately identified agent for each key.
 AtBot compatibility is pinned by the AtMem distribution; bridge pins are explicit.
 No unattended upgrade is enabled by login or signup.
 

@@ -6,8 +6,8 @@
 
 > The 2.3.0 durable execution spool and installed-host investigation
 > profile are verified for OpenClaw only. Generic/Pydantic AI/LangGraph Black
-> Box hooks remain readable through the existing flight view, but durable
-> producer replay and M0 conformance are not claimed for those adapters yet.
+> Box hooks remain readable through the existing flight view; durable
+> producer replay and M0 conformance apply to OpenClaw.
 
 AtMem's framework adapters make capture, retrieval, injection, exposure proof,
 and lifecycle evidence automatic. They call AtMem directly and never call
@@ -158,4 +158,4 @@ middleware never takes ownership of state, checkpoints, tools, or model calls.
 
 ## Expanded callback adapters (Spec 011)
 
-OpenAI Agents, Microsoft Agent Framework, Google ADK, smolagents and CrewAI use the shared `CallbackAtMemAdapter` boundary. Install only the matching optional extra. The runtime `capabilities()` response is authoritative, and every exact-injection claim is checked by the common conformance suite. MCP remains a tool-only fallback: it cannot prove exact model-boundary placement or complete tool/terminal coverage.
+OpenAI Agents, Microsoft Agent Framework, Google ADK, smolagents and CrewAI use the shared `CallbackAtMemAdapter` boundary. Install only the matching optional extra. The runtime `capabilities()` response is authoritative, and every exact-injection claim is checked by the common conformance suite. MCP remains a tool-only fallback: it does not see the exact model boundary or every tool/terminal event.

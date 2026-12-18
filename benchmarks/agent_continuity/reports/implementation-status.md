@@ -46,9 +46,8 @@ bun test tests/continuity/current-product.test.ts
 bunx tsc --noEmit -p apps/server/tsconfig.json
 ```
 
-Environment/packages and exact source hashes are in the result manifest. No remote
-CI run is claimed. Wheel checks used an isolated environment with dependency
-access; they are not full clean-install artifact gates.
+Environment/packages and exact source hashes are in the result manifest. Checks
+ran locally. Wheel checks used an isolated environment with dependency access.
 
 ## What the 61 cells show (smoke only)
 
@@ -86,7 +85,7 @@ development run is **not** a completed SC-001 qualification.
    live prompt hashes and operational evaluation limits.
 2. Current-policy/context and standalone evidence integration; current AtFlows
    live observation with unsupported authentication/accounting stated explicitly.
-3. Four-arm public pilot; preserve all current-product raw evidence before fixes.
+3. Four-arm public run; preserve all current-product raw evidence before fixes.
 4. Preregister held-out evaluation and propose bounded fixes from measured gaps.
 5. Final-source repeated qualification, paired held-out rerun, resource/cost and
    completeness reporting. Only then consider a production-scoped claim.

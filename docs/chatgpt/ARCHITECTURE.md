@@ -86,7 +86,7 @@ The default local AtMem installation is not silently converted to encryption.
 | commit delete | OAuth memory:delete + read | Same immutable approved operation; current revision |
 | Dashboard account API | Project-bound Firebase ID token, exact site origin, per-account quota | Read own scopes, decide exact intent, forget a versioned record or disconnect an owned app |
 | Server DB access | Dedicated service IAM | No browser/client Firestore access |
-| Reviewer | Dedicated synthetic account | No owner/other-user data |
+| Reviewer | Dedicated test account | No owner/other-user data |
 
 OAuth uses exact provided clients and callbacks, code+PKCE S256, explicit
 resource binding, hashed credential IDs and encrypted control records, short
@@ -126,8 +126,8 @@ the account and sends verification. Password sign-in requires a verified email
 in registered mode. Federated sign-in also accepts Google and X provider claims. Registration
 alone never creates memories or connects ChatGPT. Email delivery is throttled
 atomically per normalized address (120 s) using opaque HMAC IDs and per observed
-peer (5 account-email submissions/minute). Firebase quotas also apply. Large public
-launches need measured abuse controls; these pilot limits are not a CAPTCHA.
+peer (5 account-email submissions/minute). Firebase quotas also apply. These are
+rate limits; add a CAPTCHA for large public launches.
 
 Passwords pass to Firebase over TLS, never into AtMem. Firebase refresh credentials
 needed to revalidate registered accounts on plugin OAuth refresh are held in the

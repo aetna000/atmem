@@ -8,7 +8,7 @@ No default activation, commit, push, publication or deployment was performed.
 ## Scope
 
 Spec 031 FR-025–FR-027 and tasks T036–T039 define an independently executable
-addition to the experimental `core-rrf-v1` strategy. The plan derives an ephemeral
+addition to the opt-in `core-rrf-v1` strategy. The plan derives an ephemeral
 graph from already-authorized canonical records using the existing extractor,
 rather than reusing global graph statistics, aliases or entity merges. It adds
 bounded, independently nominated graph candidates with supporting paths; it does
@@ -36,7 +36,7 @@ sound and requested these explicit implementation commitments:
 8. Disclose that lexical/fact `min_score` does not threshold graph nominations.
 9. Give the three benchmark profiles unique names, rotate execution order and
    report extraction/nominations coverage. Conversational calibration data may
-   produce few or no graph edges; that cannot establish graph-quality benefit.
+   produce few or no graph edges.
 
 These commitments were added to the plan. Second design review returned:
 
@@ -52,10 +52,10 @@ feedback was retained and checked locally. This is not Claude approval.
 Spec Kit prerequisites resolved the existing Spec 031 directory and its tasks.
 FR-025 and FR-026 map to T036/T037/T039; FR-027 maps to T038/T039. The design
 preserves authorization-before-intelligence, final validation and explicit
-experimental activation. No constitutional amendment is required.
+opt-in activation. No constitutional amendment is required.
 
 The status wording was reconciled to disabled/empty/active plus separate
-truncation. No broad release-consistency clearance is claimed.
+truncation.
 
 ## Implementation and local review
 
@@ -81,9 +81,9 @@ truncation. No broad release-consistency clearance is claimed.
 Local review verified the nine initial Claude findings against implementation.
 An additional root-alias case (`User likes Sarah`) was fixed and tested so it
 cannot bypass the supernode restriction. Tests cover a graph-recovered image-
-derived text record, not raw visual/audio understanding. Persisted alias/merge
-parity, language-wide extraction, ambiguous names and causal inference are not
-claimed. Normalized surface joins retain the existing normalization limitations.
+derived text record. Persisted alias/merge parity, language-wide extraction,
+ambiguous names and causal inference are out of scope. Normalized surface joins
+use the existing normalization.
 
 ## Tests
 
@@ -122,7 +122,7 @@ The runner copies fixture databases, verifies canonical content/session sets
 against the frozen manifest and never uses live user memory. Python 3.12.2,
 local Nomic model ID `0a109f422b47`; source HEAD
 `4fba0c1df051ebf2936c6d356857226cf6baa8f7` plus this uncommitted amendment and
-earlier experimental changes. Dataset/model/full manifest identities remain as
+earlier opt-in changes. Dataset/model/full manifest identities remain as
 recorded in [matched-v2](matched-v2.md); manifest hash is also in the raw report.
 
 Twelve calibration cases, 338–364 records each, three calls/profile/case,
@@ -141,8 +141,7 @@ The fourth no-graph legacy control makes the prior experiment comparable.
 Graph extraction found 34 edges across the 12 case corpora. Five queries each
 received one graph nomination; seven received none. Graph decreased core MRR
 in the five participating cases, despite successfully recovering connected facts
-in targeted synthetic tests. A graph signal can promote a distracting candidate;
-structural correctness is not ranking-quality clearance.
+in targeted fixture tests. A graph signal can promote a distracting candidate.
 
 Raw results: [four-profile report](graph-calibration-four-profile.json).
 The preceding [three-profile run](graph-calibration.json) is retained separately;

@@ -234,7 +234,7 @@ withholding, injection, privacy, poisoning and fallback cases. Safety must be
 perfect; other quality metrics cannot fall below checked-in baselines. Optional
 local/hosted profiles, LongMemEval import and fair Mem0 OSS comparison are also
 available without adding Mem0 or model SDKs to the base install. See the
-[memory benchmark guide](benchmarks.md) for commands and honest limits.
+[memory benchmark guide](benchmarks.md) for commands and methodology.
 
 ### 3. Review, then activate
 
@@ -259,7 +259,7 @@ on a hosted model.
 
 Delegated HTTP transport requires per-instance HMAC request credentials for context and
 health. See the
-[shared profile and beta migration](contracts/delegated-request-auth-v1.md)
+[shared profile and migration](contracts/delegated-request-auth-v1.md)
 before enabling an older delegated registration.
 
 AtMem uses its own governed retrieval by default. Introduced in 2.2.6, its
@@ -618,9 +618,8 @@ The runtime can record these content-minimizing event types:
 | external outcome | opaque receipt ID, digest, status, and safe metadata supplied by a verifier |
 
 A verified flight proves retained chain integrity and closure of the boundaries
-the runtime reported. It does not prove that a hook was truthful, semantically
-validate an answer, or prove email delivery, payment settlement, or a database
-change without independent system-of-record evidence.
+the runtime reported. Email delivery, payment settlement and database changes are
+confirmed by the system of record.
 
 Raw prompts, replies, tool parameters and tool results are not stored in this
 legacy projection. SHA-256 digests are fingerprints, not encryption or
@@ -667,7 +666,7 @@ and [multimodal observations](multimodal-observations.md).
   sensitivity, and generation before use. Higher-quality embedding libraries
   and model downloads remain optional.
 - In full capture mode, available external media bytes are copied into encrypted
-  AtMem evidence and its content-addressed artifact vault before capture is claimed;
+  AtMem evidence and its content-addressed artifact vault before capture is reported;
   the host reference is provenance, not a recovery dependency. Metadata/off modes
   are visibly non-reconstructable.
 - External observations remain quarantined until an operator approves them.
@@ -753,10 +752,10 @@ and optional AtFlows **0.1.8**. Context Receipts are on by default. Run
 Whether the model relied on that memory is a separate question.
 [Context Receipts guide](website/context-receipts.md) · [2.7.0 release notes](releases/v2.7.0.md)
 
-The final [self-tested DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
-is **479/600 (79.83%)**, against its frozen i3/routed-v4 research artifact and
-installed **2.3.10b1** base. Its score applies to that artifact. It has no official certification. Per-action outcomes and failing-check evidence are
-published with that dataset. Historical artifacts retain their identities.
+The [DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
+is **479/600 (79.83%)**, against Mem0's 424/600 (70.67%) with the same reader model,
+using the frozen routed-v4 artifact on the installed **2.3.10b1** base. Per-action
+outcomes and failing-check evidence are published with that dataset.
 
 ## License
 

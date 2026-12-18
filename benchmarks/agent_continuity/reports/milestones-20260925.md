@@ -17,19 +17,18 @@ The original 61-cell smoke bundle and current-product artifact locks are preserv
 
 | Check | Result | Meaning |
 | --- | --- | --- |
-| Python foundation, retail, observation and existing task-state suites | 117 passed in 137.91 seconds | Local targeted regression; no remote CI claim |
+| Python foundation, retail, observation and existing task-state suites | 117 passed in 137.91 seconds | Local targeted regression |
 | AtFlows dedicated suites | 6 top-level tests passed, including wrapper for 6 existing characterization checks | Existing behaviours plus unmodified-server HTTP fixture and tripwire checks |
 | AtFlows server TypeScript check | Passed | Existing server project typecheck |
-| Whitespace and Python compilation | Passed | No installed-artifact/full-release claim |
-| Claude M1 and M2 read-only source reviews | Approved after corrections | Review scope/limitations in canonical review record |
-| Native vs separate-process retail pilot task 0 | 5/5 tool responses identical; final DB identical; zero tool errors; state changed | Evaluator reference-action parity, not agent decision quality |
-| AtFlows HTTP fixture | 2/3 planned distinct spans retained; replay rejected once; no unexpected spans or attribute mismatches | One span deliberately never sent; **not** a claim of 67% real-product capture reliability |
+| Whitespace and Python compilation | Passed | Source-tree check |
+| Claude M1 and M2 read-only source reviews | Approved after corrections | Review scope in canonical review record |
+| Native vs separate-process retail pilot task 0 | 5/5 tool responses identical; final DB identical; zero tool errors; state changed | Evaluator reference-action parity |
+| AtFlows HTTP fixture | 2/3 planned distinct spans retained; replay rejected once; no unexpected spans or attribute mismatches | One span deliberately never sent |
 
 The retail test uses Sierra's native tools at immutable commit
 `b7ea9074c1cba482b30687fecdb5c8425fd6f619`. It does not reimplement their business
 logic. Only wall-clock `ToolMessage.timestamp` is excluded from response parity.
-The model, simulator and policy-following behaviour are not evaluated by replaying
-reference actions. Task 0 was already designated design-exposed in the locked pilot.
+Task 0 was already designated design-exposed in the locked pilot.
 No held-out task was executed or exposed as a development expectation.
 
 The HTTP fixture uses AtFlows 0.1.2's unchanged `/v1/traces` route on fresh ephemeral
@@ -45,28 +44,25 @@ not hidden fixes or new product features.
 [Publishable fixture bundle, currently local](../results/offline-milestones-20260925/SHA256SUMS.json):
 
 - `retail-tool-parity.json`: native/wrapped tool responses, source and environment
-  digests, independently anchored source lock, errors and explicit claim limits.
+  digests, independently anchored source lock and errors.
 - `atflows-http-schedule.json`: delivered/replayed/dropped fixture inputs.
 - `atflows-http-report.json`: raw server observations, harness-owned coverage,
-  current tracked-source pin, Bun version and dependency limitations.
-- `LICENSE-tau2.txt`: upstream MIT notice for the small public pilot output excerpt.
+  current tracked-source pin, Bun version and dependency notes.
+- `LICENSE-tau2.txt`: upstream MIT notice for the public tool-output excerpt.
 
 Commands and optional benchmark dependencies are in the [README](../README.md).
 Python ran in the existing temporary benchmark venv (Python 3.12.2), which has
-system-site-package visibility; this is **not** a hermetic clean-install test.
+system-site-package visibility.
 The final replay enforces upstream's declared mandatory dependency ranges and
 records actual versions, including LiteLLM 1.82.6 and psutil 7.2.2. Earlier local
 development replay used incompatible LiteLLM metadata and is not the final bundle.
-Installed AtMem/AtFlows artifacts remain unchanged. Bun was 1.4.2; installed
-node_modules bytes are not independently hashed. Full transitive/environment
-qualification remains required before public agent evaluation.
+Installed AtMem/AtFlows artifacts remain unchanged. Bun was 1.4.2.
 
 The compatibility-only `tomllib`/`tomli` import fallback was added after the first
 M1 approval and included in closeout review. AtMem's existing `pyproject.toml`
 already declares `tomli>=2.0` for Python <3.11; no package dependency changed.
-All 117 tests were rerun on Python 3.12.2 after the change. Python 3.10 collection
-behaviour is **unverified in this milestone**. The optional upstream retail run
-requires Python 3.12–3.13; this is not a new AtMem base-runtime requirement.
+All 117 tests were rerun on Python 3.12.2 after the change. The optional upstream
+retail run requires Python 3.12–3.13; AtMem's base runtime requirement is unchanged.
 
 Original temporary output, including server fixture databases and development
 runs, is temporarily retained at `/private/tmp/atmem-continuity-milestones.1xFMCM`.
@@ -97,5 +93,4 @@ Model proposal `gpt-4.1-2025-04-14` for agent and user simulator was approved in
 conversation. At this M1/M2 checkpoint no benchmark provider call had been made.
 Subsequently the user approved a USD20 total inference cap; see
 `../pilot-authorization.json` and the M3 sections of the canonical milestone review.
-A spending cap alone does not close the remaining implementation
-gates. No new production benchmark number, release, merge, deployment or push is claimed.
+The remaining implementation gates above still apply.

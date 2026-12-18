@@ -7,8 +7,7 @@
 - Scope: FR-034–FR-037, adapter/core portions of SC-014/SC-016;
   T050a, T052a, T053 complete. T049, T050, T051, T052 retain pending real-host gates.
 - First captured UTC timestamp during verification: `2026-09-09T04:36:58Z`.
-  Earlier source-edit and per-command start timestamps were not captured; no
-  exact start time is claimed for those commands. Journal completed: `2026-09-09T04:45:22.360464+00:00`.
+  Earlier source-edit and per-command start timestamps were not captured. Journal completed: `2026-09-09T04:45:22.360464+00:00`.
 - Python 3.12.2, Node 26.5.0, pytest 9.1.1, TypeScript 5.6;
   AtMem/bridge 2.2.6, AtBot 0.1.0a6; Pydantic AI slim
   1.107.5, LangChain 1.3.11, LangGraph 1.2.7.
@@ -30,15 +29,15 @@ fixture must be rerun against this stricter configuration.
 Tool hooks retain context-supplied invocation IDs when event IDs are absent.
 The verifier matches requests and completions in both directions by invocation,
 turn, session, agent, workspace, subject, canonical tool name and event order.
-Reused IDs and unmatched completions cannot establish closure. Raw observations
+Reused IDs and unmatched completions do not close evidence. Raw observations
 remain intact; conflicts use the existing `conflicting_completions` report field.
 Missing completions stay `incomplete_evidence`; observed terminal errors can
 close evidence as `completed_with_tool_errors`.
 
 No HMAC profile, signed v1 payload, package version or persisted schema changed.
 Historical verification entries remain unchanged. This entry extends the
-historical synthetic Amendment A/B evidence recorded in Spec 003 tasks; it does
-not supersede the operator's independent results.
+Amendment A/B fixture evidence recorded in Spec 003 tasks, alongside the
+operator's independent results.
 
 ## Commands and results
 
@@ -67,8 +66,8 @@ not supersede the operator's independent results.
   `node test/delegated-journey.mjs` with `ATMEM_TEST_PYTHON` and
   `ATMEM_TEST_COMMAND` set to that venv: **passed**, UTC interval
   04:42:47.127613–04:42:50.499752. The bridge and AtMem were real packaged artifacts;
-  host events and provider decisions were synthetic. This does not establish
-  live OpenClaw/Claude CLI or Storizon compatibility.
+  host events and provider decisions were fixtures. Live OpenClaw/Claude CLI and
+  Storizon compatibility are separate gates.
 - Archive inspection: wheel verifier bytes match source; npm identity module
   matches compiled output and its manifest declares 2.2.6.
 - `python tools/check_spec_tasks.py`: **passed**, 25 features / 621 tasks;
@@ -114,5 +113,5 @@ path and that read/exec requests lacking completion observations correctly yield
 `incomplete_evidence`. No authenticated shared-channel fixture is available here.
 The installed 2026.9.1 CLI and 2026.9.3 declaration checks cannot substitute for
 a live 2026.8.1 run. T049–T052 remain incomplete until their real-host acceptance
-is performed; shared-channel identity and toolful lifecycle readiness remain
-separate unverified gates. No release was committed, tagged, pushed or published.
+is performed; shared-channel identity and toolful lifecycle readiness are
+separate gates. No release was committed, tagged, pushed or published.
