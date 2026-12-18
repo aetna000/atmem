@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import json
 from pathlib import Path
 import stat
@@ -10,6 +11,7 @@ except ModuleNotFoundError:  # Python 3.10
 
 import pytest
 
+from atmem.private_paths import private_path
 from atmem.control.atbot_service import (
     ATBOT_DISTRIBUTION,
     AtBotServiceManager,
@@ -149,7 +151,8 @@ def test_user_cli_profile_configures_private_argv_and_explicit_egress(tmp_path):
     assert result["config"]["providers"][0]["command"] == ["trusted-wrapper"]
     assert result["config"]["providers"][0]["egress_class"] == "local"
     assert result["config"]["remote_egress_allowed"] is False
-    assert not manager.config_path.stat().st_mode & 0o077
+    # POSIX mode bits, or the owner-only protected DACL on Windows.
+    assert not manager.config_path.stat().st_mode & 0o077 if os.name != 'nt' else private_path(manager.config_path)
     with pytest.raises(ValueError, match="argv"):
         manager.configure(profile="user-cli", command="echo {}", force=True)
     assert json.loads(manager.config_path.read_text())["providers"][0]["command"] == ["trusted-wrapper"]

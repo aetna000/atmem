@@ -118,7 +118,7 @@ def main():
         old['verified_batches'].append({'path': remote, 'commit': result.oid, 'sha256': digest, 'size_bytes': count})
         pending = state_path.with_name('archive-index-' + uuid.uuid4().hex + '.pending')
         fd = os.open(pending, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        with os.fdopen(fd, 'w') as output:
+        with os.fdopen(fd, 'w', encoding='utf-8') as output:
             json.dump(old, output)
             output.flush()
             os.fsync(output.fileno())

@@ -24,7 +24,7 @@ def observed_shutdown(self):
                   'drain': self.shutdown_drain_state, 'providers': providers}
         path = Path(os.environ['ATMEM_BENCH_WITNESS'])
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, 'w') as output:
+        with os.fdopen(fd, 'w', encoding='utf-8') as output:
             json.dump(record, output)
             output.write('\n')
             output.flush()
@@ -61,7 +61,7 @@ def _observe_hook(name, **kwargs):
         path = Path(os.environ['ATMEM_BENCH_WITNESS']).with_name('api-witness.jsonl')
         with _lock:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-            with os.fdopen(fd, 'w') as output:
+            with os.fdopen(fd, 'w', encoding='utf-8') as output:
                 output.write(json.dumps(record, allow_nan=False) + '\n')
                 output.flush()
                 os.fsync(output.fileno())
