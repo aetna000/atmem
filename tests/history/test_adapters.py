@@ -131,3 +131,19 @@ def test_turn_and_session_shapes_are_the_fixed_interface():
     assert turn.tool_name is None and turn.src_offset is None and turn.src_len is None
     info = SessionInfo("api", "s", None, None, None, None)
     assert info.parent_native_session is None
+
+
+def test_format_probe_prints_structure_never_content():
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parents[2] / "scripts" / "history_format_probe.py"
+    for host, root in (("claude", CLAUDE_FIXTURE), ("codex", CODEX_FIXTURE)):
+        out = subprocess.run([sys.executable, str(script), host, "--root", str(root)], capture_output=True,
+                             text=True, check=True).stdout
+        assert "[types]" in out and "[keys]" in out
+        for private in ("falcon", "E4211", "orca", "/home/dev", CLAUDE_SESSION, CODEX_SESSION, "2026-12"):
+            assert private not in out
+    claude = subprocess.run([sys.executable, str(script), "claude", "--root", str(CLAUDE_FIXTURE)],
+                            capture_output=True, text=True, check=True).stdout
+    assert "system/compact_boundary" in claude and "user/user:tool_result" in claude
