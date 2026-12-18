@@ -938,3 +938,11 @@ def test_cli_core_help_lists_init_dashboard_and_list(monkeypatch, capsys) -> Non
     output = capsys.readouterr().out
     for command in ("init", "dashboard", "list", "remember", "recall"):
         assert re.search(rf"^\s+{command}\s", output, re.M), command
+
+
+def test_core_tool_set_lists_core_but_keeps_every_tool_callable(memory) -> None:
+    server = MCPServer(memory, default_subject="alex", tool_set="core")
+    listed = {tool["name"] for tool in server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]}
+    assert "memory_observe" not in listed and "memory_graph_status" not in listed
+    error, _ = _call(server, "memory_graph_status", {})
+    assert not error

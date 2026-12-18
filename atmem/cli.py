@@ -1784,7 +1784,7 @@ or input errors.""",
     mcp_parser.add_argument("--retain-query-text", action="store_true")
     mcp_parser.add_argument(
         "--tools", choices=("core", "all"), default="core",
-        help="core: memory, trace, receipts and access (default); all: also graph, persona, episode and capture tools",
+        help="Tools listed to agents. core: memory, trace, receipts and access (default); all: also graph, persona, episode and capture tools. Every tool stays callable by name.",
     )
 
     control_parser = subparsers.add_parser(

@@ -243,7 +243,9 @@ class MCPServer:
             "delete_memory": self._tool_delete_memory,
             "get_profile": self._tool_get_profile,
         }
-        handler = handlers.get(name) if self._tool_enabled(name) else None
+        # `tool_set` narrows what agents are shown; integrations (e.g. the
+        # OpenClaw bridge) may still call any tool by name.
+        handler = handlers.get(name)
         if handler is None:
             return _error(request_id, -32602, f"unknown tool: {name}")
         from atmem.memory import _rendered_records
