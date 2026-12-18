@@ -42,6 +42,17 @@ _SESSION_PROPERTIES = {
 }
 
 
+
+# The default `atmem mcp` tool set: memory, poisoned-memory investigation and
+# access control. `--tools all` adds graph, persona, episode and capture tools.
+CORE_TOOLS = frozenset({
+    "memory_remember", "memory_recall", "memory_list", "memory_get_record",
+    "memory_get_source", "memory_forget", "memory_audit", "memory_verify",
+    "memory_capabilities", "receipts_status", "trace", "governance_workspace",
+    # Host turn-staging hooks used by integrations; not listed in tools/list.
+    "memory_stage_user_message", "memory_clear_user_message",
+})
+
 class MCPServer:
     def __init__(
         self,
@@ -49,8 +60,13 @@ class MCPServer:
         *,
         default_subject: str = "default",
         checkpoints_path: str | None = None,
+        tool_set: str = "all",
     ) -> None:
         from atmem.receipts.gateway import Recorder
+
+        if tool_set not in {"core", "all"}:
+            raise ValueError("tool_set must be 'core' or 'all'")
+        self.tool_set = tool_set
 
         self.recorder = Recorder()
         self.memory = memory
@@ -136,7 +152,9 @@ class MCPServer:
             if method == "ping":
                 return _result(request_id, {})
             if method == "tools/list":
-                return _result(request_id, {"tools": self._tool_definitions()})
+                return _result(request_id, {"tools": [
+                    tool for tool in self._tool_definitions() if self._tool_enabled(tool["name"])
+                ]})
             if method == "tools/call":
                 params = message.get("params") or {}
                 return self._call_tool(
@@ -150,6 +168,9 @@ class MCPServer:
             return _error(request_id, -32603, str(exc))
 
     # ----------------------------------------------------------------- tools
+
+    def _tool_enabled(self, name: str) -> bool:
+        return getattr(self, "tool_set", "all") == "all" or name in CORE_TOOLS
 
     def _call_tool(
         self, request_id: Any, name: str, arguments: dict[str, Any]
@@ -183,7 +204,7 @@ class MCPServer:
             "memory_graph_history": self._tool_graph_history,
             "memory_log_action": self._tool_log_action,
         }
-        handler = handlers.get(name)
+        handler = handlers.get(name) if self._tool_enabled(name) else None
         if handler is None:
             return _error(request_id, -32602, f"unknown tool: {name}")
         from atmem.memory import _rendered_records

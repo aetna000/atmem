@@ -1746,6 +1746,10 @@ or input errors.""",
         help="Default checkpoint JSONL for the memory_verify tool",
     )
     mcp_parser.add_argument("--retain-query-text", action="store_true")
+    mcp_parser.add_argument(
+        "--tools", choices=("core", "all"), default="core",
+        help="core: memory, trace, receipts and access (default); all: also graph, persona, episode and capture tools",
+    )
 
     control_parser = subparsers.add_parser(
         "control", help="Manage host-neutral shadowing, activation, evidence, and adapters"
@@ -2379,6 +2383,7 @@ or input errors.""",
             memory,
             default_subject=args.subject,
             checkpoints_path=args.checkpoints,
+            tool_set=args.tools,
         ).serve()
         return
 
@@ -5117,9 +5122,11 @@ def _run_identity_init(args: argparse.Namespace) -> None:
         return
     print("\nLocal dashboards")
     print(f"  AtMem              {daemon.get('url') if daemon.get('running') else 'not running'}")
-    print(f"  AtFlows            {flows.get('dashboard_url') if flows.get('running') else 'not running'}")
-    print(f"  AtFlows proxy      {flows.get('proxy_url') if flows.get('running') else 'not running'}")
-    print(f"  AtBot              {'safe fallback (model assistance off)' if bot.get('fallback_selected') else 'ready' if bot.get('available') else 'safe fallback (model-assisted features not configured)'}")
+    if flows.get("requested"):
+        print(f"  AtFlows            {flows.get('dashboard_url') if flows.get('running') else 'not running'}")
+        print(f"  AtFlows proxy      {flows.get('proxy_url') if flows.get('running') else 'not running'}")
+    if bot.get("installed") or bot.get("running"):
+        print(f"  AtBot              {'safe fallback (model assistance off)' if bot.get('fallback_selected') else 'ready' if bot.get('available') else 'safe fallback (model-assisted features not configured)'}")
     for error in service_errors:
         print(f"  ACTION             {error}")
     if flows.get("warning"):
