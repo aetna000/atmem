@@ -175,7 +175,8 @@ class Mem0CompatibleAPI:
         with lexical scoring alone only rows with no overlap at all are dropped,
         so no weak but true hit is lost.
         Pass ``threshold=`` to choose a floor yourself, or ``None`` for none.
-        Results keep AtMem's fused ranking order. ``rerank`` is accepted for
+        With a learned model, results are ordered by that relevance; with
+        lexical scoring alone, by AtMem's fused ranking. ``rerank`` is accepted for
         compatibility: AtMem's ranking already fuses every available signal.
         """
         del rerank
@@ -184,12 +185,14 @@ class Mem0CompatibleAPI:
         relevance: dict[str, float] = {}
         candidates: list[tuple[float, float, dict[str, Any]]] = []
         explicit = threshold is not _DEFAULT
+        learned = False
         for subject_id in self._mem0_subjects(merged):
             # The default floor only means something on a calibrated, learned
             # similarity. On lexical coverage alone true hits score low, so a
             # floor would silently drop them; then nothing is dropped.
-            floor = threshold if explicit else (
-                DEFAULT_SEARCH_THRESHOLD if self._learned_semantic_active(subject_id) else _ANY_SIGNAL)
+            active = self._learned_semantic_active(subject_id)
+            learned = learned or active
+            floor = threshold if explicit else (DEFAULT_SEARCH_THRESHOLD if active else _ANY_SIGNAL)
             rows = self.recall(
                 subject_id,
                 query,
@@ -208,10 +211,14 @@ class Mem0CompatibleAPI:
                 elif floor is not None and score < float(floor):
                     continue
                 candidates.append((score, float(row.get("score") or 0.0), row))
-        # Keep AtMem's fused ranking (lexical + semantic + paraphrase + intent):
-        # re-sorting by the single relevance channel lost recall. Relevance
-        # stays as the reported score and breaks ties.
-        candidates.sort(key=lambda entry: (-entry[1], -entry[0], str(entry[2]["id"])))
+        # Measured on LongMemEval (benchmarks/recall_parity): with a learned
+        # embedding model the relevance channel (semantic similarity, or
+        # paraphrase coverage when higher) ranks best; with lexical scoring
+        # alone AtMem's fused ranking does. Each breaks ties with the other.
+        if learned:
+            candidates.sort(key=lambda entry: (-entry[0], -entry[1], str(entry[2]["id"])))
+        else:
+            candidates.sort(key=lambda entry: (-entry[1], -entry[0], str(entry[2]["id"])))
         results = []
         for score, _rank_score, row in candidates[:top]:
             item = _item(row)
