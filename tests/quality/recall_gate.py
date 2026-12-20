@@ -7,9 +7,9 @@ Every release must keep recall at or above the locked baseline in
 
 Modes:
   lexical   no learned embeddings (``ATMEM_EMBEDDER=hashing``); always runs.
-  semantic  learned embeddings: the install default when a learned model is
-            available, or Ollama ``nomic-embed-text`` when
-            ``ATMEM_QUALITY_SEMANTIC=ollama``. Release runs set
+  semantic  learned embeddings: the built-in nomic-embed-text model
+            (``ATMEM_QUALITY_SEMANTIC=onnx``, the default install) or Ollama
+            ``nomic-embed-text`` (``ATMEM_QUALITY_SEMANTIC=ollama``). Release runs set
             ``ATMEM_QUALITY_SEMANTIC`` so this mode is never skipped there.
 
 Run by hand: ``python -m tests.quality.recall_gate --mode lexical --write``
@@ -81,10 +81,15 @@ def evaluate(mode: str, *, work: Path | None = None, limit: int | None = None) -
     """Recall metrics per API for ``mode`` ('lexical' or 'semantic')."""
     from atmem import Memory
 
-    provider = os.environ.get("ATMEM_QUALITY_SEMANTIC", "default") if mode == "semantic" else None
+    provider = os.environ.get("ATMEM_QUALITY_SEMANTIC", "onnx") if mode == "semantic" else None
+    if provider in {"1", "default", "true", "yes"}:
+        provider = "onnx"
     previous = os.environ.get("ATMEM_EMBEDDER")
     if mode == "lexical":
         os.environ["ATMEM_EMBEDDER"] = "hashing"
+    elif provider == "onnx":
+        # The built-in model (download it first: `atmem semantic download`).
+        os.environ["ATMEM_EMBEDDER"] = "onnx"
     totals = {api: {"r_any@5": 0.0, "r_all@5": 0.0, "mrr@10": 0.0} for api in APIS}
     epochs: set[str] = set()
     items = questions()[:limit] if limit else questions()
@@ -124,7 +129,7 @@ def evaluate(mode: str, *, work: Path | None = None, limit: int | None = None) -
                     for key, value in _score(_sessions(hits, id_to_session), task["evidence_sessions"]).items():
                         totals[api][key] += value
     finally:
-        if mode == "lexical":
+        if mode == "lexical" or provider == "onnx":
             if previous is None:
                 os.environ.pop("ATMEM_EMBEDDER", None)
             else:
