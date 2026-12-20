@@ -23,7 +23,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,8 @@ from benchmarks.session_history.metrics import ranked_sessions, score_question
 from benchmarks.session_history.systems.atmem import AtMemConfig, AtMemSystem
 from benchmarks.session_history.systems.base import SessionSearchSystem
 from benchmarks.session_history.systems.cocomem import CocomemSystem
+
+UTC = timezone.utc  # datetime.UTC needs Python 3.11; AtMem supports 3.10
 
 VARIANTS = {
     "question": lambda q: q,  # the question text, unchanged

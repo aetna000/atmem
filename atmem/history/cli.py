@@ -21,7 +21,8 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="history_command", required=True)
 
     def common(command: argparse.ArgumentParser, *, json_flag: bool = True) -> argparse.ArgumentParser:
-        command.add_argument("--db", default=default_db, help="Memory database used for receipts and facts")
+        # Resolved when the command runs (ATMEM_DB or AtMem Home), not when the parser is built.
+        command.add_argument("--db", default=None, help="Memory database used for receipts and facts")
         if json_flag:
             command.add_argument("--json", action="store_true")
         return command
@@ -96,7 +97,9 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
 def _memory(args: argparse.Namespace) -> Any:
     from atmem.memory import Memory
 
-    return Memory(args.db, auto_vectors=False)
+    from atmem.memory import default_database_path
+
+    return Memory(args.db or str(default_database_path()), auto_vectors=False)
 
 
 def _service(args: argparse.Namespace, memory: Any) -> Any:

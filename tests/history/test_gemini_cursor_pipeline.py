@@ -20,6 +20,7 @@ def home(tmp_path, monkeypatch):
         monkeypatch.setenv(var, str(user))
     monkeypatch.setenv("APPDATA", str(user / "AppData" / "Roaming"))
     monkeypatch.delenv("GEMINI_CLI_HOME", raising=False)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)  # CI runners set it; Cursor reads it on Linux
     monkeypatch.setenv("ATMEM_HOME", str(tmp_path / "atmem-home"))
     return user
 

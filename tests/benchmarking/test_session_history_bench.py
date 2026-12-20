@@ -213,7 +213,8 @@ def test_session_ids_are_cocomem_compatible() -> None:
 def test_convert_is_idempotent_and_check_catches_tampering(converted: Any) -> None:
     item, paths, key = converted
     assert convert(item, paths) == key
-    f = next(paths.project_dir.glob("*.jsonl"))
+    # Directory order differs by platform: tamper with the file that holds the words.
+    f = next(p for p in sorted(paths.project_dir.glob("*.jsonl")) if "beagle" in p.read_text() or "Business" in p.read_text())
     f.write_text(f.read_text().replace("beagle", "poodle").replace("Business", "Law"))
     assert check(item, paths)
 

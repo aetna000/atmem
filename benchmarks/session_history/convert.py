@@ -29,7 +29,7 @@ import argparse
 import json
 import shutil
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from benchmarks.session_history.common import (
@@ -42,6 +42,8 @@ from benchmarks.session_history.common import (
     select_questions,
     write_json,
 )
+
+UTC = timezone.utc  # datetime.UTC needs Python 3.11; AtMem supports 3.10
 
 CONVERTER_VERSION = 1
 # A fixed namespace (cocomem's), so a question always gets the same session ids in both

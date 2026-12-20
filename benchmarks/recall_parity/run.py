@@ -24,11 +24,13 @@ import subprocess
 import sys
 import time
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from benchmarks.session_history import common
+
+UTC = timezone.utc  # datetime.UTC needs Python 3.11; AtMem supports 3.10
 
 HERE = Path(__file__).resolve().parent
 WORKER = HERE / "worker.py"
