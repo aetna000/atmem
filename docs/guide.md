@@ -671,7 +671,7 @@ and [multimodal observations](multimodal-observations.md).
 
 ## Session history
 
-`atmem history` lets Claude Code, Codex, Gemini CLI, GitHub Copilot (CLI and
+`atmem history` lets Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot (CLI and
 VS Code Copilot Chat) and Cursor search their past sessions.
 `atmem init` asks per host before reading anything (`--history yes|no` answers
 without prompts); `atmem history enable <host>`, `sync`, `search`,

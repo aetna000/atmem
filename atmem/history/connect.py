@@ -15,6 +15,11 @@
     adds the ``atmem`` MCP server and SessionStart brief hooks to Gemini CLI's
     ``settings.json`` and a marked section to ``~/.gemini/GEMINI.md``.
 
+``atmem history connect antigravity --apply``
+    adds the ``atmem`` MCP server to ``~/.gemini/config/mcp_config.json``, a
+    SessionStart brief hook to ``~/.gemini/config/hooks.json`` and a rule file
+    ``~/.gemini/config/rules/atmem-history.md`` (Antigravity CLI, app and IDE).
+
 ``atmem history connect copilot --apply``
     adds the ``atmem`` MCP server to GitHub Copilot CLI's ``mcp-config.json``,
     a sessionStart brief hook in ``~/.copilot/hooks/atmem-history.json`` and a
@@ -63,6 +68,7 @@ from .config import HistoryConfig, history_dir
 HOOK_MARK = "history brief"
 CONNECT_NOTES = {"claude": " and a session-start brief", "codex": " and a note in AGENTS.md",
                  "gemini": ", a session-start brief and a note in GEMINI.md",
+                 "antigravity": ", a session-start brief and a rule file",
                  "copilot": ", a session-start brief and a note in copilot-instructions.md",
                  "vscode": " and an instructions file for Copilot Chat", "cursor": ""}
 COPILOT_HOOK_FILE = "atmem-history.json"
@@ -119,6 +125,14 @@ def gemini_dir() -> Path:
 
     configured = os.environ.get("GEMINI_CLI_HOME")
     return (Path(configured).expanduser() if configured else user_home()) / ".gemini"
+
+
+def antigravity_config_dir() -> Path:
+    """Antigravity's machine-wide customization root (CLI, 2.0 app and IDE share it)."""
+    from atmem.home.layout import user_home
+
+    configured = os.environ.get("GEMINI_CLI_HOME")
+    return (Path(configured).expanduser() if configured else user_home()) / ".gemini" / "config"
 
 
 def copilot_dir() -> Path:
@@ -348,6 +362,31 @@ def unplan_gemini_settings(current: bytes) -> bytes:
     return _dump_json(value)
 
 
+ANTIGRAVITY_HOOK = "atmem-history"
+
+
+def plan_antigravity_hooks(previous: bytes | None) -> bytes:
+    """Add one named hook to Antigravity's hooks.json (top-level keys are hook names)."""
+    value = _load_json_object(previous, "Antigravity hooks.json")
+    if ANTIGRAVITY_HOOK in value:
+        return previous or b""
+    command = shell_command(atmem_argv("history", "brief", "--host", "antigravity", "--format", "antigravity-hook",
+                                       "--sync", "2"))
+    value[ANTIGRAVITY_HOOK] = {"SessionStart": [{"type": "command", "command": command, "timeout": 15}]}
+    return _dump_json(value)
+
+
+def unplan_antigravity_hooks(current: bytes) -> bytes:
+    value = json.loads(current) if current.strip() else {}
+    if isinstance(value, dict) and HOOK_MARK in json.dumps(value.get(ANTIGRAVITY_HOOK, {})):
+        value.pop(ANTIGRAVITY_HOOK)
+    return _dump_json(value)
+
+
+def plan_antigravity_rule(previous: bytes | None) -> bytes:
+    return ("---\ndescription: AtMem session history\n---\n" + AGENTS_TEXT).encode()
+
+
 def plan_copilot_hook(previous: bytes | None) -> bytes:
     """AtMem's own hook file for Copilot CLI (PascalCase event: Claude-style snake_case input)."""
     argv = atmem_argv("history", "brief", "--host", "copilot", "--format", "copilot-hook", "--sync", "2")
@@ -404,6 +443,15 @@ def _targets(host: str) -> list[tuple[str, FileAdapter, Callable[[bytes], bytes 
         return [("settings", FileAdapter("gemini", base / "settings.json", plan_gemini_settings, HOOK_MARK),
                  unplan_gemini_settings),
                 ("context", FileAdapter("gemini", base / "GEMINI.md", plan_agents, AGENTS_START), unplan_agents)]
+    if host == "antigravity":
+        base = antigravity_config_dir()
+        return [("mcp", FileAdapter("antigravity", base / "mcp_config.json",
+                                    _plan_mcp_servers("mcpServers", "Antigravity mcp_config.json"), '"atmem"'),
+                 _unplan_mcp_servers("mcpServers")),
+                ("hooks", FileAdapter("antigravity", base / "hooks.json", plan_antigravity_hooks, HOOK_MARK),
+                 unplan_antigravity_hooks),
+                ("rule", FileAdapter("antigravity", base / "rules" / "atmem-history.md", plan_antigravity_rule,
+                                     AGENTS_START), _remove_file)]
     if host == "copilot":
         base = copilot_dir()
         return [("mcp", FileAdapter("copilot", base / "mcp-config.json",

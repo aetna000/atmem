@@ -1,0 +1,23 @@
+{
+ "conversations": {
+  "1a2b3c4d-0000-4000-8000-00000000000a": {
+   "is_internal": false,
+   "last_modified_time": "2026-12-03T11:08:00Z",
+   "summary": {
+    "ID": "1a2b3c4d-0000-4000-8000-00000000000a",
+    "Title": "Fix heron arm64 build error H7302",
+    "WorkspaceURIs": [
+     "file:///home/dev/projects/heron"
+    ],
+    "NumSteps": 12,
+    "UpdatedAt": "2026-12-03T11:08:00Z",
+    "AgentName": "",
+    "Preview": "Why does the heron build fail"
+   }
+  },
+  "2b3c4d5e-0000-4000-8000-00000000000b": {
+   "is_internal": true,
+   "last_modified_time": "2026-12-03T11:21:00Z"
+  }
+ }
+}

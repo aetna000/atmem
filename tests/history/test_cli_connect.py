@@ -297,3 +297,32 @@ def test_brief_hook_formats(fmt, expected):
     from atmem.history.brief import render
 
     assert json.loads(render("hi", fmt)) == expected and render("", fmt) == ""
+
+
+def test_connect_antigravity_apply_and_restore(agent_homes, monkeypatch, capsys):
+    base = connect.antigravity_config_dir()
+    base.mkdir(parents=True)
+    hooks, mcp = base / "hooks.json", base / "mcp_config.json"
+    original_hooks = json.dumps({"mine": {"Stop": [{"type": "command", "command": "echo mine"}]}}).encode()
+    hooks.write_bytes(original_hooks)
+    mcp.write_bytes(b"")  # agy creates it empty
+    code, out, _ = run(monkeypatch, capsys, "history", "connect", "antigravity", "--apply")
+    assert code == 0, out
+    server = json.loads(mcp.read_text())["mcpServers"]["atmem"]
+    assert server["command"] == sys.executable and server["args"][-1] == "mcp"
+    value = json.loads(hooks.read_text())
+    assert value["mine"]["Stop"]
+    entry = value["atmem-history"]["SessionStart"][0]
+    assert "--format antigravity-hook" in entry["command"] and entry["timeout"] == 15
+    assert "search_history" in (base / "rules" / "atmem-history.md").read_text()
+    connect.apply("antigravity")
+    assert list(json.loads(hooks.read_text())) == ["mine", "atmem-history"]
+    code, _, _ = run(monkeypatch, capsys, "history", "connect", "antigravity", "--restore")
+    assert code == 0 and hooks.read_bytes() == original_hooks and mcp.read_bytes() == b""
+    assert not (base / "rules" / "atmem-history.md").exists()
+
+
+def test_antigravity_brief_reads_conversation_id(hist, monkeypatch, capsys):
+    from atmem.history.brief import render
+
+    assert json.loads(render("hi", "antigravity-hook")) == {"injectSteps": [{"systemMessage": {"systemMessage": "hi"}}]}

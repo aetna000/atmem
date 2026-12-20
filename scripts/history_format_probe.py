@@ -1,10 +1,12 @@
 """Print the record structure of local agent session files, never their content.
 
-Usage: python scripts/history_format_probe.py [claude|codex|copilot|vscode] [--root PATH]
+Usage: python scripts/history_format_probe.py [claude|codex|copilot|vscode|antigravity] [--root PATH]
 
 Only record types, key names, content block types and their counts are
 printed, so the output is safe to share when a host changes its file format.
-No text, path, id, timestamp or value from the files is shown.
+No text, path, id, timestamp or value from the files is shown (the antigravity probe
+also prints its fixed upper-case enum fields, ``source`` and ``status``, and the
+upper-case wrapper tag names such as ``USER_REQUEST``).
 """
 
 from __future__ import annotations
@@ -236,9 +238,117 @@ def probe_vscode(root: Path) -> dict[str, Counter]:
     return counts
 
 
+_ENUM_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,40}$")
+_TAG_RE = re.compile(r"</?([A-Z][A-Z0-9_]{2,40})>")
+
+
+def probe_antigravity(root: Path) -> dict[str, Counter]:
+    """Google Antigravity: ``<root>/{antigravity-cli,antigravity,antigravity-ide}/brain/<id>/.system_generated``."""
+    import sqlite3
+
+    counts: dict[str, Counter] = {"files": Counter(), "types": Counter(), "keys": Counter(), "enums": Counter(),
+                                  "tool_calls": Counter(), "tags": Counter(), "metadata": Counter(),
+                                  "bad_lines": Counter()}
+
+    def name_shape(name: str) -> str:
+        return re.sub(r"\d+", "<n>", _UUID_RE.sub("<id>", name))
+
+    for product in ("antigravity-cli", "antigravity", "antigravity-ide"):
+        base = root / product
+        brain = base / "brain"
+        for conversation in sorted(brain.iterdir()) if brain.is_dir() else []:
+            generated = conversation / ".system_generated"
+            if not generated.is_dir():
+                counts["files"][f"{product}/<no .system_generated>"] += 1
+                continue
+            for directory, _, files in os.walk(generated):
+                relative = Path(directory).relative_to(generated).as_posix()
+                if relative.startswith("logs/chunks") or relative.startswith("logs/media") or \
+                        relative.startswith("steps/"):
+                    relative = "/".join(relative.split("/")[:2])
+                for name in files:
+                    counts["files"][f"{product}/{name_shape(relative)}/{name_shape(name)}"] += 1
+            for name in ("transcript_full.jsonl", "transcript.jsonl"):
+                path = generated / "logs" / name
+                if not path.is_file():
+                    continue
+                with path.open("rb") as stream:
+                    for raw in stream:
+                        try:
+                            row = json.loads(raw)
+                        except ValueError:
+                            counts["bad_lines"]["unparsed"] += 1
+                            continue
+                        if not isinstance(row, dict):
+                            counts["bad_lines"]["not_object"] += 1
+                            continue
+                        kind = str(row.get("type"))
+                        counts["types"][f"{name}:{kind}"] += 1
+                        for key, value in row.items():
+                            counts["keys"][f"{kind}.{key}:{_shape(value)}"] += 1
+                            if key in ("source", "status") and isinstance(value, str) and _ENUM_RE.match(value):
+                                counts["enums"][f"{kind}.{key}={value}"] += 1
+                        for call in row.get("tool_calls") or []:
+                            if isinstance(call, dict):
+                                args = call.get("args")
+                                arg_keys = ",".join(sorted(args)) if isinstance(args, dict) else _shape(args)
+                                counts["tool_calls"][f"keys={','.join(sorted(call))} args={arg_keys}"] += 1
+                        content = row.get("content")
+                        if isinstance(content, str):
+                            for tag in set(_TAG_RE.findall(content)):
+                                counts["tags"][f"{kind}:{tag}"] += 1
+            for path in (generated / "subagents").glob("*.json") if (generated / "subagents").is_dir() else []:
+                try:
+                    data = json.loads(path.read_bytes())
+                except ValueError:
+                    counts["bad_lines"]["subagent_unparsed"] += 1
+                    continue
+                for key, value in data.items() if isinstance(data, dict) else []:
+                    counts["metadata"][f"{product}/subagents.{key}:{_shape(value)}"] += 1
+        meta = base / "cache" / "conversation_metadata.json"
+        if meta.is_file():
+            try:
+                conversations = json.loads(meta.read_bytes()).get("conversations") or {}
+            except (ValueError, AttributeError):
+                conversations = {}
+                counts["bad_lines"]["metadata_unparsed"] += 1
+            for value in conversations.values() if isinstance(conversations, dict) else []:
+                for key, item in value.items() if isinstance(value, dict) else []:
+                    counts["metadata"][f"{product}/conversation_metadata.{key}:{_shape(item)}"] += 1
+                summary = value.get("summary") if isinstance(value, dict) else None
+                for key, item in summary.items() if isinstance(summary, dict) else []:
+                    counts["metadata"][f"{product}/conversation_metadata.summary.{key}:{_shape(item)}"] += 1
+        history = base / "history.jsonl"
+        if history.is_file():
+            with history.open("rb") as stream:
+                for raw in stream:
+                    try:
+                        row = json.loads(raw)
+                    except ValueError:
+                        counts["bad_lines"]["history_unparsed"] += 1
+                        continue
+                    for key, value in row.items() if isinstance(row, dict) else []:
+                        counts["metadata"][f"{product}/history.{key}:{_shape(value)}"] += 1
+        database = base / "conversation_summaries.db"
+        if database.is_file():
+            try:
+                db = sqlite3.connect(database.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.5)
+                try:
+                    columns = [row[1] for row in db.execute("PRAGMA table_info(conversation_summaries)")]
+                    rows = db.execute("SELECT COUNT(*) FROM conversation_summaries").fetchone()[0]
+                finally:
+                    db.close()
+                counts["metadata"][f"{product}/conversation_summaries.rows"] += rows
+                for column in columns:
+                    counts["metadata"][f"{product}/conversation_summaries.{column}"] += 1
+            except sqlite3.Error:
+                counts["bad_lines"]["summaries_unreadable"] += 1
+    return counts
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("host", choices=("claude", "codex", "copilot", "vscode"))
+    parser.add_argument("host", choices=("claude", "codex", "copilot", "vscode", "antigravity"))
     parser.add_argument("--root", help="Override the host directory")
     args = parser.parse_args(argv)
     home = Path.home()
@@ -248,6 +358,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.host == "codex":
         root = Path(args.root or os.environ.get("CODEX_HOME") or home / ".codex")
         counts = probe_codex(root)
+    elif args.host == "antigravity":
+        base = Path(os.environ.get("GEMINI_CLI_HOME") or home)
+        counts = probe_antigravity(Path(args.root) if args.root else base / ".gemini")
     elif args.host == "vscode":
         if args.root:
             root = Path(args.root)

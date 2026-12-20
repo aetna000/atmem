@@ -12,7 +12,7 @@ from typing import Any
 from .config import BRIEF_TAG
 
 MAX_SESSIONS = 3
-FORMATS = ("claude-hook", "codex-hook", "gemini-hook", "copilot-hook", "text")
+FORMATS = ("claude-hook", "codex-hook", "gemini-hook", "antigravity-hook", "copilot-hook", "text")
 
 
 def _wrap(text: str) -> str:
@@ -56,6 +56,8 @@ def render(text: str, fmt: str) -> str:
         raise ValueError("format must be one of " + ", ".join(FORMATS))
     if not text:
         return ""
+    if fmt == "antigravity-hook":  # parsed strictly with protojson: only known keys
+        return json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]})
     if fmt == "copilot-hook":  # Copilot CLI reads a top-level additionalContext from sessionStart hooks
         return json.dumps({"additionalContext": text})
     # Claude Code, Codex and Gemini CLI share this SessionStart shape.

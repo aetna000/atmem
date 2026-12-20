@@ -1,8 +1,8 @@
 # Session history
 
 Your coding agents already keep a record of every session: Claude Code, Codex,
-Gemini CLI, GitHub Copilot (the CLI and Copilot Chat in VS Code) and Cursor
-all write one to disk. AtMem turns
+Gemini CLI, Antigravity, GitHub Copilot (the CLI and Copilot Chat in VS Code)
+and Cursor all write one to disk. AtMem turns
 those records into something your agents can search, so a new session can find
 what an earlier one did: the error you hit last Tuesday, the command that fixed
 it, the decision you made and why.
@@ -29,7 +29,7 @@ pip install --upgrade atmem
 atmem init
 ```
 
-`atmem init` looks for Claude Code, Codex, Gemini CLI, Copilot CLI, VS Code
+`atmem init` looks for Claude Code, Codex, Gemini CLI, Antigravity, Copilot CLI, VS Code
 Copilot Chat and Cursor, shows how many sessions each has,
 and asks before reading anything:
 
@@ -49,9 +49,9 @@ atmem init --history no       # leave session history off
 Or turn hosts on one at a time:
 
 ```bash
-atmem history enable claude codex gemini copilot vscode cursor
+atmem history enable claude codex gemini antigravity copilot vscode cursor
 atmem history sync              # index now (atmem mcp also does this in the background)
-atmem history connect claude --apply     # or codex, gemini, copilot, vscode, cursor
+atmem history connect claude --apply     # or codex, gemini, antigravity, copilot, vscode, cursor
 ```
 
 Nothing is indexed for a host until you say yes to it. AtMem opens the session
@@ -83,6 +83,14 @@ ships the MCP server, the same hooks and a `search-history` skill.
   to `~/.gemini/settings.json`, so Gemini gets the same short note at the
   start of a session;
 - adds a marked section to `~/.gemini/GEMINI.md`.
+
+**Antigravity** (`atmem history connect antigravity --apply`), for the `agy`
+CLI, the Antigravity app and the IDE:
+
+- adds the `atmem` MCP server to `~/.gemini/config/mcp_config.json`;
+- adds a SessionStart hook to `~/.gemini/config/hooks.json` that gives the
+  agent the short note when a conversation starts;
+- adds the rule file `~/.gemini/config/rules/atmem-history.md`.
 
 **GitHub Copilot CLI** (`atmem history connect copilot --apply`):
 
@@ -291,6 +299,7 @@ counts, nothing else.
 | Claude Code | `~/.claude/projects/*/*.jsonl`, including subagent transcripts (or `$CLAUDE_CONFIG_DIR`) |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl` and `~/.codex/archived_sessions` (or `$CODEX_HOME`) |
 | Gemini CLI | `~/.gemini/tmp/<project>/chats` (or `$GEMINI_CLI_HOME`) |
+| Antigravity | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl` (also the app and IDE folders) |
 | GitHub Copilot CLI | `~/.copilot/session-state/<session>/events.jsonl` (or `$COPILOT_HOME`) |
 | VS Code Copilot Chat | `chatSessions` in VS Code's `workspaceStorage`, opened read-only |
 | Cursor | Cursor's `state.vscdb`, opened read-only |

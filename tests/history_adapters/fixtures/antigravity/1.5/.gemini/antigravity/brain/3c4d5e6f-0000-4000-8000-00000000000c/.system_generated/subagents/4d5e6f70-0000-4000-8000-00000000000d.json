@@ -1,0 +1,1 @@
+{"conversationId": "4d5e6f70-0000-4000-8000-00000000000d", "spawnStepIndex": 1, "state": "SUBAGENT_STATE_ALIVE", "subagentDescriptor": {"role": "browser", "typeName": "browser"}, "workspaceUris": ["file:///home/dev/projects/falcon"]}
