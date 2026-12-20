@@ -220,7 +220,7 @@ def build(run_dir: Path, systems: list[str] | None, baseline: str | None,
           + f". Interpreter `{m.get('python')}`. Config `{json.dumps(m.get('config'))}`."
           + (f" Worktree {m['worktree']['branch']} @ {m['worktree']['head'][:10]} "
              f"({m['worktree']['dirty_files']} uncommitted files)." if m.get("worktree") else "")
-          + (f" Wall time {m['wall_seconds_this_invocation'] / 60:.1f} min with {m.get('jobs')} "
+          + (f" Wall time of the last invocation {m["wall_seconds_this_invocation"] / 60:.1f} min with {m.get("jobs")} "
              f"workers." if m.get("wall_seconds_this_invocation") else ""))
     mach = next((m.get("machine") for m in metas.values() if m.get("machine")), {})
     w(f"- Machine: {mach.get('cpu')}, {mach.get('cpus')} cores, "
