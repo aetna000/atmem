@@ -7,6 +7,38 @@ from uuid import uuid4
 import pytest
 
 
+_CWD_KEY = pytest.StashKey[str]()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    import os
+
+    item.stash[_CWD_KEY] = os.getcwd()
+
+
+@pytest.hookimpl(hookwrapper=True, trylast=True)
+def pytest_runtest_teardown(item, nextitem):
+    """A test that changes the process working directory breaks every later
+    test that opens a relative path (seen on WSL as dozens of "No such file:
+    pyproject.toml" failures). Checked after every fixture, monkeypatch's undo
+    included, is torn down: put it back and fail the test that moved it."""
+    import os
+
+    yield
+    before = item.stash.get(_CWD_KEY, None)
+    if before is None:
+        return
+    try:
+        after = os.getcwd()
+    except FileNotFoundError:  # the directory it moved into was deleted
+        after = None
+    if after != before:
+        os.chdir(before)
+        raise AssertionError(f"{item.nodeid} changed the working directory to {after!r} and did not "
+                             "restore it (use monkeypatch.chdir)")
+
+
 @pytest.fixture(autouse=True)
 def _deterministic_default_embedder(monkeypatch, request):
     """Tests keep the deterministic hashing default unless they opt in.
