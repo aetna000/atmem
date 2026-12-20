@@ -129,6 +129,11 @@ def run(args: argparse.Namespace) -> int:
             return _brief(args)
         return _query(args)
     except PermissionError as error:
+        if getattr(error, "errno", None):  # the OS refused a file, not an access rule
+            from atmem.cli import _permission_hint
+
+            print(_permission_hint(error), file=sys.stderr)
+            return 1
         print(f"Not allowed: {error}", file=sys.stderr)
         return 2
     except (LookupError, ValueError, OSError, RuntimeError) as error:

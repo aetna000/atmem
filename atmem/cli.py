@@ -478,7 +478,27 @@ def _focus_help(parser: argparse.ArgumentParser, subparsers: Any) -> None:
     subparsers.metavar = "COMMAND"
 
 
+def _permission_hint(error: PermissionError) -> str:
+    where = f" {error.filename}" if getattr(error, "filename", None) else ""
+    lines = [f"atmem: permission denied:{where}",
+             "AtMem cannot open its own files. They must belong to the user running atmem."]
+    if os.name == "nt":
+        lines.append("If AtMem Home was first created from an administrator terminal (or over SSH), open an "
+                     "administrator terminal and run:  takeown /F \"<AtMem Home>\" /R /D Y")
+    else:
+        lines.append("Check the owner with `ls -ld`; fix it with `sudo chown -R $USER <AtMem Home>`.")
+    return "\n".join(lines)
+
+
 def main() -> None:
+    try:
+        _main()
+    except PermissionError as error:
+        print(_permission_hint(error), file=sys.stderr)
+        raise SystemExit(1) from None
+
+
+def _main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == 'gateway':
         from atmem.gateway.cli import main as gateway_main
         raise SystemExit(gateway_main(sys.argv[2:]))

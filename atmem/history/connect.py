@@ -480,15 +480,17 @@ def _snapshot_file(host: str, name: str) -> Path:
     return history_dir() / "connect" / f"{host}-{name}.json"
 
 
-def _save_snapshot(host: str, name: str, before: ConfigSnapshot, installed: str, extra: dict[str, Any]) -> None:
+def _save_snapshot(host: str, name: str, before: ConfigSnapshot, installed: str, extra: dict[str, Any]) -> bool:
+    """Write the undo snapshot; False when an older one (the user's own original) is kept."""
     path = _snapshot_file(host, name)
     if path.exists():  # keep the oldest snapshot: it holds the user's own original
-        return
+        return False
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     document = {"path": str(before.path), "existed": before.existed, "mode": before.mode, "sha256": before.sha256,
                 "content": base64.b64encode(before.content).decode() if before.content is not None else None,
                 "installed_sha256": installed, **extra}
     _atomic_write(path, (json.dumps(document, indent=2) + "\n").encode(), 0o600)
+    return True
 
 
 # ------------------------------------------------------------------ claude mcp
@@ -541,8 +543,15 @@ def apply(host: str) -> dict[str, Any]:
         if transaction.before.existed and planned == transaction.before.content:
             files.append({"file": name, "path": str(adapter.path), "changed": False})
             continue
-        result = transaction.apply()
-        _save_snapshot(host, name, transaction.before, result["after_sha256"], extra if host == "claude" else {})
+        # Snapshot first: a host file is never changed unless it can be put back.
+        created = _save_snapshot(host, name, transaction.before, sha256(planned).hexdigest(),
+                                 extra if host == "claude" else {})
+        try:
+            result = transaction.apply()
+        except BaseException:
+            if created:
+                _snapshot_file(host, name).unlink(missing_ok=True)
+            raise
         files.append({"file": name, "path": str(adapter.path), "changed": True, "after_sha256": result["after_sha256"]})
     report: dict[str, Any] = {"host": host, "applied": True, "files": files}
     if host == "claude":

@@ -326,3 +326,43 @@ def test_antigravity_brief_reads_conversation_id(hist, monkeypatch, capsys):
     from atmem.history.brief import render
 
     assert json.loads(render("hi", "antigravity-hook")) == {"injectSteps": [{"systemMessage": {"systemMessage": "hi"}}]}
+
+
+def test_connect_never_changes_a_host_file_it_cannot_snapshot(agent_homes, monkeypatch):
+    base = connect.antigravity_config_dir()
+    base.mkdir(parents=True)
+    hooks = base / "hooks.json"
+    hooks.write_text('{"mine": {}}')
+
+    def refuse(*args, **kwargs):
+        raise PermissionError(13, "Permission denied", "snapshot")
+
+    monkeypatch.setattr(connect, "_save_snapshot", refuse)
+    with pytest.raises(PermissionError):
+        connect.apply("antigravity")
+    assert hooks.read_text() == '{"mine": {}}'
+    assert not (base / "mcp_config.json").exists()
+
+
+def test_connect_drops_the_snapshot_when_the_write_fails(agent_homes, monkeypatch):
+    from atmem.code.adapters import base as transactions
+
+    def broken(self):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(transactions.HostConfigTransaction, "apply", broken)
+    with pytest.raises(OSError):
+        connect.apply("cursor")
+    assert not connect._snapshot_file("cursor", "mcp").exists()
+
+
+def test_os_permission_errors_get_a_plain_message(hist, monkeypatch, capsys):
+    from atmem.history import cli as history_cli
+
+    def denied(args):
+        raise PermissionError(13, "Permission denied", "/home/x/.atmem/history/history.json")
+
+    monkeypatch.setattr(history_cli, "_settings", denied)
+    code, _, err = run(monkeypatch, capsys, "history", "enable", "claude")
+    assert code == 1 and "permission denied: /home/x/.atmem/history/history.json" in err
+    assert "Traceback" not in err and "must belong to the user running atmem" in err
