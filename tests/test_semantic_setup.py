@@ -149,7 +149,8 @@ def test_interactive_setup_counts_every_real_operator_decision(
         "atmem.semantic.create_embedder", lambda *_args, **_kwargs: LocalSemanticEmbedder()
     )
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
-    answers = iter(["2", "y"])
+    # 1 is the built-in ONNX model, 2 Ollama, 3 the first sentence-transformers model.
+    answers = iter(["3", "y"])
     monkeypatch.setattr("builtins.input", lambda *_args: next(answers))
     monkeypatch.setattr(
         sys,

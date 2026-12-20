@@ -230,6 +230,12 @@ def _run_install_status(args: argparse.Namespace) -> None:
         },
         "atflows_status": atflows_status,
     }
+    try:
+        from atmem.semantic.defaults import semantic_summary
+
+        report["semantic"] = semantic_summary()
+    except Exception as exc:  # status must never fail on a derived plane
+        report["semantic"] = {"enabled": False, "reason": "unavailable", "fix": None, "error": str(exc)}
     if args.json:
         _print(report)
         return
@@ -249,6 +255,8 @@ def _run_install_status(args: argparse.Namespace) -> None:
         print("  AtBot              " + ("safe fallback (model assistance off)" if bot["fallback_selected"] else "ready" if bot["available"] else "not configured; memory uses safe fallback"))
         for action in bot["actions"][:2]:
             print(f"  ACTION             {action}")
+    print()
+    _print_semantic_summary(report["semantic"], heading="Semantic search")
     print("\nLocal dashboards")
     if dashboard.get("running"):
         print(f"  AtMem              {dashboard.get('url')} (running {dashboard.get('atmem_version', 'unknown')})")
@@ -445,6 +453,7 @@ def _user_home() -> Path:
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
     "search", "list", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+    "discover",
 )
 
 
@@ -512,6 +521,13 @@ def _main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == 'gateway':
         from atmem.gateway.cli import main as gateway_main
         raise SystemExit(gateway_main(sys.argv[2:]))
+    # Read-only audit of what agents remember; `scan` is the earlier, hidden name.
+    if len(sys.argv) > 3 and sys.argv[1] == "--home" and sys.argv[3] in ("discover", "scan"):
+        os.environ["ATMEM_HOME"] = str(Path(sys.argv[2]).expanduser())
+        del sys.argv[1:3]
+    if len(sys.argv) > 1 and sys.argv[1] in ("discover", "scan"):
+        from atmem.discover.cli import main as discover_main
+        raise SystemExit(discover_main(sys.argv[2:], prog=f"atmem {sys.argv[1]}"))
     # The new opt-in path requires an explicit existing evidence store and never
     # opens the ordinary memory database as a side effect of discovery.
     if len(sys.argv) > 1 and sys.argv[1] == "rag":
@@ -573,6 +589,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
 
 
     subparsers.add_parser('gateway', help='Connect knowledge sources and govern agent access; self-hosted or managed')
+    subparsers.add_parser('discover', help='See what your AI agents remember, where, who shares it and how often (read-only)')
 
     status_parser = subparsers.add_parser(
         "status", help="Show installed companions, local dashboards and setup steps"
@@ -688,6 +705,11 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
         "--no-open",
         action="store_true",
         help="Start the dashboards without opening a browser",
+    )
+    init_parser.add_argument(
+        "--no-semantic-model",
+        action="store_true",
+        help="Do not download the built-in embedding model now (it is fetched on first use)",
     )
 
     users_parser = subparsers.add_parser(
@@ -1265,8 +1287,14 @@ External evaluation:
         ("verify", "Verify coverage, identity, dimensions, and canonical digests"),
     ):
         command_parser = semantic_commands.add_parser(name, help=help_text)
-        command_parser.add_argument("path")
-        command_parser.add_argument("--subject", required=True)
+        command_parser.add_argument(
+            "path", nargs="?", default=None,
+            help="Memory database (default: the AtMem Home database)",
+        )
+        command_parser.add_argument(
+            "--subject", default=None,
+            help="Subject to act on (setup: default every subject; status: default summary)",
+        )
         command_parser.add_argument("--index-path", default=None)
         command_parser.add_argument(
             "--json", action="store_true", help="Print machine-readable JSON"
@@ -1274,7 +1302,7 @@ External evaluation:
         if name in {"setup", "rebuild"}:
             command_parser.add_argument(
                 "--provider",
-                choices=("ollama", "openai-compatible", "sentence-transformers", "hashing"),
+                choices=("onnx", "ollama", "openai-compatible", "sentence-transformers", "hashing"),
                 default=None,
             )
 
@@ -1300,6 +1328,12 @@ External evaluation:
                 default=None,
                 help="Manual paraphrase used to verify the first eligible record",
             )
+
+    semantic_download = semantic_commands.add_parser(
+        "download",
+        help="Download and verify the built-in nomic-embed-text model (about 523 MiB)",
+    )
+    semantic_download.add_argument("--json", action="store_true", help="Print machine-readable JSON")
 
     context_engine_parser = subparsers.add_parser(
         "context-engine", help="Inspect Context Engine V3 storage and readiness"
@@ -3583,6 +3617,145 @@ def _run_index(args: argparse.Namespace) -> None:
 
 
 def _run_semantic(args: argparse.Namespace) -> None:
+    if args.semantic_command == "download":
+        _run_semantic_download(args)
+        return
+    if args.path is None:
+        args.path = str(default_database_path())
+    if args.subject is None and args.semantic_command == "status":
+        _emit_semantic_summary(args)
+        return
+    if args.subject is None and args.semantic_command == "setup":
+        _run_semantic_setup_all(args)
+        return
+    if args.subject is None:
+        raise ValueError(f"atmem semantic {args.semantic_command} needs --subject")
+    _run_semantic_subject(args)
+
+
+def _run_semantic_download(args: argparse.Namespace) -> None:
+    from atmem.semantic import builtin
+
+    already = builtin.model_present()
+    progress = None if args.json or already else builtin.terminal_progress()
+    path = builtin.download_model(progress=progress)
+    result = {
+        "format": "atmem-semantic-download-v1",
+        "status": "present" if already else "downloaded",
+        "model": builtin.MODEL_NAME,
+        "revision": builtin.HF_REVISION,
+        "file": builtin.ONNX_FILE.remote_path,
+        "model_digest": builtin.MODEL_DIGEST,
+        "bytes": builtin.DOWNLOAD_BYTES,
+        "path": str(path),
+    }
+    if args.json:
+        _print(result)
+        return
+    print(
+        f"Built-in embedding model {'already present' if already else 'downloaded and verified'}: "
+        f"{builtin.DISPLAY_NAME} ({builtin.DOWNLOAD_BYTES / 2**20:.0f} MiB)"
+    )
+    print(f"  Location  {path}")
+    print("Semantic search uses it automatically; run `atmem semantic setup` to embed existing memories now.")
+
+
+def _emit_semantic_summary(args: argparse.Namespace) -> None:
+    from atmem.semantic.defaults import semantic_summary
+
+    summary = semantic_summary(args.path)
+    if args.json:
+        _print(summary)
+        return
+    _print_semantic_summary(summary, heading="Semantic search")
+
+
+def _print_semantic_summary(summary: dict[str, Any], *, heading: str) -> None:
+    from atmem.semantic import builtin
+
+    print(heading)
+    if summary["enabled"]:
+        model = builtin.DISPLAY_NAME if summary["provider"] == "onnx" else summary["model"]
+        print(f"  {'Status':<18}on")
+        print(f"  {'Embedding model':<18}{model} (768-d)")
+        print(f"  {'Runs':<18}{summary['runs']}")
+        stopped = summary.get("subjects_on_stopped_ollama") or []
+        if stopped:
+            print(
+                f"  ACTION             {len(stopped)} subject(s) were embedded with Ollama, which is "
+                "not running; start Ollama, or run `atmem semantic setup --provider onnx`"
+            )
+        waiting = summary.get("subjects_waiting") or []
+        if waiting:
+            print(
+                f"  ACTION             {len(waiting)} subject(s) still use keyword vectors; "
+                f"run `{summary['fix']}` to embed them now"
+            )
+        return
+    print(f"  {'Status':<18}off (keyword matching only)")
+    reason = {
+        "model-missing": "the built-in embedding model is not downloaded yet (offline?)",
+        "configured": "ATMEM_EMBEDDER selects keyword hashing",
+        "ollama-unavailable": "ATMEM_EMBEDDER=ollama, but Ollama with nomic-embed-text is not running",
+    }.get(str(summary.get("reason")), str(summary.get("reason")))
+    print(f"  {'Why':<18}{reason}")
+    if summary.get("fix"):
+        fix = summary["fix"]
+        print(f"  {'Fix':<18}" + (f"run `{fix}`" if fix.startswith("atmem ") else fix))
+
+
+def _run_semantic_setup_all(args: argparse.Namespace) -> None:
+    """`atmem semantic setup` with no subject: embed every subject that has memories."""
+    memory = Memory(args.path, auto_vectors=False)
+    try:
+        subjects = [
+            subject for subject in memory.store.subject_ids()
+            if memory.store.list_records(subject, statuses=("active",))
+        ]
+    finally:
+        memory.close()
+    if not subjects:
+        result = {
+            "format": "atmem-semantic-setup-v1",
+            "status": "complete",
+            "subjects": [],
+            "message": "No memories yet; new memories are embedded automatically.",
+        }
+        _emit_semantic_setup(result, json_output=args.json)
+        return
+    results: list[dict[str, Any]] = []
+    failed = False
+    for subject in subjects:
+        args.subject = subject
+        try:
+            results.append(_run_semantic_subject(args, emit=False))
+        except SystemExit:
+            failed = True
+        selected = getattr(args, "_semantic_selected", None)
+        if selected and args.provider is None:
+            # Ask once (and download once) for every subject.
+            args.provider, args.model = selected
+            if selected[0] == "ollama" and getattr(args, "_semantic_auto_selected", None) is None:
+                args.allow_egress = True
+    if args.json:
+        _print({
+            "format": "atmem-semantic-setup-v1",
+            "status": "verification_failed" if failed else "complete",
+            "subjects": results,
+        })
+    else:
+        for row in results:
+            build = row.get("build") or {}
+            embedder = build.get("embedder") or {}
+            print(
+                f"  {row.get('subject_id', '?'):<24} {row.get('status')}: "
+                f"{build.get('entry_count', 0)} memories · {embedder.get('provider')}/{embedder.get('model')}"
+            )
+    if failed:
+        raise SystemExit(1)
+
+
+def _run_semantic_subject(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
     from atmem.semantic import (
         HardwareProfile,
         SemanticIndex,
@@ -3616,6 +3789,7 @@ def _run_semantic(args: argparse.Namespace) -> None:
             return
 
         provider, model = _semantic_provider_selection(args, index)
+        args._semantic_selected = (provider, model)
         if args.semantic_command == "setup":
             consent = _semantic_setup_consent(args, provider, model)
             if not consent:
@@ -3634,9 +3808,11 @@ def _run_semantic(args: argparse.Namespace) -> None:
                     "decisions": list(_semantic_decisions(args)),
                     "decision_count": len(_semantic_decisions(args)),
                     "message": "No download or egress occurred; deterministic hashing remains available.",
+                    "subject_id": args.subject,
                 }
-                _emit_semantic_setup(result, json_output=args.json)
-                return
+                if emit:
+                    _emit_semantic_setup(result, json_output=args.json)
+                return result
             hardware = HardwareProfile.detect()
             recommendations = recommend_local_models(hardware)
             approval = {
@@ -3656,6 +3832,13 @@ def _run_semantic(args: argparse.Namespace) -> None:
             hardware = None
             recommendations = []
 
+        if provider == "onnx":
+            from atmem.semantic import builtin
+
+            if not builtin.model_present():
+                builtin.download_model(
+                    progress=builtin.terminal_progress() if sys.stderr.isatty() else None
+                )
         embedder = create_embedder(
             provider,
             model,
@@ -3676,9 +3859,11 @@ def _run_semantic(args: argparse.Namespace) -> None:
                 "format": "atmem-semantic-rebuild-v1",
                 "build": built,
                 "health": health,
+                "subject_id": args.subject,
             }
-            _emit_semantic_setup(result, json_output=args.json)
-            return
+            if emit:
+                _emit_semantic_setup(result, json_output=args.json)
+            return result
 
         records = memory.store.list_records(args.subject, statuses=("active",))
         expected = str(records[0]["id"]) if records else None
@@ -3715,10 +3900,13 @@ def _run_semantic(args: argparse.Namespace) -> None:
             "build": built,
             "health": health,
             "smoke_test": smoke,
+            "subject_id": args.subject,
         }
-        _emit_semantic_setup(result, json_output=args.json)
+        if emit or not smoke["passed"]:
+            _emit_semantic_setup(result, json_output=args.json)
         if not smoke["passed"]:
             raise SystemExit(1)
+        return result
     finally:
         if index is not None:
             index.close()
@@ -3891,6 +4079,19 @@ def _semantic_provider_selection(
         if args.model_version == "unverified":
             args.model_version = str(identity.get("version", "unverified"))
         args.endpoint = args.endpoint or identity.get("endpoint")
+    if provider is None and not (args.semantic_command == "setup" and sys.stdin.isatty()):
+        # Non-interactive default: the same order recall uses by default.
+        from atmem.semantic.defaults import choose_default
+
+        choice = choose_default()
+        if choice.learned:
+            provider, model = choice.provider, model or choice.model
+            args.endpoint = args.endpoint or choice.endpoint
+        else:
+            from atmem.semantic.builtin import MODEL_NAME
+
+            provider, model = "onnx", model or MODEL_NAME
+        args._semantic_auto_selected = provider
     if provider is None:
         recommendations = recommend_local_models(HardwareProfile.detect())
         if not recommendations:
@@ -3937,6 +4138,10 @@ def _semantic_setup_consent(
         args.allow_download = True
     elif provider == "sentence-transformers":
         _record_semantic_decision(args, "download_consent_flag")
+    if provider == "ollama" and getattr(args, "_semantic_auto_selected", None) == "ollama":
+        # Chosen by default only because a loopback Ollama already has the
+        # model: nothing is pulled and no text leaves this computer.
+        return True
     if provider in {"openai-compatible", "ollama"} and not args.allow_egress:
         if not sys.stdin.isatty():
             return False
@@ -5219,6 +5424,98 @@ def _print_init_history(history: dict[str, Any]) -> None:
         print(f"  {DISPLAY_NAMES.get(host, host):18} off")
 
 
+def _init_semantic(args: argparse.Namespace) -> dict[str, Any]:
+    """Make semantic search ready: fetch the built-in model, embed what exists.
+
+    Skipped with --no-semantic-model (the model is then fetched on first use).
+    A failure (offline, disk) never fails init; status names the fix.
+    """
+    from atmem.semantic import builtin, defaults
+
+    result: dict[str, Any] = {"downloaded": False, "embedded": []}
+    try:
+        choice = defaults.choose_default()
+        if (
+            not choice.learned
+            and choice.reason == "model-missing"
+            and not getattr(args, "no_semantic_model", False)
+        ):
+            show = not args.json and sys.stderr.isatty()
+            if not args.json:
+                print(
+                    f"\nSemantic search: fetching the built-in {builtin.DISPLAY_NAME} model "
+                    f"({builtin.DOWNLOAD_BYTES / 2**20:.0f} MiB, once)",
+                    flush=True,
+                )
+            try:
+                builtin.download_model(
+                    progress=builtin.terminal_progress() if show else None
+                )
+                result["downloaded"] = True
+            except (builtin.ModelUnavailableError, OSError) as exc:
+                result["download_error"] = str(exc)
+            choice = defaults.choose_default()
+        if choice.learned:
+            result["embedded"] = _embed_waiting_subjects(choice, quiet=args.json)
+    except Exception as exc:  # never fail onboarding on a derived plane
+        result["error"] = str(exc)
+    result["summary"] = defaults.semantic_summary(probe_ollama=True)
+    return result
+
+
+def _embed_waiting_subjects(choice: Any, *, quiet: bool) -> list[dict[str, Any]]:
+    """Give subjects that only have automatic hashing vectors (or none) learned ones."""
+    from atmem.semantic import SemanticIndex, default_index_path, defaults
+
+    database = default_database_path()
+    if not database.exists():
+        return []
+    memory = Memory(database, auto_vectors=False)
+    index = SemanticIndex(default_index_path(database), policy=memory.policy)
+    done: list[dict[str, Any]] = []
+    embedder = None
+    try:
+        for subject in memory.store.subject_ids():
+            if not memory.store.list_records(subject, statuses=("active",)):
+                continue
+            if not defaults.needs_default_rebuild(index.active_epoch(subject)):
+                continue
+            embedder = embedder or defaults.create_default_embedder(choice)
+            from atmem.semantic.index import INDEXABLE_STATUSES
+
+            total = len(memory.store.list_records(subject, statuses=INDEXABLE_STATUSES))
+            if not quiet:
+                print(f"  Embedding memories for {subject} ...", file=sys.stderr, flush=True)
+
+            def progress(stage: str, value: dict[str, Any], subject: str = subject, total: int = total) -> None:
+                if not quiet and stage == "batch_checkpointed" and sys.stderr.isatty():
+                    print(
+                        f"\r  Embedding memories for {subject}  {value.get('completed_records', 0)}/{total}",
+                        end="", file=sys.stderr, flush=True,
+                    )
+
+            report = index.build(memory, subject, embedder, fault_hook=progress)
+            if not quiet and sys.stderr.isatty():
+                print(file=sys.stderr)
+            done.append({"subject_id": subject, "entry_count": report["entry_count"]})
+    finally:
+        index.close()
+        memory.close()
+    return done
+
+
+def _print_init_semantic(semantic: dict[str, Any]) -> None:
+    summary = semantic.get("summary") or {}
+    print()
+    _print_semantic_summary(summary, heading="Semantic search")
+    if semantic.get("download_error"):
+        print(f"  ACTION             Download failed: {semantic['download_error']}")
+    embedded = semantic.get("embedded") or []
+    if embedded:
+        count = sum(int(row["entry_count"]) for row in embedded)
+        print(f"  {'Embedded':<18}{count} existing memories in {len(embedded)} subject(s)")
+
+
 def _run_identity_init(args: argparse.Namespace) -> None:
     from atmem.control.atbot_service import AtBotServiceManager
     from atmem.dashboard_daemon import _open_default_browser, manage_dashboard_daemon
@@ -5265,10 +5562,12 @@ def _run_identity_init(args: argparse.Namespace) -> None:
             "note": "Preview the target host, then configure and enable it explicitly; no hook was installed by init.",
         }
     report["history"] = _init_history(args)
+    report["semantic"] = _init_semantic(args)
     if args.json:
         _print(report)
         return
     _print_init_history(report["history"])
+    _print_init_semantic(report["semantic"])
     print("\nLocal dashboards")
     print(f"  AtMem              {daemon.get('url') if daemon.get('running') else 'not running'}")
     if flows.get("requested"):

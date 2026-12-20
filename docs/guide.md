@@ -321,10 +321,37 @@ python -m pip install atmem==2.8.0
 atmem --version
 ```
 
-AtMem requires Python 3.10 or newer. It always creates a dependency-free local
-vector sidecar. `atmem openclaw install` can automatically prepare an Ollama
-embedding model, while the semantic extra adds local sentence-transformer
-choices:
+AtMem requires Python 3.10 or newer. The default install includes local
+semantic search, encrypted local storage (SQLCipher), post-quantum key
+protection, and the Postgres, pgvector and Qdrant storage backends
+(`psycopg[binary]` bundles libpq). None of them is imported until used, so
+`import atmem` stays light. The old extras (`atmem[encrypted]`,
+`atmem[post-quantum]`, `atmem[storage-backends]`) still install and simply
+match the default.
+
+Semantic search works out of the box. `atmem init` downloads the built-in
+nomic-embed-text v1.5 model once (about 523 MiB, pinned to one Hugging Face
+revision and SHA-256-checked) into `~/.atmem/models/` and runs it on your
+computer through ONNX Runtime. `atmem init --no-semantic-model` skips the
+download; Python code that uses `Memory()` then fetches it in the background
+on first use (`ATMEM_MODEL_DOWNLOAD=0` turns that off). Which embedder is used:
+
+1. your explicit choice: `ATMEM_EMBEDDER=onnx|ollama|hashing`, or a model you
+   activated with `atmem semantic setup --provider ...`;
+2. a local Ollama that already has `nomic-embed-text` (reused, never pulled);
+3. the built-in model;
+4. keyword hashing, only when no model can be obtained (for example offline
+   before the first download). `atmem status` then says semantic search is
+   off and names the fix: `atmem semantic download`.
+
+`atmem status` shows whether semantic search is on, the embedding model and
+where it runs. New memories are embedded as they are written. Existing
+memories from an earlier version are embedded by `atmem init`, or at once with
+`atmem semantic setup`; a small store (up to 500 memories per subject) is also
+upgraded automatically the next time it syncs. A recall never waits for a
+download or a large re-embedding: until vectors are ready it uses keyword and
+paraphrase matching. The sentence-transformers extra adds alternative local
+models:
 
 ```bash
 python -m pip install 'atmem[semantic]==2.8.0'

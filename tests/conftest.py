@@ -6,6 +6,17 @@ from uuid import uuid4
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _deterministic_default_embedder(monkeypatch):
+    """Tests keep the deterministic hashing default unless they opt in.
+
+    Without this, the default embedder would reuse a developer's local Ollama
+    or the built-in model in AtMem Home, and could start a model download.
+    """
+    monkeypatch.setenv("ATMEM_EMBEDDER", "hashing")
+    monkeypatch.setenv("ATMEM_MODEL_DOWNLOAD", "0")
+
+
 @pytest.fixture
 def code_env(tmp_path):
     from atmem.code.application import CodeApplication

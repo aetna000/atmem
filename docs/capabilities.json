@@ -54,7 +54,20 @@
   "active_replaces_openclaw_supplemental_memory": true,
   "restore_supported": true,
   "semantic_search": "automatic_derived_local_vector_sidecar",
-  "semantic_provider_dependencies": "optional_local_quality_upgrade",
+  "semantic_provider_dependencies": "included_in_default_install",
+  "semantic_default_embedder": "builtin_onnx_nomic_embed_text_v1_5_pinned_sha256",
+  "semantic_default_selection_order": [
+    "explicit_configuration",
+    "local_ollama_with_nomic_embed_text",
+    "builtin_onnx",
+    "hashing_when_no_model_obtainable"
+  ],
+  "default_install_includes": [
+    "semantic_search_builtin_onnx",
+    "sqlcipher_encrypted_storage",
+    "post_quantum_key_protection",
+    "postgres_pgvector_qdrant_backends"
+  ],
   "semantic_governance": "candidate_nomination_with_canonical_revalidation",
   "retrieval_decision_contract": "atmem-retrieval-decision-v1",
   "retrieval_default_delivery": "direct_support_only",

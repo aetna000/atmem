@@ -390,6 +390,10 @@ def create_embedder(
     if provider == "hashing":
         dimensions = int(model) if model and model.isdigit() else 128
         return HashingEmbedder(dimensions=dimensions)
+    if provider == "onnx" and not model:
+        from atmem.semantic.builtin import MODEL_NAME
+
+        model = MODEL_NAME
     if not model:
         raise ValueError(f"--model is required for the {provider} embedder")
     if provider == "ollama":
@@ -416,6 +420,10 @@ def create_embedder(
         return SentenceTransformersEmbedder(
             model, model_version=model_version, dimensions=dimensions
         )
+    if provider == "onnx":
+        from atmem.semantic.builtin import OnnxEmbedder
+
+        return OnnxEmbedder(model, model_version=model_version, dimensions=dimensions)
     raise ValueError(f"unknown embedding provider: {provider}")
 
 

@@ -589,8 +589,21 @@ class Memory(Mem0CompatibleAPI):
         self._issued_review_authorizations.remove(authorization.token)
         return authorization.principal_id
 
-    def sync_default_vectors(self, subject_id: str) -> dict[str, Any]:
-        """Synchronize the active local vector projection without downgrading it."""
+    def sync_default_vectors(
+        self, subject_id: str, *, embed_limit: int | None = None
+    ) -> dict[str, Any]:
+        """Synchronize the local vector projection without downgrading it.
+
+        An active learned epoch (chosen by ``atmem semantic setup`` or created
+        automatically) is kept and synced incrementally: only new or changed
+        records are embedded. With no epoch, or with AtMem's own automatic
+        hashing epoch, the default learned embedder is used (see
+        :mod:`atmem.semantic.defaults`) when the subject is small enough to
+        embed in seconds; a larger backlog keeps hashing vectors until
+        ``atmem init`` or ``atmem semantic setup`` embeds it explicitly.
+        ``embed_limit`` (used before recall) skips the sync entirely when more
+        than that many records would need new vectors.
+        """
         if self.store.path == ":memory:":
             return {"ready": False, "reason": "ephemeral-memory"}
         records = self.store.list_records(
@@ -600,25 +613,87 @@ class Memory(Mem0CompatibleAPI):
             self._vector_dirty_subjects.discard(subject_id)
             return {"ready": True, "entry_count": 0, "provider": "hashing-local-v1"}
         from atmem.semantic import HashingEmbedder, SemanticIndex, default_index_path
+        from atmem.semantic import defaults
+        from atmem.semantic.index import INDEXABLE_STATUSES
 
         index = SemanticIndex(default_index_path(self.store.path), policy=self.policy)
+        upgrade: dict[str, Any] | None = None
         try:
             epoch = index.active_epoch(subject_id)
-            embedder = (
-                _embedder_for_epoch(epoch)
-                if epoch is not None
-                else HashingEmbedder(dimensions=256)
-            )
-            report = index.build(self, subject_id, embedder)
+            provider = str((epoch.get("identity") or {}).get("provider") or "") if epoch else ""
+            automatic = defaults.needs_default_rebuild(epoch)
+            indexable = len(self.store.list_records(subject_id, statuses=INDEXABLE_STATUSES))
+            if embed_limit is not None and (
+                indexable > defaults.RECALL_REFRESH_RECORD_LIMIT
+                or (indexable if automatic else index.pending_count(self, subject_id))
+                > embed_limit
+            ):
+                return {"ready": False, "reason": "deferred"}
+            embedder: Any = None
+            if not automatic:
+                try:
+                    embedder = _embedder_for_epoch(epoch)
+                except Exception as exc:
+                    # Never downgrade an operator's learned epoch; the subject
+                    # stays dirty and the next sync retries.
+                    return {"ready": False, "reason": "embedder-unavailable",
+                            "provider": provider, "error": str(exc)}
+            else:
+                choice = defaults.choose_default()
+                limit = (
+                    defaults.AUTO_UPGRADE_RECORD_LIMIT if embed_limit is None else embed_limit
+                )
+                if choice.learned and indexable <= limit:
+                    try:
+                        embedder = defaults.create_default_embedder(choice)
+                    except Exception:
+                        embedder = None
+                elif choice.learned:
+                    upgrade = {"pending": True, "records": indexable,
+                               "command": defaults.EMBED_EXISTING_COMMAND}
+                elif choice.reason == "model-missing":
+                    defaults.start_background_download()
+                if embedder is None and embed_limit is not None:
+                    # Recall ignores hashing vectors; leave them to close().
+                    return {"ready": False, "reason": "no-learned-embedder"}
+            if embedder is None:
+                if epoch is not None and not defaults.is_hashing(provider):
+                    # An outdated built-in epoch waits for an explicit rebuild
+                    # instead of being downgraded to hashing.
+                    return {"ready": False, "reason": "learned-upgrade-pending",
+                            **({"learned_upgrade": upgrade} if upgrade else {})}
+                embedder = (
+                    _embedder_for_epoch(epoch)
+                    if epoch is not None
+                    else HashingEmbedder(dimensions=defaults.AUTOMATIC_HASHING_DIMENSIONS)
+                )
+                report = index.build(self, subject_id, embedder)
+            else:
+                try:
+                    report = index.build(self, subject_id, embedder)
+                except Exception:
+                    if not automatic or defaults.is_hashing(embedder.identity.get("provider")):
+                        raise
+                    # The automatic learned build failed (runtime or service
+                    # problem): keep the store indexed with hashing vectors.
+                    fallback = (
+                        _embedder_for_epoch(epoch)
+                        if epoch is not None and defaults.is_hashing(provider)
+                        else HashingEmbedder(dimensions=defaults.AUTOMATIC_HASHING_DIMENSIONS)
+                    )
+                    report = index.build(self, subject_id, fallback)
         finally:
             index.close()
         self._vector_dirty_subjects.discard(subject_id)
-        return {
+        result = {
             **report,
             "ready": True,
             "default": str(report.get("embedder", {}).get("provider"))
             == "hashing-diagnostic",
         }
+        if upgrade:
+            result["learned_upgrade"] = upgrade
+        return result
 
     @_atomic
     def capture_source(self, request: Any) -> Any:
@@ -4045,8 +4120,9 @@ class Memory(Mem0CompatibleAPI):
         """Top-k recall over bounded active record and optional graph candidates.
 
         Text relevance fuses lexical FTS with an absolute relevance channel:
-        a verified local embedding epoch when one is active (see
-        ``atmem semantic setup``), plus dependency-free paraphrase coverage.
+        a verified local embedding epoch when one is active (by default the
+        built-in nomic-embed-text model; see ``atmem semantic setup``), plus
+        paraphrase coverage.
         ``filters`` (Mem0 grammar, see :mod:`atmem.filters`), ``agent_id``
         and ``run_id`` narrow candidates before ranking; expired records are
         excluded unless ``include_expired``. Without ``min_score`` recall keeps
@@ -4385,15 +4461,26 @@ class Memory(Mem0CompatibleAPI):
     ) -> tuple[dict[str, float], str | None]:
         """Cosine similarity per record from a verified local embedding epoch.
 
-        Used only when ``atmem semantic setup`` activated a production epoch
-        for this subject (sentence-transformers, or a local Ollama the
-        operator consented to). The deterministic hashing epoch is diagnostic
+        Used when a learned epoch is active for this subject: the built-in
+        ONNX model or a local Ollama chosen by default, or any local provider
+        ``atmem semantic setup`` activated. The deterministic hashing epoch is diagnostic
         and is skipped; an epoch bound to a remote endpoint is never queried
         automatically, so recall never sends memory or query text off the
         machine on its own.
         """
         if self.store.path == ":memory:":
             return {}, None
+        if self._auto_vectors and subject_id in self._vector_dirty_subjects:
+            # Memories added in this process become searchable by meaning
+            # at once, but only when that costs a handful of embeddings.
+            from atmem.semantic.defaults import RECALL_REFRESH_EMBED_LIMIT
+
+            try:
+                self.sync_default_vectors(
+                    subject_id, embed_limit=RECALL_REFRESH_EMBED_LIMIT
+                )
+            except Exception:
+                pass
         from atmem.semantic import SemanticIndex, default_index_path
 
         index_path = default_index_path(self.store.path)

@@ -269,12 +269,16 @@ def test_governed_task_state_adds_no_mandatory_dependency() -> None:
 
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     required = pyproject["project"].get("dependencies") or []
+    # numpy is a base dependency of built-in local semantic search; the task
+    # plane must still never import it (checked below).
     forbidden = (
         "torch", "transformers", "sentence-transformers", "openai", "anthropic",
         "langchain", "langgraph", "pydantic-ai", "numpy", "requests", "httpx",
     )
     for name in required:
         lowered = name.lower()
+        if lowered.startswith("numpy"):
+            continue
         assert not any(lowered.startswith(row) for row in forbidden), name
 
     before = set(sys.modules)
@@ -287,7 +291,7 @@ def test_governed_task_state_adds_no_mandatory_dependency() -> None:
     import atmem.task_state.service  # noqa: F401
 
     newly = set(sys.modules) - before
-    for name in forbidden + ("atbot",):
+    for name in forbidden + ("atbot", "onnxruntime", "tokenizers"):
         assert not any(row.split(".")[0] == name.replace("-", "_") for row in newly), (
             f"importing governed task state pulled in {name}"
         )

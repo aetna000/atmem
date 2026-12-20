@@ -27,6 +27,12 @@ are their published results.
 python -m pip install --upgrade atmem==2.8.0
 ```
 
+The default install includes local semantic search. `atmem init` downloads
+the built-in nomic-embed-text v1.5 embedding model once (about 523 MiB, pinned
+and checksum-verified) and it runs on your computer: no API key, Ollama or
+service needed. If Ollama already has `nomic-embed-text`, AtMem reuses it.
+`atmem status` shows whether semantic search is on and which model it uses.
+
 **With an AtMem.ai account (recommended for teams).** Create a setup key at
 [atmem.ai/account](https://atmem.ai/account/) and run:
 
@@ -55,7 +61,8 @@ hits = m.search("what food should I avoid?", filters={"user_id": "alex"})
 print(hits["results"][0]["memory"])  # I am allergic to peanuts.
 ```
 
-No API key, vector database or service needed. [Switch from Mem0](docs/mem0-compatibility.md)
+No API key, vector database or service needed: `search` ranks by meaning with
+the built-in local embedding model. [Switch from Mem0](docs/mem0-compatibility.md)
 
 ## Stop a poisoned memory
 
@@ -82,6 +89,20 @@ AtMem asks before reading a host's sessions, never changes them, and removes
 secrets before storing anything. Your own apps can add conversations with
 `Memory().history.append(...)`. See the [session history guide](docs/session-history.md).
 
+## See what your agents remember
+
+```bash
+atmem discover                     # agents, their memory, where it is stored and who shares it
+atmem discover --usage --days 30   # what was actually read, written and called
+```
+
+Do you know what your AI agents remember, where they store it, who they share
+it with, and how often they use it? `atmem discover` answers on one page, free,
+local and read-only by default, whichever memory provider you use. It covers
+Claude Code, Codex, Gemini CLI, Antigravity, Copilot, Cursor, OpenClaw and
+Hermes, names memory providers such as Mem0, Zep, Supermemory and Letta, and
+ends with the next steps worth taking. See the [discover guide](docs/discover.md).
+
 ## See what each agent was shown
 
 ```bash
@@ -100,6 +121,7 @@ Access rules, agent keys and requests for more access are managed from
 | `atmem mcp` | Run the memory MCP server |
 | `atmem remember` / `atmem recall` / `atmem search` / `atmem forget` | Work with memories directly |
 | `atmem history` | Search past agent sessions; set up, exclude and forget |
+| `atmem discover` | See what your agents remember, where, who shares it and how often (read-only) |
 | `atmem incident` | Contain or release a poisoned memory or session turn |
 | `atmem receipts` / `atmem trace` | See what each agent was shown |
 | `atmem governance` / `atmem gateway` | Access rules and source connections |
@@ -107,9 +129,16 @@ Access rules, agent keys and requests for more access are managed from
 
 Run `atmem --help` for these and `atmem --help-all` for every command.
 
+## Included and optional add-ons
+
+**Included in the default install:** local semantic search (built-in
+nomic-embed-text v1.5 on ONNX Runtime), encrypted local storage (SQLCipher),
+post-quantum key protection, and the Postgres, pgvector and Qdrant storage
+backends. Nothing extra to install; each loads only when used.
+
 ## Optional add-ons
 
-Everything outside the three core jobs is opt-in:
+Everything else is opt-in:
 
 | Add-on | Install |
 |---|---|
@@ -117,15 +146,16 @@ Everything outside the three core jobs is opt-in:
 | AtBot local intelligence companion | `pip install 'atmem[atbot]'`, then `atmem atbot setup` |
 | OpenClaw and Hermes host bridges | `atmem openclaw install`, `atmem hermes install` |
 | AtFlows telemetry | `pip install 'atmem[atflows]'`, then `atmem init --with-atflows` |
-| Encrypted local storage (SQLCipher) | `pip install 'atmem[encrypted]'` |
-| Postgres, pgvector and Qdrant storage | `pip install 'atmem[storage-backends]'` |
-| Semantic embeddings | `pip install 'atmem[semantic]'` |
+| ChatGPT app connector | `pip install 'atmem[chatgpt]'` |
+| Team MCP server | `pip install 'atmem[team-mcp]'` |
+| sentence-transformers embedders (alternative to the built-in model) | `pip install 'atmem[semantic]'` |
 
 ## Documentation
 
 - [Full guide](docs/guide.md): every command, integration and option
 - [Integration guide and MCP tools](docs/integration-guide.md)
 - [Session history](docs/session-history.md)
+- [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
 - [2.8.0 release notes](docs/releases/v2.8.0.md)
