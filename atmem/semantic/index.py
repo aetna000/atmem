@@ -1202,7 +1202,10 @@ def _normalize(vector: Sequence[float]) -> list[float]:
         raise ValueError("embedding must be a finite, non-empty vector")
     norm = math.sqrt(sum(value * value for value in values))
     if norm <= 0:
-        raise ValueError("embedding vector has zero magnitude")
+        # Text with no word characters ("?", "👍") embeds to zero under the
+        # hashing model. Keep it as a zero vector: it never matches by meaning
+        # and stays findable by words, instead of failing the whole sync.
+        return [0.0 for _ in values]
     return [value / norm for value in values]
 
 
