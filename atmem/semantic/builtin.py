@@ -84,6 +84,10 @@ def model_directory(home: str | Path | None = None) -> Path:
     """``<AtMem Home>/models/nomic-embed-text-v1.5/<revision>/``."""
     from atmem.home.layout import resolve_home
 
+    shared = os.environ.get("ATMEM_MODEL_DIR")
+    if shared and home is None:
+        # One verified copy shared by several AtMem homes (tests, CI, multi-user boxes).
+        return Path(shared).expanduser() / MODEL_SLUG / HF_REVISION
     return resolve_home(home) / "models" / MODEL_SLUG / HF_REVISION
 
 
