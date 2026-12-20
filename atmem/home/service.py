@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import socket
 import tempfile
+import atmem.private_paths as _private_paths
 import uuid
 from typing import Any
 
@@ -49,7 +50,7 @@ def _pid_alive(pid: int) -> bool:
 
 def _atomic_json(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    descriptor, name = _private_paths.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     temporary = Path(name)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:

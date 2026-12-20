@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import atmem.private_paths as _private_paths
 from atmem.private_paths import private_path, protect_private_path
 
 
@@ -46,7 +47,7 @@ class SourceRegistry:
         from atmem.locking import ProcessFileLock
         with ProcessFileLock(self.path.with_suffix('.lock'),blocking=True):
             value=self.load();value['sources'][source]=connection
-            fd,name=tempfile.mkstemp(dir=self.path.parent,prefix='.source-')
+            fd,name=_private_paths.mkstemp(dir=self.path.parent,prefix='.source-')
             try:
                 protect_private_path(Path(name))
                 with os.fdopen(fd,'w',encoding='utf-8') as stream:

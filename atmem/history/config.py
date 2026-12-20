@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import atmem.private_paths as _private_paths
 from typing import Any
 
 FORMAT = "atmem-history-config-v1"
@@ -87,7 +88,7 @@ class HistoryConfig:
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         data = (json.dumps(self.document(), indent=2, sort_keys=True) + "\n").encode()
-        descriptor, temporary = tempfile.mkstemp(prefix=".history-", dir=self.path.parent)
+        descriptor, temporary = _private_paths.mkstemp(prefix=".history-", dir=self.path.parent)
         try:
             with os.fdopen(descriptor, "wb") as stream:
                 stream.write(data)

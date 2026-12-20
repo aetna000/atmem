@@ -17,6 +17,7 @@ import secrets
 import sqlite3
 import stat
 import tempfile
+import atmem.private_paths as _private_paths
 import time
 from typing import Any, Iterator, Mapping
 
@@ -84,7 +85,7 @@ def _atomic_json(path: Path, value: Any) -> None:
     _private_directory(path.parent)
     if path.is_symlink():
         raise AuthenticationError("unsafe request authentication configuration")
-    fd, name = tempfile.mkstemp(prefix=".auth-", dir=path.parent)
+    fd, name = _private_paths.mkstemp(prefix=".auth-", dir=path.parent)
     try:
         if os.name == 'nt':protect_private_path(Path(name))
         with os.fdopen(fd, "w") as stream:

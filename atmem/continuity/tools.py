@@ -3,6 +3,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import tempfile
+import atmem.private_paths as _private_paths
 import json
 from urllib.request import Request, build_opener, ProxyHandler
 
@@ -52,7 +53,7 @@ class DirectoryPublisher:
     def execute(self, arguments, operation_id, idempotency_key, timeout_seconds):
         data = self._content(arguments)
         target = self._path(operation_id)
-        descriptor, temporary = tempfile.mkstemp(prefix=".publishing-", dir=self.directory)
+        descriptor, temporary = _private_paths.mkstemp(prefix=".publishing-", dir=self.directory)
         try:
             with os.fdopen(descriptor, "wb") as handle:
                 handle.write(data)

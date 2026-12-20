@@ -10,6 +10,8 @@ from functools import lru_cache
 import os
 from pathlib import Path
 import stat
+import tempfile
+import uuid
 
 
 @lru_cache(maxsize=1)
@@ -216,3 +218,41 @@ def owner_write_only(path):
             return True
         finally:kernel.LocalFree(descriptor)
     except (OSError,ValueError,TypeError):return False
+
+
+def _check_writable_dir(directory) -> None:
+    """On Windows, fail fast where tempfile would spin forever.
+
+    CPython's mkstemp/mkdtemp treat PermissionError on Windows as "a directory
+    with that name exists" whenever ``os.access(dir, W_OK)`` is true, and that
+    check only looks at the read-only attribute. A folder whose ACL denies
+    writing therefore makes them retry almost forever. Probe once with a real
+    exclusive create and raise the permission error instead.
+    """
+    if os.name != 'nt':
+        return
+    base = Path(directory) if directory is not None else Path(tempfile.gettempdir())
+    probe = base / f'.atmem-probe-{uuid.uuid4().hex}'
+    try:
+        descriptor = os.open(probe, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600)
+    except PermissionError as error:
+        if not probe.exists():
+            raise PermissionError(error.errno or 13, 'Permission denied', str(base)) from None
+        return
+    os.close(descriptor)
+    try:
+        os.unlink(probe)
+    except OSError:
+        pass
+
+
+def mkstemp(suffix=None, prefix=None, dir=None, text=False):
+    """``tempfile.mkstemp`` that raises PermissionError on an unwritable Windows folder instead of hanging."""
+    _check_writable_dir(dir)
+    return tempfile.mkstemp(suffix=suffix, prefix=prefix, dir=dir, text=text)
+
+
+def mkdtemp(suffix=None, prefix=None, dir=None):
+    """``tempfile.mkdtemp`` with the same fail-fast check as :func:`mkstemp`."""
+    _check_writable_dir(dir)
+    return tempfile.mkdtemp(suffix=suffix, prefix=prefix, dir=dir)

@@ -7,6 +7,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import tempfile
+import atmem.private_paths as _private_paths
 from typing import Protocol
 
 
@@ -60,7 +61,7 @@ def _atomic_write(path: Path, content: bytes, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if path.is_symlink():
         raise ValueError("host configuration changed to a symlink")
-    descriptor, temporary = tempfile.mkstemp(prefix=".atmem-code-", dir=path.parent)
+    descriptor, temporary = _private_paths.mkstemp(prefix=".atmem-code-", dir=path.parent)
     try:
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(content)

@@ -10,6 +10,7 @@ from pathlib import Path
 from atmem.home.layout import compatible_home_path
 import stat
 import tempfile
+import atmem.private_paths as _private_paths
 from typing import Any
 from urllib.parse import urlparse
 
@@ -233,7 +234,7 @@ class DelegatedConfigStore:
                 for row in rows
             ],
         }
-        descriptor, temporary = tempfile.mkstemp(prefix=".delegated-context.", suffix=".tmp", dir=self.path.parent)
+        descriptor, temporary = _private_paths.mkstemp(prefix=".delegated-context.", suffix=".tmp", dir=self.path.parent)
         temporary_path = Path(temporary)
         try:
             protect_private_path(temporary_path)
