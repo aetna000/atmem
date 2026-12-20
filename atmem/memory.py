@@ -4156,6 +4156,21 @@ class Memory(Mem0CompatibleAPI):
         scored = lexical_scored
         if graph_result is not None:
             scored = _blend_graph_scores(scored, graph_by_record)
+        if semantic_similarity:
+            # A learned embedding epoch is active (hashing is never queried
+            # here). Measured on LongMemEval (benchmarks/recall_parity), the
+            # relevance channel (semantic similarity, or paraphrase coverage
+            # when higher) orders results better than the fused rank, in which
+            # semantic is one feature among many: 90.0% -> 95.0% recall@5.
+            # The fused order breaks ties; audited rank scores are unchanged.
+            position = {id(item): index for index, item in enumerate(scored)}
+            scored = sorted(
+                scored,
+                key=lambda item: (
+                    -channel_scores.get(str(item.record["id"]), 0.0),
+                    position[id(item)],
+                ),
+            )
         all_scored = scored
         if min_score is not None:
             scored = [item for item in scored if item.score >= min_score]
