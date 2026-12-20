@@ -12,6 +12,7 @@ from typing import Any
 from .config import BRIEF_TAG
 
 MAX_SESSIONS = 3
+FORMATS = ("claude-hook", "codex-hook", "gemini-hook", "copilot-hook", "text")
 
 
 def _wrap(text: str) -> str:
@@ -51,11 +52,14 @@ def compose(service: Any, *, host: str | None, cwd: str | None, session_id: str 
 def render(text: str, fmt: str) -> str:
     if fmt == "text":
         return text
-    if fmt in {"claude-hook", "codex-hook"}:
-        if not text:
-            return ""
-        return json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}})
-    raise ValueError("format must be claude-hook, codex-hook or text")
+    if fmt not in FORMATS:
+        raise ValueError("format must be one of " + ", ".join(FORMATS))
+    if not text:
+        return ""
+    if fmt == "copilot-hook":  # Copilot CLI reads a top-level additionalContext from sessionStart hooks
+        return json.dumps({"additionalContext": text})
+    # Claude Code, Codex and Gemini CLI share this SessionStart shape.
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}})
 
 
 def hook_input(stream: Any) -> dict[str, Any]:

@@ -13,10 +13,14 @@ import inspect
 from typing import Any, Callable
 
 # File and database hosts, in the order AtMem offers them.
-KNOWN_HOSTS = ("claude", "codex", "gemini", "cursor")
-DISPLAY_NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "cursor": "Cursor", "api": "API"}
+KNOWN_HOSTS = ("claude", "codex", "gemini", "copilot", "vscode", "cursor")
+DISPLAY_NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "copilot": "GitHub Copilot CLI",
+                 "vscode": "VS Code Copilot Chat", "cursor": "Cursor", "api": "API"}
+# Hosts `atmem history connect` can set up (MCP server, plus a brief hook and a note where the host has them).
+CONNECTABLE = ("claude", "codex", "gemini", "copilot", "vscode", "cursor")
 # Executables that show a host is installed even before it has written sessions.
-BINARIES = {"claude": ("claude",), "codex": ("codex",), "gemini": ("gemini",), "cursor": ("cursor", "cursor-agent")}
+BINARIES = {"claude": ("claude",), "codex": ("codex",), "gemini": ("gemini",), "copilot": ("copilot",),
+            "vscode": ("code", "code-insiders"), "cursor": ("cursor", "cursor-agent")}
 
 _FACTORIES: dict[str, Callable[[], Any]] = {}
 

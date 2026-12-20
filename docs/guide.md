@@ -671,10 +671,11 @@ and [multimodal observations](multimodal-observations.md).
 
 ## Session history
 
-`atmem history` lets Claude Code and Codex search their own past sessions.
+`atmem history` lets Claude Code, Codex, Gemini CLI, GitHub Copilot (CLI and
+VS Code Copilot Chat) and Cursor search their past sessions.
 `atmem init` asks per host before reading anything (`--history yes|no` answers
-without prompts); `atmem history enable claude codex`, `sync`, `search`,
-`read`, `sessions`, `exclude`, `forget`, `connect claude|codex --apply` and
+without prompts); `atmem history enable <host>`, `sync`, `search`,
+`read`, `sessions`, `exclude`, `forget`, `connect <host> --apply` and
 `hold`/`release` cover the rest. Agents use the `search_history`,
 `read_history`, `history_sessions` and `history_append` MCP tools. The full
 walk-through is in [Session history](session-history.md).

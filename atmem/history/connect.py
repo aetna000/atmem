@@ -1,4 +1,4 @@
-"""Connect Claude Code and Codex to session history, and undo it exactly.
+"""Connect coding agents to session history, and undo it exactly.
 
 ``atmem history connect claude --apply``
     registers the ``atmem`` MCP server for the user (``claude mcp add``) and
@@ -10,6 +10,22 @@
     adds an ``[mcp_servers.atmem]`` block to Codex's ``config.toml`` (only if
     there is none) and a marked section to Codex's ``AGENTS.md`` asking it to
     call ``search_history`` before answering about past work.
+
+``atmem history connect gemini --apply``
+    adds the ``atmem`` MCP server and SessionStart brief hooks to Gemini CLI's
+    ``settings.json`` and a marked section to ``~/.gemini/GEMINI.md``.
+
+``atmem history connect copilot --apply``
+    adds the ``atmem`` MCP server to GitHub Copilot CLI's ``mcp-config.json``,
+    a sessionStart brief hook in ``~/.copilot/hooks/atmem-history.json`` and a
+    marked section to ``~/.copilot/copilot-instructions.md``.
+
+``atmem history connect vscode --apply``
+    adds the ``atmem`` MCP server to VS Code's user ``mcp.json`` (Copilot Chat
+    agent mode) and an instructions file in the user prompts folder.
+
+``atmem history connect cursor --apply``
+    adds the ``atmem`` MCP server to ``~/.cursor/mcp.json``.
 
 Every file is changed through :class:`HostConfigTransaction`: a snapshot is
 taken first and kept in AtMem Home, the change is verified after writing, and
@@ -40,11 +56,17 @@ from atmem.code.adapters.base import (
     snapshot_configuration,
 )
 
-from .adapters import BINARIES, DISPLAY_NAMES, load_adapter
+from .adapters import BINARIES, CONNECTABLE, DISPLAY_NAMES, KNOWN_HOSTS, load_adapter
 from .adapters._jsonl import os_path
 from .config import HistoryConfig, history_dir
 
 HOOK_MARK = "history brief"
+CONNECT_NOTES = {"claude": " and a session-start brief", "codex": " and a note in AGENTS.md",
+                 "gemini": ", a session-start brief and a note in GEMINI.md",
+                 "copilot": ", a session-start brief and a note in copilot-instructions.md",
+                 "vscode": " and an instructions file for Copilot Chat", "cursor": ""}
+COPILOT_HOOK_FILE = "atmem-history.json"
+VSCODE_INSTRUCTIONS = "atmem-history.instructions.md"
 AGENTS_START = "<!-- atmem:history -->"
 AGENTS_END = "<!-- /atmem:history -->"
 TOML_START = "# atmem:history (added by `atmem history connect codex`)"
@@ -90,6 +112,40 @@ def codex_dir() -> Path:
 
     configured = os.environ.get("CODEX_HOME")
     return Path(configured).expanduser() if configured else user_home() / ".codex"
+
+
+def gemini_dir() -> Path:
+    from atmem.home.layout import user_home
+
+    configured = os.environ.get("GEMINI_CLI_HOME")
+    return (Path(configured).expanduser() if configured else user_home()) / ".gemini"
+
+
+def copilot_dir() -> Path:
+    from atmem.home.layout import user_home
+
+    configured = os.environ.get("COPILOT_HOME")
+    return Path(configured).expanduser() if configured else user_home() / ".copilot"
+
+
+def vscode_user_dir() -> Path:
+    """VS Code's user settings folder (stable build)."""
+    from atmem.home.layout import user_home
+
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        base = Path(appdata) if appdata else user_home() / "AppData" / "Roaming"
+        return base / "Code" / "User"
+    if sys.platform == "darwin":
+        return user_home() / "Library" / "Application Support" / "Code" / "User"
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    return (Path(xdg) if xdg else user_home() / ".config") / "Code" / "User"
+
+
+def cursor_dir() -> Path:
+    from atmem.home.layout import user_home
+
+    return user_home() / ".cursor"
 
 
 # -------------------------------------------------------------- file plans
@@ -195,6 +251,119 @@ def unplan_agents(current: bytes) -> bytes:
     return pattern.sub("\n", text).rstrip("\n").encode() + (b"\n" if text.strip() else b"")
 
 
+def _load_json_object(previous: bytes | None, what: str) -> dict[str, Any]:
+    if not previous or not previous.strip():
+        return {}
+    try:
+        value = json.loads(previous)
+    except ValueError as error:
+        raise ValueError(f"{what} is not plain JSON (comments?); add the AtMem entries by hand: {error}") from None
+    if not isinstance(value, dict):
+        raise ValueError(f"{what} must be a JSON object")
+    return value
+
+
+def _dump_json(value: Any) -> bytes:
+    return (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def _mcp_entry(**extra: Any) -> dict[str, Any]:
+    argv = atmem_argv("mcp")
+    entry: dict[str, Any] = {**extra, "command": argv[0], "args": argv[1:]}
+    if os.environ.get("ATMEM_HOME"):
+        entry["env"] = {"ATMEM_HOME": str(Path(os.environ["ATMEM_HOME"]).expanduser().resolve())}
+    return entry
+
+
+def _plan_mcp_servers(key: str, what: str, **extra: Any) -> Callable[[bytes | None], bytes]:
+    """Add ``<key>.atmem`` to a JSON MCP config, only when there is no ``atmem`` server yet."""
+    def plan(previous: bytes | None) -> bytes:
+        value = _load_json_object(previous, what)
+        servers = value.setdefault(key, {})
+        if not isinstance(servers, dict):
+            raise ValueError(f"{what}: {key} must be an object")
+        if "atmem" in servers:
+            return previous or b""
+        servers["atmem"] = _mcp_entry(**extra)
+        return _dump_json(value)
+    return plan
+
+
+def _unplan_mcp_servers(key: str) -> Callable[[bytes], bytes]:
+    def unplan(current: bytes) -> bytes:
+        value = json.loads(current) if current.strip() else {}
+        servers = value.get(key) if isinstance(value, dict) else None
+        if isinstance(servers, dict) and "-m" in json.dumps(servers.get("atmem", {})):
+            servers.pop("atmem", None)
+            if not servers:
+                value.pop(key)
+        return _dump_json(value)
+    return unplan
+
+
+def plan_gemini_settings(previous: bytes | None) -> bytes:
+    value = _load_json_object(previous, "Gemini CLI settings.json")
+    servers = value.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise ValueError("Gemini CLI mcpServers must be an object")
+    if "atmem" not in servers:
+        servers["atmem"] = _mcp_entry()
+    hooks = value.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("Gemini CLI hooks must be an object")
+    groups = hooks.setdefault("SessionStart", [])
+    if not isinstance(groups, list):
+        raise ValueError("Gemini CLI SessionStart hooks must be a list")
+    # Gemini CLI matches lifecycle events by exact source name; its timeout is in milliseconds.
+    command = shell_command(atmem_argv("history", "brief", "--host", "gemini", "--format", "gemini-hook", "--sync", "2"))
+    for matcher in ("startup", "resume"):
+        present = any(isinstance(g, dict) and g.get("matcher") == matcher
+                      and any(isinstance(h, dict) and HOOK_MARK in str(h.get("command", "")) for h in g.get("hooks", []))
+                      for g in groups)
+        if not present:
+            groups.append({"matcher": matcher, "hooks": [{"type": "command", "name": "atmem-history",
+                                                          "command": command, "timeout": 15000}]})
+    return _dump_json(value)
+
+
+def unplan_gemini_settings(current: bytes) -> bytes:
+    value = json.loads(_unplan_mcp_servers("mcpServers")(current))
+    groups = value.get("hooks", {}).get("SessionStart", []) if isinstance(value, dict) else []
+    kept = []
+    for group in groups:
+        if isinstance(group, dict):
+            handlers = [h for h in group.get("hooks", []) if not (isinstance(h, dict) and HOOK_MARK in str(h.get("command", ""))
+                                                                  and "atmem" in str(h.get("command", "")))]
+            if not handlers:
+                continue
+            group = {**group, "hooks": handlers}
+        kept.append(group)
+    if isinstance(value, dict) and isinstance(value.get("hooks"), dict):
+        if kept:
+            value["hooks"]["SessionStart"] = kept
+        else:
+            value["hooks"].pop("SessionStart", None)
+            if not value["hooks"]:
+                value.pop("hooks")
+    return _dump_json(value)
+
+
+def plan_copilot_hook(previous: bytes | None) -> bytes:
+    """AtMem's own hook file for Copilot CLI (PascalCase event: Claude-style snake_case input)."""
+    argv = atmem_argv("history", "brief", "--host", "copilot", "--format", "copilot-hook", "--sync", "2")
+    command = shell_command(argv)
+    entry = {"type": "command", "bash": command, "powershell": "& " + command, "timeoutSec": 15}
+    return _dump_json({"version": 1, "hooks": {"SessionStart": [entry]}})
+
+
+def plan_vscode_instructions(previous: bytes | None) -> bytes:
+    return ('---\napplyTo: "**"\ndescription: "AtMem session history"\n---\n' + AGENTS_TEXT).encode()
+
+
+def _remove_file(current: bytes) -> None:
+    return None
+
+
 # --------------------------------------------------- transaction adapters
 class FileAdapter:
     """Adapts one config file to HostConfigTransaction; verified by re-reading what was written."""
@@ -221,7 +390,7 @@ class FileAdapter:
         return self.plan(previous)
 
 
-def _targets(host: str) -> list[tuple[str, FileAdapter, Callable[[bytes], bytes]]]:
+def _targets(host: str) -> list[tuple[str, FileAdapter, Callable[[bytes], bytes | None]]]:
     if host == "claude":
         return [("settings", FileAdapter("claude", claude_dir() / "settings.json", plan_claude_settings, HOOK_MARK),
                  unplan_claude_settings)]
@@ -230,7 +399,33 @@ def _targets(host: str) -> list[tuple[str, FileAdapter, Callable[[bytes], bytes]
         return [("config", FileAdapter("codex", base / "config.toml", plan_codex_config, "mcp_servers.atmem"),
                  unplan_codex_config),
                 ("agents", FileAdapter("codex", base / "AGENTS.md", plan_agents, AGENTS_START), unplan_agents)]
-    raise ValueError("connect supports claude and codex")
+    if host == "gemini":
+        base = gemini_dir()
+        return [("settings", FileAdapter("gemini", base / "settings.json", plan_gemini_settings, HOOK_MARK),
+                 unplan_gemini_settings),
+                ("context", FileAdapter("gemini", base / "GEMINI.md", plan_agents, AGENTS_START), unplan_agents)]
+    if host == "copilot":
+        base = copilot_dir()
+        return [("mcp", FileAdapter("copilot", base / "mcp-config.json",
+                                    _plan_mcp_servers("mcpServers", "Copilot CLI mcp-config.json", type="local",
+                                                      tools=["*"]), '"atmem"'),
+                 _unplan_mcp_servers("mcpServers")),
+                ("hook", FileAdapter("copilot", base / "hooks" / COPILOT_HOOK_FILE, plan_copilot_hook, HOOK_MARK),
+                 _remove_file),
+                ("instructions", FileAdapter("copilot", base / "copilot-instructions.md", plan_agents, AGENTS_START),
+                 unplan_agents)]
+    if host == "vscode":
+        base = vscode_user_dir()
+        return [("mcp", FileAdapter("vscode", base / "mcp.json",
+                                    _plan_mcp_servers("servers", "VS Code mcp.json", type="stdio"), '"atmem"'),
+                 _unplan_mcp_servers("servers")),
+                ("instructions", FileAdapter("vscode", base / "prompts" / VSCODE_INSTRUCTIONS, plan_vscode_instructions,
+                                             AGENTS_START), _remove_file)]
+    if host == "cursor":
+        return [("mcp", FileAdapter("cursor", cursor_dir() / "mcp.json",
+                                    _plan_mcp_servers("mcpServers", "Cursor mcp.json"), '"atmem"'),
+                 _unplan_mcp_servers("mcpServers"))]
+    raise ValueError("connect supports " + ", ".join(CONNECTABLE))
 
 
 def _snapshot_file(host: str, name: str) -> Path:
@@ -299,7 +494,7 @@ def apply(host: str) -> dict[str, Any]:
             files.append({"file": name, "path": str(adapter.path), "changed": False})
             continue
         result = transaction.apply()
-        _save_snapshot(host, name, transaction.before, result["after_sha256"], extra if name in {"settings", "config"} else {})
+        _save_snapshot(host, name, transaction.before, result["after_sha256"], extra if host == "claude" else {})
         files.append({"file": name, "path": str(adapter.path), "changed": True, "after_sha256": result["after_sha256"]})
     report: dict[str, Any] = {"host": host, "applied": True, "files": files}
     if host == "claude":
@@ -327,7 +522,11 @@ def restore(host: str) -> dict[str, Any]:
             # The host changed the file since; take out only what AtMem added.
             current = snapshot_configuration(before.path)
             if current.content is not None:
-                _atomic_write(before.path, unplan(current.content), current.mode or 0o600)
+                remaining = unplan(current.content)
+                if remaining is None:
+                    before.path.unlink()
+                else:
+                    _atomic_write(before.path, remaining, current.mode or 0o600)
             outcome = {"restored": True, "path": str(before.path), "method": "removed AtMem entries only"}
         except FileNotFoundError:
             outcome = {"restored": True, "path": str(before.path), "method": "file already removed"}
@@ -343,7 +542,7 @@ def restore(host: str) -> dict[str, Any]:
 def detect_hosts() -> list[dict[str, Any]]:
     """Hosts with session files here or an executable on PATH, with session counts and size."""
     found = []
-    for host in ("claude", "codex", "gemini", "cursor"):
+    for host in KNOWN_HOSTS:
         adapter = load_adapter(host)
         if adapter is None:
             continue
@@ -383,12 +582,12 @@ def setup_history(choice: str | None, *, interactive: bool, connect: bool = True
     """The ``atmem init`` step: detect hosts, ask per host, store consent, offer to connect."""
     if choice is None and not interactive:
         return {"enabled": [], "declined": [], "connected": {},
-                "note": "not set up; run `atmem init --history yes` or `atmem history enable claude codex`."}
+                "note": "not set up; run `atmem init --history yes` or `atmem history enable claude codex` (or any of gemini, copilot, vscode, cursor)."}
     config = HistoryConfig.load()
     hosts = detect_hosts()
     report: dict[str, Any] = {"detected": hosts, "enabled": [], "declined": [], "connected": {}}
     if not hosts:
-        report["note"] = "no Claude Code or Codex sessions found on this machine."
+        report["note"] = "no agent sessions (Claude Code, Codex, Gemini CLI, Copilot, Cursor) found on this machine."
         return report
     store_home = history_dir()
     for item in hosts:
@@ -403,12 +602,11 @@ def setup_history(choice: str | None, *, interactive: bool, connect: bool = True
         report["enabled" if yes else "declined"].append(host)
     config.save()
     for host in report["enabled"]:
-        if host not in {"claude", "codex"} or not connect:
+        if host not in CONNECTABLE or not connect:
             continue
         name = DISPLAY_NAMES[host]
         if choice is None:
-            answer = ask(f"Let {name} search this history now (adds the AtMem MCP server"
-                         f"{' and a session-start brief' if host == 'claude' else ' and a note in AGENTS.md'})? [Y/n] ")
+            answer = ask(f"Let {name} search this history now (adds the AtMem MCP server{CONNECT_NOTES[host]})? [Y/n] ")
             if answer.strip().lower() not in {"", "y", "yes"}:
                 continue
         try:

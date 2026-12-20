@@ -1,7 +1,8 @@
 # Session history
 
-Your coding agents already keep a record of every session. Claude Code writes
-one under `~/.claude/projects`, Codex under `~/.codex/sessions`. AtMem turns
+Your coding agents already keep a record of every session: Claude Code, Codex,
+Gemini CLI, GitHub Copilot (the CLI and Copilot Chat in VS Code) and Cursor
+all write one to disk. AtMem turns
 those records into something your agents can search, so a new session can find
 what an earlier one did: the error you hit last Tuesday, the command that fixed
 it, the decision you made and why.
@@ -28,7 +29,8 @@ pip install --upgrade atmem
 atmem init
 ```
 
-`atmem init` looks for Claude Code and Codex, shows how many sessions each has,
+`atmem init` looks for Claude Code, Codex, Gemini CLI, Copilot CLI, VS Code
+Copilot Chat and Cursor, shows how many sessions each has,
 and asks before reading anything:
 
 ```
@@ -47,10 +49,9 @@ atmem init --history no       # leave session history off
 Or turn hosts on one at a time:
 
 ```bash
-atmem history enable claude codex
+atmem history enable claude codex gemini copilot vscode cursor
 atmem history sync              # index now (atmem mcp also does this in the background)
-atmem history connect claude --apply
-atmem history connect codex --apply
+atmem history connect claude --apply     # or codex, gemini, copilot, vscode, cursor
 ```
 
 Nothing is indexed for a host until you say yes to it. AtMem opens the session
@@ -76,7 +77,35 @@ ships the MCP server, the same hooks and a `search-history` skill.
 - adds a short, marked section to `~/.codex/AGENTS.md` asking Codex to call
   `search_history` before answering about past work.
 
-`atmem history connect claude` without `--apply` shows what would change.
+**Gemini CLI** (`atmem history connect gemini --apply`):
+
+- adds the `atmem` MCP server and two SessionStart hooks (startup and resume)
+  to `~/.gemini/settings.json`, so Gemini gets the same short note at the
+  start of a session;
+- adds a marked section to `~/.gemini/GEMINI.md`.
+
+**GitHub Copilot CLI** (`atmem history connect copilot --apply`):
+
+- adds the `atmem` MCP server to `~/.copilot/mcp-config.json`;
+- adds a sessionStart hook in `~/.copilot/hooks/atmem-history.json` that gives
+  Copilot the short note at the start of a session;
+- adds a marked section to `~/.copilot/copilot-instructions.md`.
+
+All three follow `$COPILOT_HOME` if you set it.
+
+**VS Code Copilot Chat** (`atmem history connect vscode --apply`):
+
+- adds the `atmem` MCP server to your VS Code user `mcp.json`, so Copilot
+  Chat in agent mode can call `search_history`;
+- adds `atmem-history.instructions.md` to your VS Code user prompts folder.
+
+**Cursor** (`atmem history connect cursor --apply`) adds the `atmem` MCP server
+to `~/.cursor/mcp.json`.
+
+If a settings file has comments in it, AtMem leaves it alone and tells you
+what to add by hand.
+
+`atmem history connect <host>` without `--apply` shows what would change.
 `--restore` puts every file back the way it was. If the host edited the file in
 the meantime, AtMem removes only what it added.
 
@@ -261,7 +290,9 @@ counts, nothing else.
 |---|---|
 | Claude Code | `~/.claude/projects/*/*.jsonl`, including subagent transcripts (or `$CLAUDE_CONFIG_DIR`) |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl` and `~/.codex/archived_sessions` (or `$CODEX_HOME`) |
-| Gemini CLI | `~/.gemini/tmp/<project>/chats` |
+| Gemini CLI | `~/.gemini/tmp/<project>/chats` (or `$GEMINI_CLI_HOME`) |
+| GitHub Copilot CLI | `~/.copilot/session-state/<session>/events.jsonl` (or `$COPILOT_HOME`) |
+| VS Code Copilot Chat | `chatSessions` in VS Code's `workspaceStorage`, opened read-only |
 | Cursor | Cursor's `state.vscdb`, opened read-only |
 | Your app | whatever you send to `history_append` / `Memory.history.append` |
 

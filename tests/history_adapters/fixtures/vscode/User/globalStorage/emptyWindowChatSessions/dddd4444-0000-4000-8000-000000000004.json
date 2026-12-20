@@ -1,0 +1,27 @@
+{
+ "version": 3,
+ "sessionId": "dddd4444-0000-4000-8000-000000000004",
+ "creationDate": 1767500000000,
+ "requests": [
+  {
+   "requestId": "request_d1",
+   "responseId": "response_d1",
+   "timestamp": 1767500001000,
+   "message": {
+    "parts": [
+     {
+      "kind": "text",
+      "text": "What is a demo?"
+     }
+    ]
+   },
+   "response": [
+    {
+     "value": "A small example.",
+     "supportThemeIcons": false,
+     "supportHtml": false
+    }
+   ]
+  }
+ ]
+}

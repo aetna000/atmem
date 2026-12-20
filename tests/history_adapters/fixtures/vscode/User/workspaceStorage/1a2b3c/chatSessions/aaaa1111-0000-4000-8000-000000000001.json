@@ -1,0 +1,285 @@
+{
+ "version": 3,
+ "requesterUsername": "demo",
+ "responderUsername": "GitHub Copilot",
+ "initialLocation": "panel",
+ "sessionId": "aaaa1111-0000-4000-8000-000000000001",
+ "creationDate": 1767323045000,
+ "lastMessageDate": 1767323145000,
+ "customTitle": "Explain the demo parser",
+ "requests": [
+  {
+   "requestId": "request_a1",
+   "responseId": "response_a1",
+   "timestamp": 1767323050000,
+   "message": {
+    "text": "How does the demo parser read input?",
+    "parts": [
+     {
+      "kind": "text",
+      "text": "How does the demo parser read input?"
+     }
+    ]
+   },
+   "variableData": {
+    "variables": []
+   },
+   "response": [
+    {
+     "kind": "thinking",
+     "id": "th1",
+     "value": "private reasoning that must be skipped"
+    },
+    {
+     "kind": "mcpServersStarting",
+     "didStartServerIds": []
+    },
+    {
+     "kind": "prepareToolInvocation",
+     "toolName": "copilot_readFile"
+    },
+    {
+     "kind": "toolInvocationSerialized",
+     "toolId": "copilot_readFile",
+     "toolCallId": "call_read_1",
+     "invocationMessage": {
+      "value": "Reading parser.py",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     },
+     "pastTenseMessage": {
+      "value": "Read parser.py",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     },
+     "isConfirmed": {
+      "type": 1
+     },
+     "isComplete": true,
+     "source": {
+      "type": "internal",
+      "label": "Built-In"
+     }
+    },
+    {
+     "kind": "progressMessage",
+     "content": {
+      "value": "Searching the workspace",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     }
+    },
+    {
+     "value": "The parser reads input line by line in ",
+     "supportThemeIcons": false,
+     "supportHtml": false
+    },
+    {
+     "kind": "inlineReference",
+     "inlineReference": {
+      "$mid": 1,
+      "fsPath": "/work/demo project/parser.py",
+      "external": "file:///work/demo project/parser.py",
+      "path": "/work/demo project/parser.py",
+      "scheme": "file"
+     }
+    },
+    {
+     "value": " and calls ",
+     "supportThemeIcons": false,
+     "supportHtml": false
+    },
+    {
+     "kind": "inlineReference",
+     "inlineReference": {
+      "name": "parse_line",
+      "kind": 12,
+      "containerName": "",
+      "location": {
+       "uri": {
+        "$mid": 1,
+        "fsPath": "/work/demo project/parser.py",
+        "external": "file:///work/demo project/parser.py",
+        "path": "/work/demo project/parser.py",
+        "scheme": "file"
+       },
+       "range": {}
+      }
+     }
+    },
+    {
+     "value": ".",
+     "supportThemeIcons": false,
+     "supportHtml": false,
+     "baseUri": {
+      "$mid": 1,
+      "fsPath": "/work/demo project/",
+      "external": "file:///work/demo project/",
+      "path": "/work/demo project/",
+      "scheme": "file"
+     }
+    },
+    {
+     "kind": "codeblockUri",
+     "uri": {
+      "$mid": 1,
+      "fsPath": "/work/demo project/parser.py",
+      "external": "file:///work/demo project/parser.py",
+      "path": "/work/demo project/parser.py",
+      "scheme": "file"
+     },
+     "isEdit": true
+    },
+    {
+     "kind": "textEditGroup",
+     "uri": {
+      "$mid": 1,
+      "fsPath": "/work/demo project/parser.py",
+      "external": "file:///work/demo project/parser.py",
+      "path": "/work/demo project/parser.py",
+      "scheme": "file"
+     },
+     "edits": [],
+     "done": true
+    },
+    {
+     "kind": "undoStop",
+     "id": "stop1"
+    },
+    {
+     "kind": "futurePartKind",
+     "payload": 1
+    }
+   ],
+   "result": {
+    "timings": {
+     "totalElapsed": 1000
+    },
+    "metadata": {}
+   },
+   "followups": [],
+   "isCanceled": false,
+   "contentReferences": [],
+   "codeCitations": []
+  },
+  {
+   "requestId": "request_a2",
+   "responseId": "response_a2",
+   "timestamp": 1767323100000,
+   "message": {
+    "text": "Run the demo tests",
+    "parts": [
+     {
+      "kind": "text",
+      "text": "Run the demo tests"
+     }
+    ]
+   },
+   "response": [
+    {
+     "kind": "toolInvocationSerialized",
+     "toolId": "run_in_terminal",
+     "toolCallId": "call_term_1",
+     "invocationMessage": "Running tests",
+     "isConfirmed": {
+      "type": 1
+     },
+     "isComplete": true,
+     "toolSpecificData": {
+      "kind": "terminal",
+      "language": "sh",
+      "commandLine": {
+       "original": "pytest -q tests/demo"
+      },
+      "terminalCommandId": "tc1",
+      "terminalCommandState": {
+       "exitCode": 1,
+       "duration": 10,
+       "timestamp": 1767323101000
+      },
+      "terminalCommandOutput": {
+       "text": "1 failed, 3 passed",
+       "lineCount": 1
+      }
+     }
+    },
+    {
+     "kind": "toolInvocationSerialized",
+     "toolId": "mcp_demo_lookup",
+     "toolCallId": "call_mcp_1",
+     "invocationMessage": {
+      "value": "Running lookup",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     },
+     "pastTenseMessage": {
+      "value": "Ran lookup",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     },
+     "isComplete": true,
+     "resultDetails": {
+      "input": "{\"term\": \"demo\"}",
+      "output": [
+       {
+        "type": "embed",
+        "isText": true,
+        "value": "demo found"
+       }
+      ],
+      "isError": false
+     }
+    },
+    {
+     "kind": "toolInvocationSerialized",
+     "toolId": "manage_todo_list",
+     "toolCallId": "call_todo_1",
+     "invocationMessage": {
+      "value": "Updating todo list",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     },
+     "isComplete": true,
+     "toolSpecificData": {
+      "kind": "todoList",
+      "todoList": []
+     }
+    },
+    {
+     "kind": "markdownContent",
+     "content": {
+      "value": "One demo test fails."
+     }
+    },
+    {
+     "kind": "warning",
+     "content": {
+      "value": "Rate limited",
+      "supportThemeIcons": false,
+      "supportHtml": false
+     }
+    },
+    {
+     "kind": "confirmation",
+     "title": "Continue?",
+     "message": "x",
+     "data": {},
+     "buttons": [],
+     "isUsed": true
+    }
+   ],
+   "isCanceled": false
+  },
+  {
+   "requestId": "request_a3",
+   "responseId": "response_a3",
+   "timestamp": 1767323140000,
+   "message": {
+    "text": "",
+    "parts": []
+   },
+   "response": [],
+   "isCanceled": true
+  }
+ ]
+}

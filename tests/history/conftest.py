@@ -63,6 +63,7 @@ def hist(tmp_path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(user / "AppData" / "Roaming"))
     monkeypatch.setenv("LOCALAPPDATA", str(user / "AppData" / "Local"))
     monkeypatch.delenv("GEMINI_CLI_HOME", raising=False)
+    monkeypatch.delenv("COPILOT_HOME", raising=False)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setenv("ATMEM_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("ATMEM_DB", str(tmp_path / "home" / "memory" / "memories.db"))

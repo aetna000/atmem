@@ -181,3 +181,119 @@ def test_python_dash_m_atmem_runs_the_cli(hist):
     out = subprocess.run([sys.executable, "-m", "atmem", "history", "status"], capture_output=True, text=True,
                          check=True)
     assert "not set up" in out.stdout
+
+
+# ------------------------------------------------- Gemini, Copilot, VS Code, Cursor
+@pytest.fixture
+def agent_homes(hist, tmp_path, monkeypatch):
+    gemini, copilot = tmp_path / "gemini-home", tmp_path / "copilot-home"
+    monkeypatch.setenv("GEMINI_CLI_HOME", str(gemini))
+    monkeypatch.setenv("COPILOT_HOME", str(copilot))
+    return {"gemini": gemini / ".gemini", "copilot": copilot}
+
+
+def test_connect_gemini_apply_and_restore(agent_homes, monkeypatch, capsys):
+    base = agent_homes["gemini"]
+    base.mkdir(parents=True)
+    settings, context = base / "settings.json", base / "GEMINI.md"
+    original = json.dumps({"ui": {"theme": "x"}, "hooks": {"BeforeTool": [{"hooks": [{"type": "command",
+                                                                                         "command": "echo mine"}]}]}}).encode()
+    settings.write_bytes(original)
+    code, out, _ = run(monkeypatch, capsys, "history", "connect", "gemini", "--apply")
+    assert code == 0, out
+    value = json.loads(settings.read_text())
+    assert value["ui"] == {"theme": "x"} and value["hooks"]["BeforeTool"]
+    server = value["mcpServers"]["atmem"]
+    assert server["command"] == sys.executable and server["args"][-1] == "mcp" and server["env"]["ATMEM_HOME"]
+    groups = {g["matcher"]: g["hooks"][0] for g in value["hooks"]["SessionStart"]}
+    assert set(groups) == {"startup", "resume"}
+    assert "--format gemini-hook" in groups["startup"]["command"] and groups["startup"]["timeout"] == 15000
+    assert "call search_history" in context.read_text()
+    run(monkeypatch, capsys, "history", "connect", "gemini", "--apply")
+    assert len(json.loads(settings.read_text())["hooks"]["SessionStart"]) == 2
+    code, _, _ = run(monkeypatch, capsys, "history", "connect", "gemini", "--restore")
+    assert code == 0 and settings.read_bytes() == original and not context.exists()
+
+    # Host edited settings after connecting: restore removes only AtMem's entries.
+    connect.apply("gemini")
+    value = json.loads(settings.read_text())
+    value["model"] = {"name": "edited"}
+    settings.write_text(json.dumps(value))
+    connect.restore("gemini")
+    value = json.loads(settings.read_text())
+    assert value["model"] == {"name": "edited"} and "mcpServers" not in value and "SessionStart" not in value["hooks"]
+
+
+def test_connect_gemini_refuses_settings_with_comments(agent_homes):
+    base = agent_homes["gemini"]
+    base.mkdir(parents=True)
+    (base / "settings.json").write_text('{\n  // mine\n  "ui": {}\n}\n')
+    with pytest.raises(ValueError, match="not plain JSON"):
+        connect.apply("gemini")
+    assert "// mine" in (base / "settings.json").read_text()
+
+
+def test_connect_copilot_apply_and_restore(agent_homes, monkeypatch, capsys):
+    base = agent_homes["copilot"]
+    (base / "hooks").mkdir(parents=True)
+    mine = base / "hooks" / "mine.json"
+    mine.write_text('{"version": 1, "hooks": {}}')
+    mcp = base / "mcp-config.json"
+    original = json.dumps({"mcpServers": {"other": {"type": "local", "command": "x", "args": [], "tools": ["*"]}}}).encode()
+    mcp.write_bytes(original)
+    code, out, _ = run(monkeypatch, capsys, "history", "connect", "copilot", "--apply")
+    assert code == 0, out
+    servers = json.loads(mcp.read_text())["mcpServers"]
+    assert servers["other"]["command"] == "x"
+    assert servers["atmem"]["type"] == "local" and servers["atmem"]["tools"] == ["*"]
+    assert servers["atmem"]["command"] == sys.executable and servers["atmem"]["args"][-1] == "mcp"
+    hook = json.loads((base / "hooks" / "atmem-history.json").read_text())
+    entry = hook["hooks"]["SessionStart"][0]
+    assert hook["version"] == 1 and entry["timeoutSec"] == 15
+    assert "--format copilot-hook" in entry["bash"] and entry["powershell"].startswith("& ")
+    assert "call search_history" in (base / "copilot-instructions.md").read_text()
+    code, _, _ = run(monkeypatch, capsys, "history", "connect", "copilot", "--restore")
+    assert code == 0 and mcp.read_bytes() == original
+    assert not (base / "hooks" / "atmem-history.json").exists() and mine.exists()
+    assert not (base / "copilot-instructions.md").exists()
+
+
+def test_connect_vscode_and_cursor(agent_homes, monkeypatch):
+    vscode = connect.vscode_user_dir()
+    vscode.mkdir(parents=True)
+    (vscode / "mcp.json").write_text('{"servers": {"gh": {"type": "http", "url": "https://example.test"}}}')
+    connect.apply("vscode")
+    servers = json.loads((vscode / "mcp.json").read_text())["servers"]
+    assert servers["gh"]["url"] == "https://example.test" and servers["atmem"]["type"] == "stdio"
+    instructions = (vscode / "prompts" / "atmem-history.instructions.md").read_text()
+    assert instructions.startswith('---\napplyTo: "**"') and "search_history" in instructions
+    connect.restore("vscode")
+    assert "atmem" not in json.loads((vscode / "mcp.json").read_text())["servers"]
+    assert not (vscode / "prompts" / "atmem-history.instructions.md").exists()
+
+    report = connect.apply("cursor")
+    path = connect.cursor_dir() / "mcp.json"
+    assert report["files"][0]["changed"] and json.loads(path.read_text())["mcpServers"]["atmem"]["args"][-1] == "mcp"
+    connect.restore("cursor")
+    assert not path.exists()
+
+
+def test_vscode_user_dir_per_platform(monkeypatch, tmp_path):
+    monkeypatch.setattr(connect.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert connect.vscode_user_dir() == tmp_path / "xdg" / "Code" / "User"
+    monkeypatch.setattr(connect.sys, "platform", "darwin")
+    assert connect.vscode_user_dir().parts[-4:] == ("Library", "Application Support", "Code", "User")
+    monkeypatch.setattr(connect.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    assert connect.vscode_user_dir() == tmp_path / "roaming" / "Code" / "User"
+
+
+@pytest.mark.parametrize("fmt, expected", [
+    ("gemini-hook", {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "hi"}}),
+    ("copilot-hook", {"additionalContext": "hi"}),
+])
+def test_brief_hook_formats(fmt, expected):
+    from atmem.history.brief import render
+
+    assert json.loads(render("hi", fmt)) == expected and render("", fmt) == ""

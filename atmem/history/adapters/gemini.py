@@ -58,6 +58,8 @@ _MESSAGE_KINDS = {
     "warning": ("system", "context"),
     "system": ("system", "context"),
 }
+# User messages Gemini CLI writes itself (the session setup block), kept as context, never as prompts.
+CONTEXT_PREFIXES = ("<session_context", "<environment_context", "<user_instructions")
 # Part keys that carry no searchable text (media, thoughts, code execution).
 _SKIPPED_PARTS = {
     "inlineData",
@@ -266,6 +268,8 @@ class _Parser:
             shown, _, _ = self._parts(message.get("displayContent"))
             if shown.strip():
                 text = shown
+        if mtype == "user" and text.lstrip().startswith(CONTEXT_PREFIXES):
+            role, kind = "system", "context"
         if text.strip():
             self._add(mid, ts, role, kind, text, None)
         for index, call in enumerate(calls):

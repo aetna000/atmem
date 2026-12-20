@@ -70,7 +70,8 @@ def test_readme_leads_with_the_three_core_jobs() -> None:
     assert "## Optional add-ons" in readme
     assert "atmem --help-all" in readme
     for word in ("experimental", "self-tested", "pilot", "not proven", "synthetic"):
-        assert word not in readme.casefold(), word
+        # Whole words only: "Copilot" is a product name, not a hedge.
+        assert not re.search(rf"\b{re.escape(word)}\b", readme.casefold()), word
 
 
 def test_full_guide_keeps_integration_quick_starts() -> None:

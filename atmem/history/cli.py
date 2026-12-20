@@ -8,13 +8,14 @@ import os
 import sys
 from typing import Any
 
-from .adapters import DISPLAY_NAMES, KNOWN_HOSTS
+from .adapters import CONNECTABLE, DISPLAY_NAMES, KNOWN_HOSTS
+from .brief import FORMATS
 from .adapters.base import KINDS
 
 
 def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(
-        "history", help="Search your past Claude Code and Codex sessions; set up, exclude and forget",
+        "history", help="Search your past agent sessions (Claude Code, Codex, Gemini, Copilot, Cursor); set up, exclude and forget",
         description="Session history: AtMem reads your agent session files read-only, keeps a searchable index on "
                     "this machine and lets your agents search it through MCP.")
     commands = parser.add_subparsers(dest="history_command", required=True)
@@ -60,7 +61,7 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     brief = common(commands.add_parser("brief", help="Recent sessions in this project, for a session-start hook"),
                    json_flag=False)
     brief.add_argument("--host", choices=KNOWN_HOSTS)
-    brief.add_argument("--format", choices=("claude-hook", "codex-hook", "text"), default="text")
+    brief.add_argument("--format", choices=FORMATS, default="text")
     brief.add_argument("--sync", type=float, default=0.0, metavar="SECONDS",
                        help="Index new turns first, for at most this many seconds")
     brief.add_argument("--cwd", help="Project directory (default: from the hook input or the current directory)")
@@ -78,8 +79,8 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     which.add_argument("--session")
     which.add_argument("--all", action="store_true")
 
-    connect = common(commands.add_parser("connect", help="Let Claude Code or Codex search this history"))
-    connect.add_argument("host", choices=("claude", "codex"))
+    connect = common(commands.add_parser("connect", help="Let an agent (Claude Code, Codex, Gemini CLI, Copilot, VS Code, Cursor) search this history"))
+    connect.add_argument("host", choices=CONNECTABLE)
     mode = connect.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="Make the change (default: preview only)")
     mode.add_argument("--restore", action="store_true", help="Undo a previous --apply")
@@ -194,7 +195,7 @@ def _settings(args: argparse.Namespace) -> int:
                      + ", ".join(f"{k} ({v})" for k, v in sorted(status["unknown_record_types"].items())))
     lines.append(f"Index: {status['path']}")
     _print(args, status, "\n".join(lines) if config.hosts else
-           "Session history is not set up. Run `atmem init` or `atmem history enable claude codex`.")
+           "Session history is not set up. Run `atmem init` or `atmem history enable <host>` (claude, codex, gemini, copilot, vscode, cursor).")
     return 0
 
 
@@ -238,7 +239,7 @@ def _sync(args: argparse.Namespace) -> int:
 
     config = HistoryConfig.load()
     if not config.consented_hosts():
-        print("Session history is not switched on. Run `atmem history enable claude codex` first.", file=sys.stderr)
+        print("Session history is not switched on. Run `atmem init` or `atmem history enable <host>` first.", file=sys.stderr)
         return 2
     store = HistoryStore.open_default()
     memory_box: list[Any] = []

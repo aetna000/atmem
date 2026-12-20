@@ -1,7 +1,8 @@
 """Write the synthetic session fixtures under this directory.
 
 The record types and key names mirror what ``scripts/history_format_probe.py``
-reported for real Claude Code 2.1 and Codex 0.172 session files. Every value is
+reported for real Claude Code 2.1, Codex 0.172 and GitHub Copilot CLI 1.0.120
+session files. Every value is
 invented: no text, path, id or timestamp comes from a real session.
 
 Run ``python tests/history/fixtures/build_fixtures.py`` to regenerate.
@@ -15,10 +16,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CLAUDE_VERSION = "2.1"
 CODEX_VERSION = "0.172"
+COPILOT_VERSION = "1.0.120"
 
 CLAUDE_SESSION = "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e"
 CLAUDE_AGENT = "a1b2c3d4e5f60718"
 CODEX_SESSION = "7c6b5a49-3827-4165-9054-a3b2c1d0e9f8"
+COPILOT_SESSION = "5d4c3b2a-1908-4f7e-8d6c-5b4a39281706"
 CWD = "/home/dev/projects/falcon"
 
 
@@ -204,6 +207,109 @@ def codex_records() -> list[dict]:
     return rows
 
 
+def copilot_records() -> list[dict]:
+    sid = COPILOT_SESSION
+    rows: list[dict] = []
+
+    def add(kind: str, data: dict) -> None:
+        index = len(rows)
+        rows.append({"type": kind, "data": data, "id": f"ev-{index:04d}",
+                     "timestamp": f"2026-12-03T11:00:{index:02d}.000Z",
+                     "parentId": f"ev-{index - 1:04d}" if index else None})
+
+    task = "task-0001"
+    add("session.start", {"sessionId": sid, "version": 1, "producer": "copilot-agent", "copilotVersion": "1.0.120",
+                          "startTime": "2026-12-03T11:00:00.000Z", "alreadyInUse": False, "remoteSteerable": False,
+                          "contextTier": None, "selectedModel": "model-x",
+                          "context": {"cwd": CWD, "gitRoot": CWD, "branch": "main", "headCommit": "0" * 40,
+                                      "repository": "dev/falcon", "repositoryHost": "example.invalid",
+                                      "hostType": "github"}})
+    add("session.model_change", {"newModel": "model-x", "previousModel": None, "source": "config",
+                                 "reasoningEffort": None, "contextTier": None})
+    add("session.auto_mode_resolved", {})
+    add("session.tool_baseline", {})
+    add("system.message", {"role": "system", "content": "system prompt text", "interactionId": "i1",
+                           "metadata": {"variables": {}}})
+    add("instruction.update", {"name": "repo", "content": "injected instructions", "authority": "repo",
+                               "boundary": "b", "fallback": "f", "lifetime": "session", "postInitial": False})
+    add("hook.start", {"hookInvocationId": "h1", "hookType": "userPromptSubmitted", "input": {}})
+    add("hook.end", {"hookInvocationId": "h1", "hookType": "userPromptSubmitted", "success": True})
+    add("user.message", {"content": "Why does the heron build fail with error H7302 on arm64? "
+                                    "Remember that I prefer ninja over make.",
+                         "transformedContent": "<current_datetime>x</current_datetime> injected copy of the prompt",
+                         "messageId": "msg-u1", "interactionId": "i1", "turnId": "t1", "delivery": "idle",
+                         "parentAgentTaskId": task, "hasSubmittedTask": True,
+                         "supportedNativeDocumentMimeTypes": []})
+    add("assistant.turn_start", {"turnId": "t1", "interactionId": "i1"})
+    add("assistant.message", {"content": "", "messageId": "msg-a1", "interactionId": "i1", "turnId": "t1",
+                              "apiCallId": "c1", "model": "model-x", "providerId": "p", "rte": False,
+                              "originatingMessageId": "msg-u1", "reasoningText": "private reasoning",
+                              "reasoningOpaque": "opaque", "encryptedContent": "enc",
+                              "reasoningBlocks": {"provider": "p", "blocks": []}, "serverTools": {"provider": "p"},
+                              "toolRequests": [{"toolCallId": "call-1", "name": "bash", "type": "function",
+                                                "arguments": {}, "toolTitle": "Run", "intentionSummary": "s"}]})
+    add("tool.execution_start", {"toolCallId": "call-1", "toolName": "bash", "toolTitle": "Run", "turnId": "t1",
+                                 "model": "model-x", "arguments": {"command": "cmake --build build-arm64",
+                                                                    "description": "Build"},
+                                 "shellToolInfo": {"hasWriteFileRedirection": False, "possiblePaths": []}})
+    add("permission.requested", {"requestId": "r1", "ownerSessionId": sid, "agentMode": "interactive",
+                                 "permissionMode": "ask", "permissionRequest": {"kind": "shell"},
+                                 "promptRequest": {"kind": "shell"}})
+    add("permission.completed", {"requestId": "r1", "toolCallId": "call-1", "decisionSource": "user",
+                                 "result": {"kind": "approved"}})
+    add("tool.execution_complete", {"toolCallId": "call-1", "success": True, "turnId": "t1", "interactionId": "i1",
+                                    "model": "model-x", "rte": False, "toolTelemetry": {"metrics": {}},
+                                    "shellExecution": {"exitCode": 2},
+                                    "result": {"content": "error H7302: NEON intrinsics missing for arm64",
+                                               "detailedContent": "full detailed output"}})
+    add("tool.execution_start", {"toolCallId": "call-2", "toolName": "atmem-search_history", "toolTitle": "Search",
+                                 "turnId": "t1", "model": "model-x", "mcpServerName": "atmem",
+                                 "mcpConfigServerName": "atmem", "mcpConfigSource": "user", "mcpTransport": "stdio",
+                                 "mcpToolName": "search_history", "arguments": '{"query": "H7302"}'})
+    add("tool.execution_complete", {"toolCallId": "call-2", "success": False, "turnId": "t1", "interactionId": "i1",
+                                    "model": "model-x", "rte": False, "toolTelemetry": {"metrics": {}},
+                                    "error": {"code": "timeout", "message": "MCP server did not answer"}})
+    add("assistant.message", {"content": "H7302 means the arm64 toolchain lacks NEON; ", "messageId": "msg-a2",
+                              "interactionId": "i1", "turnId": "t1", "chunkIndex": 0, "chunkCount": 2,
+                              "phase": "final_answer", "toolRequests": [], "reasoningText": "private reasoning"})
+    add("assistant.message", {"content": "enable -mfpu=neon in the heron toolchain file.", "messageId": "msg-a3",
+                              "interactionId": "i1", "turnId": "t1", "chunkIndex": 1, "chunkCount": 2,
+                              "phase": "final_answer", "toolRequests": []})
+    add("assistant.turn_end", {"turnId": "t1"})
+    add("session.usage_record", {})
+    add("session.usage_checkpoint", {})
+    add("session.info", {"infoType": "search_subagent_exploration_guidance", "message": "guidance"})
+    add("session.error", {"errorType": "rate_limit", "message": "slow down", "statusCode": 429,
+                          "originatingMessageId": "msg-u1", "providerCallId": "c", "serviceRequestId": "s"})
+    add("session.mode_changed", {"previousMode": "interactive", "newMode": "plan"})
+    add("session.mode_notice_delivered", {"mode": "plan", "instructionUpdatePersisted": True})
+    add("session.context_changed", {"cwd": CWD + "/build"})
+    add("session.compaction_start", {})
+    add("session.compaction_complete", {"success": True,
+                                        "summaryContent": "Summary: H7302 fixed by enabling NEON for arm64."})
+    add("session.shutdown", {"shutdownType": "routine", "sessionStartTime": 0, "codeChanges": {}, "modelMetrics": {},
+                             "currentModel": "model-x", "currentTokens": 0, "conversationTokens": 0,
+                             "systemTokens": 0, "toolDefinitionsTokens": 0, "totalApiDurationMs": 0,
+                             "totalNanoAiu": 0, "totalPremiumRequests": 0, "eventsFileSizeBytes": 0})
+    return rows
+
+
+COPILOT_WORKSPACE = """id: {sid}
+cwd: {cwd}
+git_root: {cwd}
+branch: main
+client_name: cli
+name: >-
+  Fix heron arm64
+  build error H7302
+user_named: false
+summary_count: 0
+fork_count: 0
+created_at: 2026-12-03T11:00:00.000Z
+updated_at: 2026-12-03T11:01:00.000Z
+"""
+
+
 def write(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8", newline="\n")
@@ -215,6 +321,10 @@ def main() -> None:
     write(project / CLAUDE_SESSION / "subagents" / f"agent-{CLAUDE_AGENT}.jsonl", claude_subagent_records())
     codex = HERE / "codex" / CODEX_VERSION / "sessions" / "2026" / "12" / "02"
     write(codex / f"rollout-2026-12-02T10-00-00-{CODEX_SESSION}.jsonl", codex_records())
+    copilot = HERE / "copilot" / COPILOT_VERSION / "session-state" / COPILOT_SESSION
+    write(copilot / "events.jsonl", copilot_records())
+    (copilot / "workspace.yaml").write_text(COPILOT_WORKSPACE.format(sid=COPILOT_SESSION, cwd=CWD),
+                                            encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

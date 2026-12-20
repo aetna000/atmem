@@ -265,3 +265,19 @@ def test_long_paths(home, tmp_path):
     assert len(str(found[0])) > 260
     _, turns, offset = adapter.parse(found[0], 0, {})
     assert len(turns) == 15 and offset > 0
+
+
+def test_session_context_block_is_context_not_a_prompt(home, tmp_path):
+    """Gemini CLI 0.46 writes its own setup block as a user message; it must never be searched or mined for facts."""
+    path = tmp_path / "session-2026-12-20T06-51-dddd4444.jsonl"
+    meta = {"sessionId": "dddd4444-0000-4000-8000-000000000004", "projectHash": "0" * 64,
+            "startTime": "2026-12-20T06:51:00.000Z", "lastUpdated": "2026-12-20T06:51:00.000Z", "kind": "main"}
+    setup = {"id": "c1", "timestamp": "2026-12-20T06:51:01.000Z", "type": "user",
+             "content": [{"text": "<session_context>\nThis is the Gemini CLI.\nMy operating system is: darwin\n</session_context>"}]}
+    real = {"id": "u1", "timestamp": "2026-12-20T06:51:02.000Z", "type": "user", "content": [{"text": "Deploy the api"}]}
+    lines = [meta, {"$set": {"messages": [setup], "lastUpdated": "2026-12-20T06:51:01.000Z"}}, real]
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    _, turns, _ = GeminiAdapter(home=home).parse(path, 0, {})
+    kinds = {t.native_id: (t.role, t.kind) for t in turns}
+    assert kinds["c1"] == ("system", "context")
+    assert kinds["u1"] == ("user", "prompt")
