@@ -40,11 +40,11 @@ def test_documented_mcp_catalog_matches_runtime() -> None:
     runtime_names = {
         tool["name"] for tool in MCPServer(Memory(":memory:"))._tool_definitions()
     }
-    guide = (ROOT / "docs" / "integration-guide.md").read_text()
+    guide = (ROOT / "docs" / "integration-guide.md").read_text(encoding="utf-8")
     catalog = guide.split("## MCP\n", 1)[1].split("\n## ", 1)[0]
     documented_names = set(re.findall(r"^\| `([^`]+)` \|", catalog, flags=re.MULTILINE))
     assert documented_names == runtime_names
-    guide_text = (ROOT / "docs" / "guide.md").read_text()
+    guide_text = (ROOT / "docs" / "guide.md").read_text(encoding="utf-8")
     for name in runtime_names:
         assert f"`{name}`" in guide_text
 
@@ -52,8 +52,8 @@ def test_documented_mcp_catalog_matches_runtime() -> None:
 def test_integration_json_files_parse() -> None:
     integration = ROOT / "integrations" / "openclaw"
     for name in ("package.json", "package-lock.json", "openclaw.plugin.json", "tsconfig.json"):
-        json.loads((integration / name).read_text())
-    capabilities = json.loads((ROOT / "docs" / "capabilities.json").read_text())
+        json.loads((integration / name).read_text(encoding="utf-8"))
+    capabilities = json.loads((ROOT / "docs" / "capabilities.json").read_text(encoding="utf-8"))
     assert capabilities["product"] == "memory_control_plane"
     assert capabilities["engine"] == "model_agnostic"
     assert capabilities["reversible_switch_hosts"] == ["openclaw"]
@@ -76,8 +76,8 @@ def test_readme_leads_with_the_three_core_jobs() -> None:
 
 def test_full_guide_keeps_integration_quick_starts() -> None:
     guide = (ROOT / "docs" / "guide.md").read_text(encoding="utf-8")
-    version = re.search(r'^version = "([^"]+)"$', (ROOT / 'pyproject.toml').read_text(), re.MULTILINE).group(1)
-    status = json.loads((ROOT / "docs/capabilities.json").read_text())
+    version = re.search(r'^version = "([^"]+)"$', (ROOT / 'pyproject.toml').read_text(encoding="utf-8"), re.MULTILINE).group(1)
+    status = json.loads((ROOT / "docs/capabilities.json").read_text(encoding="utf-8"))
     if status["release_status"] == "candidate":
         version = status["published_version"]
     opening = guide[guide.index("## Start here"):guide.index("## Installation details")]
@@ -98,10 +98,10 @@ def test_full_guide_keeps_integration_quick_starts() -> None:
 def test_memory_benchmark_documentation_keeps_claims_bounded() -> None:
     guide = (ROOT / "docs" / "benchmarks.md").read_text(encoding="utf-8")
     example = json.loads(
-        (ROOT / "docs" / "examples" / "benchmark-deterministic-v1.json").read_text()
+        (ROOT / "docs" / "examples" / "benchmark-deterministic-v1.json").read_text(encoding="utf-8")
     )
     comparison = json.loads(
-        (ROOT / "docs" / "examples" / "longmemeval-s-retrieval-12-v1.json").read_text()
+        (ROOT / "docs" / "examples" / "longmemeval-s-retrieval-12-v1.json").read_text(encoding="utf-8")
     )
     assert "atmem benchmark run --output benchmark.json" in guide
     assert "atmem benchmark profiles" in guide
@@ -120,20 +120,20 @@ def test_memory_benchmark_documentation_keeps_claims_bounded() -> None:
 
 
 def test_readme_version_matches_package_metadata() -> None:
-    metadata = (ROOT / "pyproject.toml").read_text()
+    metadata = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     version = re.search(r'^version = "([^"]+)"$', metadata, flags=re.MULTILINE).group(1)
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"Version {version}" in readme
     assert f"version-{version}" in readme
 
 
 def test_development_docs_match_companion_packaging() -> None:
-    root_metadata = (ROOT / "pyproject.toml").read_text()
-    companion_metadata = (ROOT / "packages" / "atbot" / "pyproject.toml").read_text()
+    root_metadata = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    companion_metadata = (ROOT / "packages" / "atbot" / "pyproject.toml").read_text(encoding="utf-8")
     companion_version = re.search(
         r'^version = "([^"]+)"$', companion_metadata, flags=re.MULTILINE
     ).group(1)
-    capabilities = json.loads((ROOT / "docs" / "capabilities.json").read_text())
+    capabilities = json.loads((ROOT / "docs" / "capabilities.json").read_text(encoding="utf-8"))
     companion = capabilities["intelligence_companion"]
 
     assert 'name = "atmem-atbot"' in companion_metadata
@@ -148,7 +148,7 @@ def test_development_docs_match_companion_packaging() -> None:
     assert companion["canonical_storage"] is False
     package_version = re.search(r'^version = "([^"]+)"$', root_metadata, flags=re.MULTILINE).group(1)
     assert capabilities["version"] == package_version
-    note = (ROOT / f"docs/releases/v{package_version}.md").read_text()
+    note = (ROOT / f"docs/releases/v{package_version}.md").read_text(encoding="utf-8")
     if "Unreleased source candidate" in note:
         assert capabilities["release_status"] == "candidate"
         assert capabilities["published_version"] != package_version
@@ -158,12 +158,12 @@ def test_development_docs_match_companion_packaging() -> None:
         )
 
     for path in (ROOT / "README.md", ROOT / "docs" / "guide.md"):
-        assert "atmem[atbot]" in path.read_text(), path
+        assert "atmem[atbot]" in path.read_text(encoding="utf-8"), path
 
 
 def test_atbot_trusted_publishing_identity_is_exact() -> None:
-    workflow = (ROOT / ".github" / "workflows" / "publish-atbot.yml").read_text()
-    release_guide = (ROOT / "docs" / "atbot-release.md").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "publish-atbot.yml").read_text(encoding="utf-8")
+    release_guide = (ROOT / "docs" / "atbot-release.md").read_text(encoding="utf-8")
 
     assert 'tags:\n      - "atbot-v*"' in workflow
     assert "name: pypi-atbot" in workflow
@@ -175,8 +175,8 @@ def test_atbot_trusted_publishing_identity_is_exact() -> None:
 
 
 def test_semantic_docs_match_automatic_governed_vectors() -> None:
-    semantic = (ROOT / "docs" / "semantic-search.md").read_text().casefold()
-    capabilities = json.loads((ROOT / "docs" / "capabilities.json").read_text())
+    semantic = (ROOT / "docs" / "semantic-search.md").read_text(encoding="utf-8").casefold()
+    capabilities = json.loads((ROOT / "docs" / "capabilities.json").read_text(encoding="utf-8"))
 
     assert "automatically" in semantic
     assert "hashing" in semantic
@@ -267,7 +267,7 @@ def test_governed_task_state_adds_no_mandatory_dependency() -> None:
     except ModuleNotFoundError:  # Python 3.10 reads TOML through tomli
         import tomli as tomllib
 
-    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     required = pyproject["project"].get("dependencies") or []
     # numpy is a base dependency of built-in local semantic search; the task
     # plane must still never import it (checked below).
@@ -311,13 +311,13 @@ def test_governed_task_state_ships_no_third_party_research_artefacts() -> None:
         *sorted((ROOT / "atmem" / "schemas" / "v1").glob("task-*.json")),
     ]
     for path in targets:
-        text = path.read_text().lower()
+        text = path.read_text(encoding="utf-8").lower()
         for name in branded:
             assert name not in text, f"{path.name} references {name!r}"
 
 
 def test_the_governed_task_state_document_states_its_boundaries() -> None:
-    text = (ROOT / "docs" / "governed-task-state.md").read_text()
+    text = (ROOT / "docs" / "governed-task-state.md").read_text(encoding="utf-8")
 
     assert "## Boundaries" in text
     assert "Guard *enforcement* is unavailable" in text
