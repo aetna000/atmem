@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.aetna000/atmem -->
 
-[![Version 2.8.0](https://img.shields.io/badge/version-2.8.0-blue)](./docs/releases/v2.8.0.md)
+[![Version 2.9.0](https://img.shields.io/badge/version-2.9.0-blue)](./docs/releases/v2.9.0.md)
 [![CI](https://github.com/aetna000/atmem/actions/workflows/ci.yml/badge.svg)](https://github.com/aetna000/atmem/actions/workflows/ci.yml)
 
 **Shared memory for AI agent teams. Better recall. Poison stopped. Every agent under control.**
@@ -11,20 +11,21 @@ AtMem does four things:
 
 | | What it does | Measured |
 |---|---|---|
-| **1. Better recall** | Gives agents the memories they need to act, not just to answer. | **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600). Mem0: 70.7% (424/600), same reader model. |
+| **1. Better recall** | Gives agents the memories they need to act, not just to answer. Learned semantic search is built in: no API key, nothing leaves your computer. | Out of the box: the right past session ranked first **90.5%** of the time on 470 [LongMemEval](benchmarks/recall_parity/results/longmemeval-v1s-470.md) questions; Mem0 86.7% with the same embedding model. With AtMem's benchmark setup: **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600); Mem0 70.7% (424/600), same reader model. |
 | **2. Stops poisoned memory** | One command finds a bad memory, every agent that was shown it and every later note that repeats it, and holds them all out of retrieval. A write freeze stops agents writing it back. | **144/144** poisoning incidents fully contained on [AtMem Bench](https://huggingface.co/datasets/atmem/atmem-bench-incident). Mem0, Supermemory and a basic store: 67–72 of 144. |
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
 | **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions: earlier errors, commands and decisions. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
 
 Results, methods and every trace: [atmem.ai/bench](https://atmem.ai/bench) ·
 [AtMem Bench paper](https://atmem.ai/research/atmem-bench-incident.pdf).
-The DolphinBench run used AtMem's routed retrieval profile; the other systems
-are their published results.
+The DolphinBench run used AtMem's routed retrieval profile with standing facts;
+the LongMemEval head-to-head uses each system's default memory API with the
+same nomic-embed-text embeddings and no LLM.
 
 ## Quick start
 
 ```bash
-python -m pip install --upgrade atmem==2.8.0
+python -m pip install --upgrade atmem==2.9.0
 ```
 
 The default install includes local semantic search. `atmem init` downloads
@@ -159,7 +160,7 @@ Everything else is opt-in:
 - [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
-- [2.8.0 release notes](docs/releases/v2.8.0.md)
+- [2.9.0 release notes](docs/releases/v2.9.0.md)
 - [Switch from Mem0](docs/mem0-compatibility.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)
 

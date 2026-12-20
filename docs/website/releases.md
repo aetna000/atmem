@@ -1,6 +1,10 @@
 # Releases
 
-## Current stable release 2.8.0
+## Current stable release 2.9.0
+
+AtMem 2.9.0 gives a plain install the strongest AtMem. Learned semantic recall is built in: a local nomic-embed-text model, no API key, and on 470 LongMemEval questions it ranks the right past session first 90.5% of the time against Mem0's 86.7% with the same model. Your coding agents can search their past sessions across Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot and Cursor. The memory store is encrypted by default, search is about 20 times faster, and `atmem discover` shows what your agents remember and who shares it. [AtMem 2.9.0 release notes](../releases/v2.9.0.md)
+
+## Previous stable release 2.8.0
 
 AtMem 2.8.0 focuses on three jobs: better recall, stopping poisoned memory, and keeping every agent under your control. Mem0 code works with a one-line import change. Facts are no longer dropped silently, recall understands paraphrases, and the default install needs only one dependency. AtBot, AtFlows, OpenClaw and Hermes are optional add-ons. [AtMem 2.8.0 release notes](../releases/v2.8.0.md)
 
