@@ -1,14 +1,29 @@
-# Memory and evidence, under your control
+# Shared memory your agents can trust
 
-AtMem signs Context Receipts for supported gateway reads and writes. Trace follows a memory from its recorded exposures to later notes in the same agent sessions. [Context Receipts and Trace](context-receipts.md)
+AtMem gives your AI agents one shared memory. It does four things:
 
-AtMem is a host-neutral Agent Black Box and reversible memory control plane.
-Keep scoped memories useful across sessions, control which context reaches an agent,
-and investigate the evidence a supported host captured.
+- **Better recall.** Learned semantic search is built in and runs on your
+  machine, with no API key. Out of the box, AtMem ranks the right past session
+  first for 90.5% of 470 LongMemEval questions; Mem0 reaches 86.7% with the
+  same embedding model.
+- **Stops poisoned memory.** `atmem incident open --contain` finds a bad
+  memory, every agent that was shown it and every note that repeats it, and
+  holds them all out of retrieval. On AtMem Bench it fully contains 144 of 144
+  poisoning incidents.
+- **Every agent under your control.** Each agent gets its own key and access
+  rules, and signed [Context Receipts](context-receipts.md) record what each
+  agent was shown.
+- **Session history.** Claude Code, Codex, Gemini CLI, Antigravity, Copilot and
+  Cursor search their own past sessions. See the
+  [session history guide](../session-history.md).
+
+Your memory store is encrypted from the first run, and `atmem discover` shows
+what all your agents remember, where it is stored and who shares it
+([discover guide](../discover.md)). What is new: [AtMem 2.9.0](../releases/v2.9.0.md).
 
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs
-without an API key or a model download. Then [connect an agent](integrations.md)
+without an API key. Then [connect an agent](integrations.md)
 and follow its setup and activation instructions.
 
 ## Source-backed discovery
@@ -21,8 +36,7 @@ integrations. [Evidence discovery guide](../evidence-discovery.md)
 Optional AtMem Code connects source-backed project structure with searchable
 coding experience. Share authorized project memory across agents, inspect what
 was retained, and move encrypted project memory between clones. Start with the
-[Code guide](../atmem-code.md) and [2.3.9 release note](../releases/v2.3.9.md).
-Existing memory, evidence and integration boundaries remain in force.
+[Code guide](../atmem-code.md).
 
 ## Explore the documentation
 - [Product portfolio](portfolio.md): AtMem, AtBots, AtFlows, AI Architect and AtSys roles, source repositories and integration boundaries.

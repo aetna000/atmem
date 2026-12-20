@@ -867,7 +867,11 @@ and optional AtFlows **0.1.8**. Context Receipts are on by default. Run
 Whether the model relied on that memory is a separate question.
 [Context Receipts guide](website/context-receipts.md) · [2.9.0 release notes](releases/v2.9.0.md)
 
-The [DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
+Out of the box, AtMem 2.9 ranks the right past session first for **90.5%** of
+470 LongMemEval questions; Mem0 OSS reaches 86.7% with the same embedding model
+([method and results](../benchmarks/recall_parity/results/longmemeval-v1s-470.md)).
+With AtMem's benchmark setup, the
+[DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
 is **479/600 (79.83%)**, against Mem0's 424/600 (70.67%) with the same reader model,
 using the frozen routed-v4 artifact on the installed **2.3.10b1** base. Per-action
 outcomes and failing-check evidence are published with that dataset.
