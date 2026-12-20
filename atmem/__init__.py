@@ -1,6 +1,14 @@
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
+
+if os.name == "nt":
+    # Elevated or SSH sessions would otherwise create AtMem Home owned by the
+    # Administrators group, which the same user cannot open unelevated.
+    from atmem.private_paths import adopt_user_as_default_owner
+
+    adopt_user_as_default_owner()
 
 from atmem.graph import GraphIndex
 from atmem.media import MediaObservationEnvelope

@@ -30,6 +30,8 @@ def _windows_api():
         'GetNamedSecurityInfoW':([w.LPCWSTR,c.c_int,w.DWORD,out,out,out,out,out],w.DWORD),
         'SetNamedSecurityInfoW':([w.LPWSTR,c.c_int,w.DWORD,ptr,ptr,ptr,ptr],w.DWORD),
         'GetAce':([ptr,w.DWORD,out],w.BOOL),
+        'SetTokenInformation':([w.HANDLE,c.c_int,ptr,w.DWORD],w.BOOL),
+        'EqualSid':([ptr,ptr],w.BOOL),
     }
     for name,(args,result) in signatures.items():
         function=getattr(adv,name);function.argtypes=args;function.restype=result
@@ -62,6 +64,43 @@ def _current_sid():
             raise OSError('Windows process identity unavailable')
         return _sid_text(c.cast(data,c.POINTER(c.c_void_p))[0])
     finally:kernel.CloseHandle(token)
+
+
+def adopt_user_as_default_owner():
+    """Make files this process creates owned by the user, not the Administrators group.
+
+    An administrator in an elevated shell (or over SSH) gets a token whose
+    default owner is BUILTIN\\Administrators. Python's ``mkdir(mode=0o700)``
+    then grants access to SYSTEM, Administrators and OWNER RIGHTS only, so the
+    same user in a normal, non-elevated session is locked out of AtMem Home.
+    Setting the token's default owner to the user's own SID (always allowed)
+    keeps every new file owner-only and readable by that user in any session.
+    Returns True when the owner was changed. Never raises.
+    """
+    if os.name!='nt':return False
+    try:
+        c,w,adv,kernel=_windows_api()
+        token=w.HANDLE()
+        # TOKEN_QUERY | TOKEN_ADJUST_DEFAULT
+        if not adv.OpenProcessToken(kernel.GetCurrentProcess(),0x0008|0x0080,c.byref(token)):return False
+        try:
+            def info(kind):
+                size=w.DWORD()
+                adv.GetTokenInformation(token,kind,None,0,c.byref(size))
+                if not 0<size.value<65536:return None
+                data=c.create_string_buffer(size.value)
+                if not adv.GetTokenInformation(token,kind,data,size,c.byref(size)):return None
+                return data
+            user=info(1)   # TokenUser: TOKEN_USER {SID_AND_ATTRIBUTES}
+            owner=info(4)  # TokenOwner: TOKEN_OWNER {PSID}
+            if user is None or owner is None:return False
+            user_sid=c.cast(user,c.POINTER(c.c_void_p))[0]
+            owner_sid=c.cast(owner,c.POINTER(c.c_void_p))[0]
+            if adv.EqualSid(user_sid,owner_sid):return False
+            wanted=(c.c_void_p*1)(user_sid)
+            return bool(adv.SetTokenInformation(token,4,c.cast(wanted,c.c_void_p),c.sizeof(wanted)))
+        finally:kernel.CloseHandle(token)
+    except (OSError,AttributeError,ValueError,TypeError):return False
 
 
 def _ordinary(path):
