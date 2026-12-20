@@ -25,6 +25,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
@@ -152,6 +153,59 @@ def _epoch_provider(memory: Any, db: str) -> str:
         return str((epoch.get("identity") or {}).get("provider") or "none")
     except Exception:  # pragma: no cover - diagnostic only
         return "unknown"
+
+
+# Latency limits (milliseconds) for one store of ~250 memories, warm process.
+# Generous so slow CI runners and Windows pass; 2.8.0 measured ~650 ms p50 here
+# and the 2.9 fix ~20 ms, so a regression of that kind fails.
+LATENCY_LIMITS_MS = {"p50": 150.0, "p95": 400.0, "first": 3000.0}
+
+
+def latency(*, work: Path | None = None) -> dict[str, dict[str, float]]:
+    """p50/p95 of search() and recall() over the 24 gate questions on one store, plus the first query."""
+    from atmem import Memory
+
+    previous = os.environ.get("ATMEM_EMBEDDER")
+    os.environ["ATMEM_EMBEDDER"] = "hashing"
+    try:
+        with tempfile.TemporaryDirectory(dir=work) as root:
+            db = str(Path(root) / "memories.db")
+            items = questions()
+            memory = Memory(db)
+            try:
+                for item in items[0]["memories"]:
+                    memory.add(item["text"], user_id=USER_ID, metadata={"session_id": item["session_id"]},
+                               infer=False)
+            finally:
+                memory.close()
+            memory = Memory(db)
+            out: dict[str, dict[str, float]] = {}
+            try:
+                calls = {"search": lambda q: memory.search(q, user_id=USER_ID, limit=10),
+                         "recall": lambda q: memory.recall(USER_ID, q, limit=10)}
+                for api, call in calls.items():
+                    times = []
+                    for task in items:
+                        start = time.perf_counter()
+                        call(task["question"])
+                        times.append((time.perf_counter() - start) * 1000)
+                    first = times[0]
+                    times.sort()
+                    out[api] = {"first": round(first, 1), "p50": round(times[len(times) // 2], 1),
+                                "p95": round(times[min(len(times) - 1, int(0.95 * len(times)))], 1)}
+            finally:
+                memory.close()
+            return out
+    finally:
+        if previous is None:
+            os.environ.pop("ATMEM_EMBEDDER", None)
+        else:
+            os.environ["ATMEM_EMBEDDER"] = previous
+
+
+def slow(measured: dict[str, dict[str, float]]) -> list[str]:
+    return [f"{api} {key} {values[key]} ms > {limit} ms" for api, values in measured.items()
+            for key, limit in LATENCY_LIMITS_MS.items() if values[key] > limit]
 
 
 def learned(provider: str) -> bool:

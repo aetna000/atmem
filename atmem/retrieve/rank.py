@@ -8,6 +8,8 @@ sample.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from dataclasses import dataclass
 import re
 from typing import Any
@@ -346,9 +348,19 @@ def query_tokens(query: str) -> list[str]:
 
 def token_overlap_components(query: str, content: str) -> tuple[int, int]:
     """Return matched and total normalized query terms for fallback scoring."""
-    query_stems = {_stem(token) for token in query_tokens(query)}
-    content_stems = {_stem(token) for token in _TOKEN_RE.findall(content.lower())}
-    return len(query_stems & content_stems), len(query_stems)
+    query_stems = _query_stems(query)
+    return len(query_stems & _content_stems(content)), len(query_stems)
+
+
+@lru_cache(maxsize=1024)
+def _query_stems(query: str) -> frozenset[str]:
+    return frozenset(_stem(token) for token in query_tokens(query))
+
+
+@lru_cache(maxsize=32768)
+def _content_stems(content: str) -> frozenset[str]:
+    """A memory's stems, computed once per distinct text instead of once per query."""
+    return frozenset(_stem(token) for token in _TOKEN_RE.findall(content.lower()))
 
 
 def rank_records(
@@ -439,12 +451,13 @@ def _overlap_score(tokens: list[str], content: str) -> float:
     if not tokens:
         return 0.0
     query_stems = {_stem(token) for token in tokens}
-    content_stems = {_stem(token) for token in _TOKEN_RE.findall(content.lower())}
+    content_stems = set(_content_stems(content))
     if not query_stems:
         return 0.0
     return _concept_overlap(query_stems, content_stems)
 
 
+@lru_cache(maxsize=65536)
 def _stem(token: str) -> str:
     """Tiny suffix stemmer, only for the no-FTS fallback path."""
     if len(token) > 4 and token.endswith("ies"):

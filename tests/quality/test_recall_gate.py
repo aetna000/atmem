@@ -51,3 +51,10 @@ def test_semantic_beats_lexical_on_the_gate_set():
         pytest.fail("no locked semantic baseline")
     for api in recall_gate.APIS:
         assert data["semantic"][api]["mrr@10"] > data["lexical"][api]["mrr@10"], api
+
+
+def test_search_and_recall_stay_fast(tmp_path):
+    """2.8.0 took ~650 ms per search on this store; 2.9 takes ~20 ms. Limits are generous for slow machines."""
+    measured = recall_gate.latency(work=tmp_path)
+    problems = recall_gate.slow(measured)
+    assert not problems, "search got slow: " + "; ".join(problems) + f"\nmeasured: {measured}"
