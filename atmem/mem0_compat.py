@@ -52,6 +52,8 @@ from atmem.filters import FilterError, normalize_filters, scope_filter, subjects
 
 DEFAULT_USER_ID = "default"
 DEFAULT_SEARCH_THRESHOLD = 0.1
+_DEFAULT: Any = object()  # "caller did not pass threshold"
+_ANY_SIGNAL: Any = object()  # lexical mode: drop only zero-relevance rows
 _SCOPE_KEYS = ("user_id", "agent_id", "run_id")
 _TRUSTED_ROLES = {"user", "human"}
 _UNTRUSTED_ROLES = {"tool", "function"}
@@ -160,7 +162,7 @@ class Mem0CompatibleAPI:
         filters: dict[str, Any] | None = None,
         top_k: int = 20,
         limit: int | None = None,
-        threshold: float | None = DEFAULT_SEARCH_THRESHOLD,
+        threshold: float | None = _DEFAULT,  # type: ignore[assignment]
         rerank: bool = False,
         include_expired: bool = False,
     ) -> dict[str, Any]:
@@ -168,8 +170,12 @@ class Mem0CompatibleAPI:
 
         ``score`` is AtMem's absolute text relevance in ``[0, 1]`` (embedding
         similarity when a local model is set up, otherwise lexical/paraphrase
-        coverage). ``threshold`` (default 0.1, as in Mem0) drops weaker
-        matches; pass ``None`` to disable it. ``rerank`` is accepted for
+        coverage). By default, matches under 0.1 are dropped only when learned
+        semantic search is active (the score is then a calibrated similarity);
+        with lexical scoring alone only rows with no overlap at all are dropped,
+        so no weak but true hit is lost.
+        Pass ``threshold=`` to choose a floor yourself, or ``None`` for none.
+        Results keep AtMem's fused ranking order. ``rerank`` is accepted for
         compatibility: AtMem's ranking already fuses every available signal.
         """
         del rerank
@@ -177,7 +183,13 @@ class Mem0CompatibleAPI:
         top = max(1, int(limit if limit is not None else top_k))
         relevance: dict[str, float] = {}
         candidates: list[tuple[float, float, dict[str, Any]]] = []
+        explicit = threshold is not _DEFAULT
         for subject_id in self._mem0_subjects(merged):
+            # The default floor only means something on a calibrated, learned
+            # similarity. On lexical coverage alone true hits score low, so a
+            # floor would silently drop them; then nothing is dropped.
+            floor = threshold if explicit else (
+                DEFAULT_SEARCH_THRESHOLD if self._learned_semantic_active(subject_id) else _ANY_SIGNAL)
             rows = self.recall(
                 subject_id,
                 query,
@@ -190,10 +202,16 @@ class Mem0CompatibleAPI:
             )
             for row in rows:
                 score = float(relevance.get(str(row["id"]), 0.0))
-                if threshold is not None and score < float(threshold):
+                if floor is _ANY_SIGNAL:
+                    if score <= 0.0:  # no lexical, paraphrase or semantic overlap at all
+                        continue
+                elif floor is not None and score < float(floor):
                     continue
                 candidates.append((score, float(row.get("score") or 0.0), row))
-        candidates.sort(key=lambda entry: (-entry[0], -entry[1], str(entry[2]["id"])))
+        # Keep AtMem's fused ranking (lexical + semantic + paraphrase + intent):
+        # re-sorting by the single relevance channel lost recall. Relevance
+        # stays as the reported score and breaks ties.
+        candidates.sort(key=lambda entry: (-entry[1], -entry[0], str(entry[2]["id"])))
         results = []
         for score, _rank_score, row in candidates[:top]:
             item = _item(row)
@@ -407,6 +425,28 @@ class Mem0CompatibleAPI:
         return entries
 
     # -------------------------------------------------------------- helpers
+    def _learned_semantic_active(self, subject_id: str) -> bool:
+        """True when a learned (non-hashing) embedding epoch is active for ``subject_id``."""
+        if self.store.path == ":memory:":
+            return False
+        try:
+            from atmem.semantic import SemanticIndex, default_index_path
+
+            index_path = default_index_path(self.store.path)
+            if not index_path.exists():
+                return False
+            index = SemanticIndex(index_path, policy=self.policy)
+            try:
+                epoch = index.active_epoch(subject_id)
+            finally:
+                close = getattr(index, "close", None)
+                if callable(close):
+                    close()
+        except Exception:
+            return False
+        provider = str(((epoch or {}).get("identity") or {}).get("provider") or "")
+        return bool(epoch) and provider not in {"hashing", "hashing-diagnostic", "hash", "deterministic-hashing"}
+
     def _mem0_subjects(self, filters: Mapping[str, Any] | None) -> list[str]:
         named = subjects_from_filters(filters)
         if named is not None:
