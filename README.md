@@ -28,13 +28,13 @@
 </p>
 
 <p align="center">
-  <a href="./docs/releases/v2.9.0.md"><img alt="Version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-207779?style=flat-square&labelColor=111516"/></a>
-  <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=111516&color=3d4a4c&label=pypi"/></a>
-  <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=111516&color=3d4a4c&label=downloads"/></a>
-  <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3d4a4c?style=flat-square&labelColor=111516"/>
-  <img alt="macOS, Linux, Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-3d4a4c?style=flat-square&labelColor=111516"/>
-  <a href="./LICENSE"><img alt="license Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3d4a4c?style=flat-square&labelColor=111516"/></a>
-  <a href="https://github.com/aetna000/atmem/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/aetna000/atmem/ci.yml?style=flat-square&labelColor=111516&label=CI"/></a>
+  <a href="./docs/releases/v2.9.0.md"><img alt="Version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-873B50?style=flat-square&labelColor=172033"/></a>
+  <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=pypi"/></a>
+  <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=downloads"/></a>
+  <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-5F6A7C?style=flat-square&labelColor=172033"/>
+  <img alt="macOS, Linux, Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-5F6A7C?style=flat-square&labelColor=172033"/>
+  <a href="./LICENSE"><img alt="license Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-5F6A7C?style=flat-square&labelColor=172033"/></a>
+  <a href="https://github.com/aetna000/atmem/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/aetna000/atmem/ci.yml?style=flat-square&labelColor=172033&label=CI"/></a>
 </p>
 
 <p align="center">

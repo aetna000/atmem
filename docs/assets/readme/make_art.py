@@ -18,18 +18,19 @@ HERE = Path(__file__).resolve().parent
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
 
+# atmem.ai brand tokens (packages/tokens in the website repo): pink #F3A2B4, wine #873B50.
 THEMES = {
     "light": {
-        "bg": "#ffffff", "card": "#f6f8f8", "border": "#d6e0e0", "ink": "#111516", "muted": "#58696c",
-        "faint": "#8a989a", "teal": "#207779", "teal_soft": "#e2f0f0", "teal_line": "#9cc9c9",
-        "red": "#b4332a", "red_soft": "#fbebe9", "bar": "#a9b4b6", "gold": "#d9a520",
-        "term": "#f6f8fa", "term_bar": "#eaeef0", "prompt": "#207779", "heart": "#d1798f",
+        "bg": "#ffffff", "card": "#FCF5F7", "border": "#E9DDE2", "ink": "#172033", "muted": "#5F6A7C",
+        "faint": "#8A93A3", "teal": "#873B50", "pink": "#F3A2B4", "logo_ink": "#101314", "teal_soft": "#FCECF0",
+        "teal_line": "#EDB3C1", "red": "#A62531", "red_soft": "#F8E4E6", "bar": "#B4BBC6", "gold": "#D9A520",
+        "term": "#FBF8F9", "term_bar": "#F3EAEE", "prompt": "#873B50", "heart": "#E68FA4",
     },
     "dark": {
-        "bg": "#0d1117", "card": "#151b21", "border": "#2b353c", "ink": "#e6edf3", "muted": "#9aa8b0",
-        "faint": "#6e7c84", "teal": "#4fb8b8", "teal_soft": "#13302f", "teal_line": "#2f6b6b",
-        "red": "#f0776c", "red_soft": "#3a1d1b", "bar": "#56636a", "gold": "#e3b341",
-        "term": "#10161c", "term_bar": "#1a222a", "prompt": "#4fb8b8", "heart": "#d98a9e",
+        "bg": "#0d1117", "card": "#151A1C", "border": "#2E3638", "ink": "#F3F7F7", "muted": "#A9BABC",
+        "faint": "#6E7C7E", "teal": "#F3A2B4", "pink": "#F3A2B4", "logo_ink": "#F3F7F7", "teal_soft": "#38232D",
+        "teal_line": "#6B4652", "red": "#F0808B", "red_soft": "#3A171C", "bar": "#56636A", "gold": "#E3B341",
+        "term": "#101416", "term_bar": "#1A2023", "prompt": "#F3A2B4", "heart": "#E68FA4",
     },
 }
 
@@ -45,20 +46,20 @@ def text(x, y, value, *, size=13, fill, weight=400, family=SANS, anchor="start",
             f'fill="{fill}" text-anchor="{anchor}" xml:space="preserve" {extra}>{escape(value)}</text>')
 
 
-def glyph(x, y, size, t, *, dot=None):
-    """The AtMem 'A': two legs, a crossbar, two rings and a filled top node (1024 grid)."""
-    s = size / 1024
-    ink, dot = t["ink"], dot or t["teal"]
-    return (f'<g transform="translate({x},{y}) scale({s})" fill="none" stroke="{ink}" stroke-width="86" '
-            f'stroke-linecap="butt">'
-            f'<line x1="470" y1="290" x2="226" y2="722"/><line x1="554" y1="290" x2="798" y2="722"/>'
-            f'<line x1="316" y1="608" x2="708" y2="608"/>'
-            f'<circle cx="167" cy="826" r="83"/><circle cx="857" cy="826" r="83"/>'
-            f'<circle cx="512" cy="216" r="133" fill="{dot}" stroke="none"/></g>')
+def glyph(x, y, size, t):
+    """The AtMem mark, as drawn in the atmem.ai favicon (300-unit box centred on 0,0)."""
+    k = size / 300
+    return (f'<g transform="translate({x + size / 2:.1f},{y + size / 2:.1f}) scale({k:.4f}) translate(0 -2)">'
+            f'<path d="M-91.21 73.37 L0 -88 L91.21 73.37 M-66.7 30 H66.7" fill="none" stroke="{t["logo_ink"]}" '
+            f'stroke-width="32" stroke-linejoin="round"/>'
+            f'<path d="M-146 96a42 42 0 1 0 84 0a42 42 0 1 0 -84 0ZM-114 96a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z'
+            f'M62 96a42 42 0 1 0 84 0a42 42 0 1 0 -84 0ZM94 96a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" '
+            f'fill="{t["logo_ink"]}" fill-rule="evenodd"/>'
+            f'<circle cx="0" cy="-88" r="44" fill="{t["pink"]}"/></g>')
 
 
 def logo(t):
-    return svg(140, 140, glyph(10, 6, 120, t), "AtMem logo")
+    return svg(140, 140, glyph(4, 8, 132, t), "AtMem logo")
 
 
 STAR = "M12 2.6l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"
@@ -87,14 +88,14 @@ def cover(t):
                      f'stroke="{t["teal_line"]}" stroke-width="1.6" stroke-dasharray="4 6">'
                      f'<animate attributeName="stroke-dashoffset" from="40" to="0" dur="{1.6 + i * 0.15:.2f}s" repeatCount="indefinite"/></path>')
         parts.append(f'<rect x="36" y="{y}" width="152" height="30" rx="15" fill="{t["bg"]}" stroke="{t["border"]}"/>')
-        parts.append(f'<circle cx="54" cy="{y + 15}" r="4" fill="{t["teal"]}"/>')
+        parts.append(f'<circle cx="54" cy="{y + 15}" r="4" fill="{t["pink"]}"/>')
         parts.append(text(66, y + 20, name, size=13, weight=600, fill=t["ink"]))
     parts.append(text(112, 26, "your agents", size=11, fill=t["muted"], anchor="middle",
                       extra='letter-spacing="1.2"'))
     # Hub.
     parts.append(f'<rect x="{hub_x - 62}" y="{hub_y - 70}" width="124" height="124" rx="28" fill="{t["bg"]}" '
                  f'stroke="{t["teal"]}" stroke-width="2"/>')
-    parts.append(glyph(hub_x - 40, hub_y - 58, 80, t))
+    parts.append(glyph(hub_x - 44, hub_y - 56, 88, t))
     parts.append(text(hub_x, hub_y + 82, "one shared memory", size=13, weight=700, fill=t["ink"], anchor="middle"))
     parts.append(text(hub_x, hub_y + 100, "encrypted · on your machine", size=12, fill=t["muted"], anchor="middle"))
     parts.append(text(hub_x, hub_y + 116, "a receipt for every read", size=12, fill=t["muted"], anchor="middle"))
@@ -256,7 +257,7 @@ def bars(t, x0, y0, width, title, subtitle, rows, maximum, fmt):
         parts.append(text(x0, y + 15, name, size=13, weight=700 if ours else 500, fill=t["ink"] if ours else t["muted"]))
         length = track * value / maximum
         parts.append(f'<rect x="{x0 + label_w}" y="{y}" width="{track}" height="20" rx="4" fill="{t["border"]}" opacity="0.35"/>')
-        parts.append(f'<rect x="{x0 + label_w}" y="{y}" width="{length:.1f}" height="20" rx="4" fill="{t["teal"] if ours else t["bar"]}"/>')
+        parts.append(f'<rect x="{x0 + label_w}" y="{y}" width="{length:.1f}" height="20" rx="4" fill="{t["pink"] if ours else t["bar"]}"/>')
         parts.append(text(x0 + label_w + length + 8, y + 15, fmt(value), size=13, weight=700 if ours else 500,
                           fill=t["ink"] if ours else t["muted"]))
     return "".join(parts)
