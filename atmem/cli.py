@@ -708,7 +708,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     init_parser.add_argument("--port", type=int, default=None)
     init_parser.add_argument(
         "--history", choices=("yes", "no"), default=None,
-        help="Index Claude Code and Codex session history read-only and let them search it "
+        help="Index your coding agents' session history read-only and let them search it "
              "(asked per host when interactive; required to set it up non-interactively)",
     )
     init_parser.add_argument(
