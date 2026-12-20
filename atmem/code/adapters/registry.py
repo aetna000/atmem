@@ -41,7 +41,7 @@ def verified_adapter(store, *, subject: str, project: str, root: str, host: str)
     verifier = claude_probe
     if host == "copilot":
         from atmem.code.adapters.copilot_probe import copilot_probe
-        qualified = QUALIFIED_VERSIONS if platform.system() == 'Darwin' else ('1.0.98',)
+        qualified = QUALIFIED_VERSIONS if platform.system() == 'Darwin' else ('1.0.98', '1.0.129')
         if not any(re.search(r"\b" + re.escape(version) + r"\b", initial.version) for version in qualified):
             raise RuntimeError("Copilot version is not qualified; expected " + ", ".join(qualified))
         verifier = copilot_probe
