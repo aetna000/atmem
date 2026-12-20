@@ -173,7 +173,8 @@ def _atmem(home: Path) -> None:
     try:
         from atmem import Memory
 
-        memory = Memory(db, auto_vectors=False)
+        # A plaintext store, so this fixture can edit rows with sqlite3.
+        memory = Memory(db, auto_vectors=False, encrypted=False)
         texts = ["The user prefers pnpm.", "Deploys run on Fridays.", "Deploys run on Mondays.", "Office is in Berlin.",
                  "Old fact to supersede."]
         for text in texts:

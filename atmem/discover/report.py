@@ -136,13 +136,13 @@ def _drop(value: dict[str, Any]) -> dict[str, Any]:
 
 def _active_ids(env: dict[str, str]) -> set[str] | None:
     from . import sqlite_ro
-    from .atmem_home import encrypted, paths
+    from .atmem_home import connect, locked, paths
 
     p = paths(env)
-    if not p["db"].is_file() or encrypted(p["db"]):
+    if not p["db"].is_file() or locked(p["db"], env):
         return None
     try:
-        connection = sqlite_ro.connect(p["db"])
+        connection = connect(p["db"], env)
         try:
             return {row[0] for row in connection.execute("SELECT id FROM records WHERE status='active'")}
         finally:

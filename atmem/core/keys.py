@@ -16,6 +16,21 @@ from atmem.core.storage import HouseholdPolicy
 
 KEY_ENV = "ATMEM_DB_KEY"
 DEFAULT_KEY_PATH = compatible_home_path("identity/keys/db.key", "keys/db.key")
+_IMPORT_KEY_PATH = DEFAULT_KEY_PATH
+
+
+def default_key_path() -> Path:
+    """The household key file for the AtMem Home selected *now*.
+
+    ``DEFAULT_KEY_PATH`` is fixed when this module is imported.  A process that
+    selects another AtMem Home later (``ATMEM_HOME`` changed after import) must
+    not write that home's key into the first one, so the path is resolved at
+    call time.  An explicit override of ``DEFAULT_KEY_PATH`` still wins.
+    """
+
+    if DEFAULT_KEY_PATH != _IMPORT_KEY_PATH:
+        return DEFAULT_KEY_PATH
+    return compatible_home_path("identity/keys/db.key", "keys/db.key")
 KEYRING_SERVICE = "atmem"
 MINIMUM_CIPHER_INTEGRITY_VERSION = (4, 2, 0)
 
@@ -52,7 +67,7 @@ def _validate_key(value: str) -> str:
 
 
 def _write_file_key(value: str, path: Path | None = None) -> None:
-    path = path or DEFAULT_KEY_PATH
+    path = path or default_key_path()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if path.exists():
         raise ValueError(f"database key already exists: {path}")
@@ -80,7 +95,7 @@ def _write_file_key(value: str, path: Path | None = None) -> None:
 
 
 def _read_file_key(path: Path | None = None) -> str:
-    path = path or DEFAULT_KEY_PATH
+    path = path or default_key_path()
     if os.name != "nt":
         mode = stat.S_IMODE(path.stat().st_mode)
         if mode & 0o077:
@@ -102,7 +117,7 @@ def initialize_keys(database_path: str | Path, *, backend: str = "file") -> dict
     key = _validate_key(environment_key) if environment_key else secrets.token_hex(32)
     key_id = f"key_{uuid.uuid4().hex}"
     if backend == "file":
-        if DEFAULT_KEY_PATH.exists():
+        if default_key_path().exists():
             stored_key = _read_file_key()
             if environment_key and stored_key != key:
                 raise RuntimeError(
@@ -138,7 +153,7 @@ def resolve_database_key(policy: HouseholdPolicy) -> str:
         try:
             return _read_file_key()
         except FileNotFoundError as exc:
-            raise RuntimeError(f"database key file is missing: {DEFAULT_KEY_PATH}") from exc
+            raise RuntimeError(f"database key file is missing: {default_key_path()}") from exc
     if policy.backend == "keyring":
         try:
             import keyring
@@ -181,6 +196,8 @@ def key_status(database_path: str | Path) -> dict[str, Any]:
         "key_id": policy.key_id,
         "source": source,
         "available": available,
+        # Where the key lives (never the key itself): users must back it up.
+        "key_path": str(default_key_path()) if policy.backend == "file" else None,
         "key_exposed": False,
     }
 
@@ -305,6 +322,55 @@ def initialize_encrypted_household(
             "resumed": policy.state == "migration-prepared",
             "sqlcipher": runtime,
         }
+
+
+def ensure_new_household_encrypted(
+    database_path: str | Path, *, backend: str = "file", wait_seconds: float = 10.0
+) -> bool:
+    """Create ``database_path`` as an encrypted household if it does not exist yet.
+
+    Used for AtMem's default memory store so encryption at rest is on from the
+    first write. An existing database (plaintext or encrypted) is never
+    touched; an interrupted fresh bootstrap is resumed. Returns True when the
+    household is encrypted afterwards. Without the SQLCipher runtime it returns
+    False and the caller keeps the plaintext behaviour.
+    """
+
+    import time
+
+    from atmem.core.storage import SQLITE_HEADER
+
+    target = Path(database_path).expanduser().resolve(strict=False)
+
+    def header() -> bytes:
+        try:
+            with target.open("rb") as handle:
+                return handle.read(len(SQLITE_HEADER))
+        except OSError:
+            return b""
+
+    policy = HouseholdPolicy.load(target)
+    if policy.state == "encrypted":
+        return True
+    current = header()
+    if current == SQLITE_HEADER:
+        return False  # an existing plaintext store: only an explicit migration converts it
+    if current and policy.state != "migration-prepared":
+        return False  # unknown bytes: let the normal open report the problem
+    if not sqlcipher_runtime_status()["available"]:
+        return False
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        try:
+            initialize_encrypted_household(target, backend=backend)
+            return True
+        except RuntimeError as exc:
+            # Another process is creating the same store right now: wait for it.
+            if "another process holds" not in str(exc) or time.monotonic() > deadline:
+                raise
+            time.sleep(0.05)
+            if HouseholdPolicy.load(target).state == "encrypted":
+                return True
 
 
 def migrate_plaintext_household(

@@ -64,6 +64,66 @@ def project_key(cwd: str | None) -> str | None:
     return result
 
 
+def _plaintext_header(path: Path) -> bool:
+    from atmem.core.storage import SQLITE_HEADER
+
+    try:
+        with path.open("rb") as handle:
+            return handle.read(len(SQLITE_HEADER)) == SQLITE_HEADER
+    except OSError:
+        return False
+
+
+def encrypt_plaintext_index(path: Path, key: str) -> bool:
+    """Replace a plaintext history index with an encrypted copy (same rows).
+
+    The index was created before its household was encrypted. SQLCipher's
+    ``sqlcipher_export`` copies schema and rows into a keyed sibling file, the
+    copy is checked, then it takes the original name in one atomic rename (the
+    sibling lives in the same folder on every platform). Returns True when a
+    plaintext file was converted.
+    """
+    from sqlcipher3 import dbapi2 as sqlcipher
+
+    from atmem.locking import ProcessFileLock
+
+    with ProcessFileLock(Path(f"{path}.encrypt.lock"), exclusive=True, blocking=True):
+        if not _plaintext_header(path):
+            return False
+        candidate = path.with_name(f".{path.name}.atmem-encrypted")
+        candidate.unlink(missing_ok=True)
+        source = sqlcipher.connect(str(path), timeout=10)
+        try:
+            source.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            counts = {name: source.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
+                      for (name,) in source.execute(
+                          "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+            escaped = str(candidate).replace("'", "''")
+            source.execute(f"ATTACH DATABASE '{escaped}' AS atmem_encrypted KEY \"x'{key}'\"")
+            source.execute("SELECT sqlcipher_export('atmem_encrypted')")
+            version = int(source.execute("PRAGMA main.user_version").fetchone()[0])
+            source.execute(f"PRAGMA atmem_encrypted.user_version = {version}")
+            source.commit()
+            source.execute("DETACH DATABASE atmem_encrypted")
+        finally:
+            source.close()
+        check = sqlcipher.connect(str(candidate))
+        try:
+            check.execute(f"PRAGMA key = \"x'{key}'\"")
+            if check.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RuntimeError("encrypted history index failed its integrity check")
+            for name, count in counts.items():
+                if check.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0] != count:
+                    raise RuntimeError("encrypted history index differs from the plaintext index")
+        finally:
+            check.close()
+        _private(candidate)
+        for suffix in ("-wal", "-shm"):
+            Path(f"{path}{suffix}").unlink(missing_ok=True)
+        os.replace(candidate, path)
+        return True
+
+
 def _connect(path: Path) -> Any:
     """Plain SQLite, or SQLCipher with the household key when the memory household is encrypted."""
     from atmem.core.storage import HouseholdPolicy
@@ -79,8 +139,13 @@ def _connect(path: Path) -> Any:
 
         from atmem.core.keys import resolve_database_key
 
+        key = resolve_database_key(policy)
+        if _plaintext_header(path):
+            # Indexed before the memory store was encrypted: encrypt it now
+            # rather than keep session text in plaintext beside it.
+            encrypt_plaintext_index(path, key)
         connection = sqlcipher.connect(str(path), timeout=10, isolation_level=None)
-        connection.execute(f"PRAGMA key = \"x'{resolve_database_key(policy)}'\"")
+        connection.execute(f"PRAGMA key = \"x'{key}'\"")
         connection.row_factory = sqlcipher.Row
         return connection
     connection = sqlite3.connect(str(path), timeout=10, isolation_level=None)

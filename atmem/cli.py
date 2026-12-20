@@ -231,6 +231,12 @@ def _run_install_status(args: argparse.Namespace) -> None:
         "atflows_status": atflows_status,
     }
     try:
+        from atmem.service.household import encryption_summary
+
+        report["encryption"] = encryption_summary(default_database_path())
+    except Exception as exc:  # status must never fail
+        report["encryption"] = {"encrypted": False, "exists": False, "error": str(exc)}
+    try:
         from atmem.semantic.defaults import semantic_summary
 
         report["semantic"] = semantic_summary()
@@ -245,6 +251,7 @@ def _run_install_status(args: argparse.Namespace) -> None:
         if report['packages'][package] != "not installed":
             print(f"  {label:<18}{report['packages'][package]}")
     print(f"  {'AtMem Home':<18}{report['home']}")
+    print(f"  {'Encryption':<18}{_encryption_line(report['encryption'])}")
     if flows.get("bun_available") and report['packages']['atflows'] != "not installed":
         ownership = "AtMem-managed" if flows.get("bun_managed_by_atmem") else "system"
         print(f"  {'Bun runtime':<18}{flows.get('bun_version')} ({ownership}: {flows.get('bun_path')})")
@@ -653,7 +660,10 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     household_status = household_commands.add_parser(
         "status", help="Check encryption, key-custody and SQLCipher readiness"
     )
-    household_status.add_argument("path")
+    household_status.add_argument(
+        "path", nargs="?", default=DEFAULT_MCP_DB,
+        help="Memory database (default: the default AtMem memory store)",
+    )
     household_status.add_argument("--json", action="store_true")
     household_init = household_commands.add_parser(
         "init", help="Create a fresh encrypted SQLCipher household"
@@ -665,7 +675,10 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     household_migrate = household_commands.add_parser(
         "migrate", help="Atomically migrate an existing plaintext household to SQLCipher"
     )
-    household_migrate.add_argument("path")
+    household_migrate.add_argument(
+        "path", nargs="?", default=DEFAULT_MCP_DB,
+        help="Memory database (default: the default AtMem memory store)",
+    )
     household_migrate.add_argument(
         "--backend", choices=("file", "keyring"), default="file"
     )
@@ -697,6 +710,15 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
         "--history", choices=("yes", "no"), default=None,
         help="Index Claude Code and Codex session history read-only and let them search it "
              "(asked per host when interactive; required to set it up non-interactively)",
+    )
+    init_parser.add_argument(
+        "--encrypt", choices=("yes", "no"), default=None,
+        help="Encrypt the memory store at rest (default for a new store: yes; "
+             "an existing plaintext store is asked about when interactive)",
+    )
+    init_parser.add_argument(
+        "--key-backend", choices=("file", "keyring"), default=None,
+        help="Where the new encryption key is kept (default: an owner-only file in AtMem Home)",
     )
     init_parser.add_argument("--no-history-connect", action="store_true",
                              help="With --history yes, do not add the MCP server and hooks to the hosts")
@@ -5389,6 +5411,13 @@ def _run_household(args: argparse.Namespace) -> None:
     print(f"  SQLCipher   {'available' if status['sqlcipher']['available'] else 'missing'}")
     print(f"  Key         {'available' if status['key']['available'] else 'missing'}")
     print(f"  Encrypted   {'yes' if status['encrypted_header'] else 'not verified'}")
+    key = status["key"]
+    if key.get("source") == "environment":
+        print("  Key source  ATMEM_DB_KEY environment variable")
+    elif key.get("source") == "keyring":
+        print(f"  Key source  system keyring (service atmem, {key.get('key_id')})")
+    elif key.get("key_path"):
+        print(f"  Key file    {key['key_path']} (back it up: without it the memory cannot be read)")
 
 
 def _init_history(args: argparse.Namespace) -> dict[str, Any]:
@@ -5516,6 +5545,138 @@ def _print_init_semantic(semantic: dict[str, Any]) -> None:
         print(f"  {'Embedded':<18}{count} existing memories in {len(embedded)} subject(s)")
 
 
+def _ask(question: str) -> str | None:
+    """One answer from the terminal; None when input ends (Ctrl-D) or is interrupted."""
+    try:
+        return input(question).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return None
+
+
+def _encryption_line(summary: dict[str, Any]) -> str:
+    """One status line: where the key is, or the one command that encrypts."""
+    if summary.get("encrypted"):
+        if summary.get("key_source") == "environment":
+            where = "key from ATMEM_DB_KEY"
+        elif summary.get("backend") == "keyring":
+            where = "key in the system keyring"
+        else:
+            where = f"key in {summary.get('key_path')}"
+        missing = "" if summary.get("key_available") else "; KEY MISSING, the memory cannot be read"
+        return f"on (SQLCipher, {where}{missing})"
+    if not summary.get("exists"):
+        if summary.get("sqlcipher_available"):
+            return "on for the new store (created encrypted on first use)"
+        return "off (the sqlcipher3 package is not installed)"
+    return f"off — run `atmem household migrate {summary['database_path']}`"
+
+
+def _init_encryption(args: argparse.Namespace) -> dict[str, Any]:
+    """Encrypt the default memory store at rest, or say how to.
+
+    A new store is created encrypted unless ``--encrypt no``. An existing
+    plaintext store is converted only with consent: the interactive question,
+    or ``--encrypt yes``. Non-interactive runs leave it and print the command.
+    """
+    from atmem.core.keys import ensure_new_household_encrypted, sqlcipher_runtime_status
+    from atmem.core.storage import HouseholdPolicy, SQLITE_HEADER
+    from atmem.service.household import HouseholdApplication, encryption_summary
+
+    database = default_database_path().expanduser().resolve(strict=False)
+    choice = getattr(args, "encrypt", None)
+    interactive = not args.json and sys.stdin.isatty()
+    result: dict[str, Any] = {"database_path": str(database), "action": "none"}
+
+    def say(line: str) -> None:
+        if not args.json:
+            print(line)
+
+    def backend() -> str:
+        selected = getattr(args, "key_backend", None)
+        if selected:
+            return selected
+        try:
+            import keyring  # noqa: F401
+        except ImportError:
+            return "file"
+        if not interactive:
+            return "file"
+        answer = _ask("Keep the encryption key in a file in AtMem Home (f) or in the system keyring (k)? [F/k] ")
+        return "keyring" if answer in {"k", "keyring"} else "file"
+
+    def key_notice(summary: dict[str, Any]) -> None:
+        if summary.get("backend") == "keyring":
+            where = "in the system keyring (service atmem)"
+        else:
+            where = f"at {summary.get('key_path')}"
+        say(f"Your memory is encrypted. Back up the key {where}: without it the memory cannot "
+            "be read. Check with `atmem household status`.")
+
+    try:
+        policy = HouseholdPolicy.load(database)
+        header = b""
+        if database.is_file() and database.stat().st_size:
+            with database.open("rb") as handle:
+                header = handle.read(len(SQLITE_HEADER))
+        plaintext = header == SQLITE_HEADER
+        resumable = policy.state in {"encrypting", "encrypted-finalizing"} or (
+            policy.state == "migration-prepared" and plaintext
+        )
+        if policy.state == "encrypted" and not plaintext:
+            result["action"] = "already_encrypted"
+        elif not sqlcipher_runtime_status()["available"]:
+            result["action"] = "unavailable"
+            say("\nEncryption: off (the sqlcipher3 package is not installed; reinstall AtMem to get it).")
+        elif not plaintext and not resumable:
+            if choice == "no":
+                if not header:
+                    Memory(database, encrypted=False, auto_vectors=False).close()
+                result["action"] = "declined"
+                say(f"\nEncryption: off by your choice. To encrypt later: atmem household migrate {database}")
+            else:
+                created = policy.backend is None
+                if not ensure_new_household_encrypted(database, backend=backend()):
+                    raise RuntimeError("the memory store could not be created encrypted")
+                result["action"] = "created" if created else "resumed"
+                summary = encryption_summary(database)
+                say("\nEncryption: on")
+                if created:
+                    key_notice(summary)
+        else:
+            consent = resumable or choice == "yes"
+            if not consent and choice is None and interactive:
+                answer = _ask("\nEncrypt your memory store now? It keeps working the same way. [Y/n] ")
+                consent = answer in {"", "y", "yes"}
+            if not consent:
+                result["action"] = "declined" if choice == "no" or interactive else "left_plaintext"
+                say(f"\nEncryption: off. To encrypt your memory store: atmem household migrate {database}")
+            else:
+                from atmem.dashboard_daemon import manage_dashboard_daemon
+
+                # The dashboard keeps the store open; it is started again below.
+                if manage_dashboard_daemon("status").get("running"):
+                    manage_dashboard_daemon("stop")
+                created = policy.backend is None
+                migrated = HouseholdApplication.migrate(
+                    database, backend=policy.backend or backend()
+                )
+                result["action"] = "migrated"
+                result["history_index_encrypted"] = migrated.get("history_index_encrypted", False)
+                say("\nEncryption: on (your existing memories were encrypted and verified)")
+                if created:
+                    key_notice(encryption_summary(database))
+    except (OSError, ValueError, RuntimeError) as error:
+        result["action"] = "failed"
+        result["error"] = str(error)
+        hint = ("Close the apps using AtMem (agents running `atmem mcp`), then run "
+                f"`atmem household migrate {database}`." if "another process" in str(error) else
+                f"Run `atmem household status {database}` for details.")
+        say(f"\nEncryption: not changed ({error}). {hint}")
+    result["summary"] = encryption_summary(database)
+    return result
+
+
 def _run_identity_init(args: argparse.Namespace) -> None:
     from atmem.control.atbot_service import AtBotServiceManager
     from atmem.dashboard_daemon import _open_default_browser, manage_dashboard_daemon
@@ -5524,6 +5685,7 @@ def _run_identity_init(args: argparse.Namespace) -> None:
     bootstrap = manager.identity_service().bootstrap()
     if not args.json:
         _print_bootstrap(bootstrap)
+    encryption = _init_encryption(args)
     service_errors: list[str] = []
     daemon = manage_dashboard_daemon("status")
     try:
@@ -5554,7 +5716,7 @@ def _run_identity_init(args: argparse.Namespace) -> None:
     report = {"format": "atmem-init-services-v1", "bootstrap": bootstrap,
               "dashboard": daemon, "atflows": flows,
               "atbot": {"running": bool(bot.get("running")), "available": bool(bot.get("available")), "fallback_selected": bool(bot.get("fallback_selected"))},
-              "errors": service_errors}
+              "errors": service_errors, "encryption": encryption}
     if getattr(args, "flavour", "standard") == "code":
         report["code"] = {
             "enabled": False,

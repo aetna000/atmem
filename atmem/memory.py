@@ -129,6 +129,45 @@ def default_database_path() -> Path:
     return compatible_home_path("memory/memories.db", "memories.db")
 
 
+def _is_home_default_store(path: str | Path) -> bool:
+    """True for AtMem Home's own memory store (not an ``ATMEM_DB`` or custom path)."""
+    from atmem.home.layout import compatible_home_path
+
+    try:
+        home_store = compatible_home_path("memory/memories.db", "memories.db")
+        return Path(path).expanduser().resolve(strict=False) == home_store.resolve(strict=False)
+    except (OSError, ValueError):
+        return False
+
+
+def _prepare_encryption(path: str | Path, encrypted: bool | None) -> None:
+    """Apply the encryption-at-rest default before the store is opened.
+
+    ``encrypted=None`` (the default): AtMem Home's default store is created
+    encrypted; any other new path is created as plain SQLite, as before.
+    ``encrypted=True``: create a new store encrypted, and refuse an existing
+    plaintext one (convert it with ``atmem household migrate PATH``).
+    ``encrypted=False``: create a new store as plain SQLite. Existing stores
+    always open in whatever state they are in.
+    """
+    if encrypted is False:
+        return
+    if encrypted is None and not _is_home_default_store(path):
+        return
+    from atmem.core.keys import ensure_new_household_encrypted
+
+    if ensure_new_household_encrypted(path) or encrypted is None:
+        return
+    if not Path(path).expanduser().exists():
+        raise RuntimeError(
+            "encrypted=True requires the SQLCipher runtime (the sqlcipher3 package)"
+        )
+    raise ValueError(
+        f"{path} is an existing plaintext memory store; encrypt it with "
+        f"`atmem household migrate {path}`"
+    )
+
+
 def _normalize_expiry(expires_at: Any, expiration_date: Any) -> str | None:
     """Return a canonical UTC ISO timestamp for a TTL, or None.
 
@@ -344,6 +383,9 @@ class Memory(Mem0CompatibleAPI):
 
     ``Memory()`` with no path opens the default AtMem Home database (the same
     file as ``atmem mcp``); pass ``":memory:"`` for an ephemeral store. The
+    default store is created encrypted at rest (SQLCipher) and an encrypted
+    store opens transparently with its household key. A new store at a path
+    you choose stays plain SQLite unless you pass ``encrypted=True``. The
     class also exposes the Mem0-compatible ``add/search/get/get_all/update/
     delete/delete_all/history/reset`` API (see :mod:`atmem.mem0_compat`).
     """
@@ -361,9 +403,12 @@ class Memory(Mem0CompatibleAPI):
         allow_insecure_typed_development: bool = False,
         extractor: str | None = None,
         llm_extractor: Any = None,
+        encrypted: bool | None = None,
     ) -> None:
         if path is None:
             path = default_database_path()
+        if policy is None and str(path) != ":memory:":
+            _prepare_encryption(path, encrypted)
         selected_extractor = (
             extractor
             if extractor is not None

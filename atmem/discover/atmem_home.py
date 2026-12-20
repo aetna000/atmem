@@ -67,6 +67,52 @@ def encrypted(database: Path) -> bool:
         return True  # unreadable state: treat the store as closed to plain reads
 
 
+def store_key(database: Path, env: dict[str, str]) -> str | None:
+    """The household key of an encrypted store, when this user can read it here.
+
+    Only used to open AtMem's own files read-only. The key is never returned
+    in the report.
+    """
+    if not encrypted(database):
+        return None
+    try:
+        from atmem.core.keys import _read_file_key, _validate_key
+
+        state = json.loads(Path(f"{database}.encryption.json").read_text(encoding="utf-8"))
+        if env.get("ATMEM_DB_KEY"):
+            return _validate_key(env["ATMEM_DB_KEY"])
+        if state.get("backend") == "file":
+            root = paths(env)["root"]
+            canonical, legacy = root / "identity" / "keys" / "db.key", root / "keys" / "db.key"
+            return _read_file_key(legacy if legacy.exists() and not canonical.exists() else canonical)
+        if state.get("backend") == "keyring":
+            import keyring
+
+            value = keyring.get_password("atmem", str(state.get("key_id")))
+            return _validate_key(value) if value else None
+    except Exception:  # noqa: BLE001 - no readable key: the store stays closed
+        return None
+    return None
+
+
+def connect(path: Path, env: dict[str, str]):
+    """Read-only connection to one of AtMem's own files (the store, vectors, history).
+
+    They share the store's household key when the store is encrypted.
+    """
+    from atmem.core.storage import SQLITE_HEADER
+
+    with open(path, "rb") as handle:
+        plaintext = handle.read(len(SQLITE_HEADER)) in (SQLITE_HEADER, b"")
+    key = None if plaintext else store_key(paths(env)["db"], env)
+    return sqlite_ro.connect(path, key=key)
+
+
+def locked(database: Path, env: dict[str, str]) -> bool:
+    """Encrypted and its key is not readable here, so its contents cannot be read."""
+    return encrypted(database) and store_key(database, env) is None
+
+
 def _size(path: Path) -> int:
     total = 0
     for suffix in ("", "-wal"):
@@ -77,7 +123,8 @@ def _size(path: Path) -> int:
     return total
 
 
-def semantic(vectors: Path, subjects: list[str], active_counts: dict[str, int]) -> dict[str, Any]:
+def semantic(vectors: Path, subjects: list[str], active_counts: dict[str, int],
+             env: dict[str, str] | None = None) -> dict[str, Any]:
     """Retrieval mode per subject from the default vector index."""
     from atmem.semantic.health import SemanticHealthStatus, evaluate_semantic_health
 
@@ -88,7 +135,7 @@ def semantic(vectors: Path, subjects: list[str], active_counts: dict[str, int]) 
                                            "model": None, "coverage": None}
         result["retrieval"] = "lexical"
         return result
-    connection = sqlite_ro.connect(vectors)
+    connection = connect(vectors, env) if env is not None else sqlite_ro.connect(vectors)
     try:
         names = sqlite_ro.tables(connection)
         if not {"vector_epochs", "vector_subjects"} <= names:
@@ -163,11 +210,12 @@ def summary(home: Path, env: dict[str, str]) -> dict[str, Any]:
     out["store"] = store
     if store["exists"]:
         store["encrypted"] = encrypted(p["db"])
-        if store["encrypted"]:
-            out["problems"].append("The AtMem store is encrypted, so record counts were not read.")
+        if locked(p["db"], env):
+            out["problems"].append("The AtMem store is encrypted and its key is not readable here, "
+                                   "so record counts were not read.")
         else:
             try:
-                connection = sqlite_ro.connect(p["db"])
+                connection = connect(p["db"], env)
                 try:
                     if "records" in sqlite_ro.tables(connection):
                         store["records"] = {row[0]: row[1] for row in connection.execute(
@@ -184,13 +232,17 @@ def summary(home: Path, env: dict[str, str]) -> dict[str, Any]:
             except Exception:  # noqa: BLE001 - any read problem is reported as unknown
                 out["problems"].append("The AtMem store could not be read.")
     subjects = list(store["active_by_subject"])
-    try:
-        out["semantic"] = semantic(p["vectors"], subjects, store["active_by_subject"])
-        out["retrieval"] = out["semantic"]["retrieval"]
-    except Exception:  # noqa: BLE001
+    if store["exists"] and locked(p["db"], env):
         out["semantic"] = None
-        out["retrieval"] = "unknown"
-        out["problems"].append("The vector index could not be read.")
+        out["retrieval"] = "unknown"  # the vector index shares the store's key
+    else:
+        try:
+            out["semantic"] = semantic(p["vectors"], subjects, store["active_by_subject"], env)
+            out["retrieval"] = out["semantic"]["retrieval"]
+        except Exception:  # noqa: BLE001
+            out["semantic"] = None
+            out["retrieval"] = "unknown"
+            out["problems"].append("The vector index could not be read.")
     history: dict[str, Any] = {"enabled_hosts": [], "decided_hosts": [], "index": p["history"].exists(),
                                "bytes": _size(p["history"]), "sessions": None, "path": p["history"]}
     try:
@@ -203,9 +255,9 @@ def summary(home: Path, env: dict[str, str]) -> dict[str, Any]:
         pass
     except (OSError, ValueError):
         out["problems"].append("The session history settings could not be read.")
-    if history["index"] and not store["encrypted"]:
+    if history["index"] and not locked(p["db"], env):
         try:
-            connection = sqlite_ro.connect(p["history"])
+            connection = connect(p["history"], env)
             try:
                 history["sessions"] = {row[0]: row[1] for row in connection.execute(
                     "SELECT host, COUNT(*) FROM history_sessions GROUP BY host")}

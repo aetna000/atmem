@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from . import sqlite_ro
-from .atmem_home import encrypted, paths as atmem_paths, receipts_db
+from .atmem_home import connect as atmem_connect, locked, paths as atmem_paths, receipts_db
 
 _WORD = re.compile(r"[\w']+", re.UNICODE)
 
@@ -37,11 +37,11 @@ def atmem(env: dict[str, str], days: int) -> dict[str, Any]:
     if not p["db"].is_file():
         out["reason"] = "no AtMem store"
         return out
-    if encrypted(p["db"]):
-        out["reason"] = "the store is encrypted"
+    if locked(p["db"], env):
+        out["reason"] = "the store is encrypted and its key is not readable here"
         return out
     now = datetime.now(timezone.utc).isoformat()
-    connection = sqlite_ro.connect(p["db"])
+    connection = atmem_connect(p["db"], env)
     try:
         names = sqlite_ro.tables(connection)
         if "records" not in names:
@@ -84,16 +84,16 @@ def atmem(env: dict[str, str], days: int) -> dict[str, Any]:
         active_ids = {(r["subject_id"], r["id"]) for r in active}
     finally:
         connection.close()
-    out["embedding_coverage"] = _coverage(p["vectors"], active_ids)
-    out["history_holds"] = _count(p["history"], "history_holds")
+    out["embedding_coverage"] = _coverage(p["vectors"], active_ids, env)
+    out["history_holds"] = _count(p["history"], "history_holds", env)
     return out
 
 
-def _count(path: Path, table: str) -> int | None:
+def _count(path: Path, table: str, env: dict[str, str] | None = None) -> int | None:
     if not path.is_file():
         return None
     try:
-        connection = sqlite_ro.connect(path)
+        connection = atmem_connect(path, env) if env is not None else sqlite_ro.connect(path)
         try:
             if table not in sqlite_ro.tables(connection):
                 return 0
@@ -104,13 +104,14 @@ def _count(path: Path, table: str) -> int | None:
         return None
 
 
-def _coverage(vectors: Path, active_ids: set[tuple[str, str]]) -> dict[str, Any] | None:
+def _coverage(vectors: Path, active_ids: set[tuple[str, str]],
+              env: dict[str, str] | None = None) -> dict[str, Any] | None:
     """Share of active records with a vector in their subject's active, non-hashing epoch."""
     if not vectors.is_file() or not active_ids:
         return None
     from .atmem_home import HASHING
 
-    connection = sqlite_ro.connect(vectors)
+    connection = atmem_connect(vectors, env) if env is not None else sqlite_ro.connect(vectors)
     try:
         names = sqlite_ro.tables(connection)
         if not {"vector_subjects", "vector_epochs", "vector_entries"} <= names:

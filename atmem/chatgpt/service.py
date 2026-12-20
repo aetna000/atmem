@@ -56,8 +56,8 @@ class Service:
                 path.write_bytes(base64.b64decode(payload["database"], validate=True))
                 Path(str(path) + ".encryption.json").write_text(json.dumps(payload["policy"]))
             else:
-                from atmem.core.keys import initialize_encrypted_household, DEFAULT_KEY_PATH
-                if not DEFAULT_KEY_PATH.resolve().is_relative_to(self.settings.home):
+                from atmem.core.keys import initialize_encrypted_household, default_key_path
+                if not default_key_path().resolve().is_relative_to(self.settings.home):
                     raise Denied("cloud_key_home_mismatch_restart_process")
                 initialize_encrypted_household(path)
             policy = HouseholdPolicy.load(path)

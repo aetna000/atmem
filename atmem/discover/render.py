@@ -43,6 +43,8 @@ def atmem_line(report: dict[str, Any]) -> str | None:
              else "no memory store yet", f"retrieval {a.get('retrieval') or 'unknown'}", f"embedding model {models}"]
     if semantic.get("configured_but_inactive"):
         parts.append("configured but inactive")
+    if store.get("exists"):
+        parts.append("encryption " + ("on" if store.get("encrypted") else "off"))
     receipts = a.get("receipts") or {}
     parts.append("receipts " + ("on" if receipts.get("enabled") else "off"))
     return " · ".join(parts)

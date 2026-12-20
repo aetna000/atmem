@@ -128,12 +128,12 @@ def recall_events(env: dict[str, str], days: int) -> dict[str, Any] | None:
     p = atmem_paths(env)
     if not p["db"].is_file():
         return None
-    from .atmem_home import encrypted
+    from .atmem_home import connect, locked
 
-    if encrypted(p["db"]):
+    if locked(p["db"], env):
         return None
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    connection = sqlite_ro.connect(p["db"])
+    connection = connect(p["db"], env)
     try:
         if "retrieval_events" not in sqlite_ro.tables(connection):
             return None
@@ -197,9 +197,11 @@ def tool_calls(agents: list[dict[str, Any]], connections: list[dict[str, Any]], 
     hosts = {a["history_host"]: a["key"] for a in agents if a.get("history_host")}
     indexed: set[str] = set()
     history = atmem_paths(env)["history"]
-    if enabled_hosts and history.exists() and not encrypted_store:
+    from .atmem_home import connect, locked
+
+    if enabled_hosts and history.exists() and not (encrypted_store and locked(atmem_paths(env)["db"], env)):
         try:
-            connection = sqlite_ro.connect(history)
+            connection = connect(history, env)
             try:
                 for host, tool, ts in connection.execute(
                         """SELECT s.host, t.tool_name, t.ts FROM history_turns t

@@ -132,9 +132,10 @@ Run `atmem --help` for these and `atmem --help-all` for every command.
 ## Included and optional add-ons
 
 **Included in the default install:** local semantic search (built-in
-nomic-embed-text v1.5 on ONNX Runtime), encrypted local storage (SQLCipher),
-post-quantum key protection, and the Postgres, pgvector and Qdrant storage
-backends. Nothing extra to install; each loads only when used.
+nomic-embed-text v1.5 on ONNX Runtime), encryption at rest on by default for
+your memory store (SQLCipher), post-quantum key protection, and the Postgres,
+pgvector and Qdrant storage backends. Nothing extra to install; each loads only
+when used.
 
 ## Optional add-ons
 
