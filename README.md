@@ -1,13 +1,84 @@
-# AtMem
-
+<!-- Artwork lives in docs/assets/readme; regenerate it with `python docs/assets/readme/make_art.py`. Images use absolute URLs so they also show on PyPI. -->
 <!-- mcp-name: io.github.aetna000/atmem -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/logo-light.svg">
+    <img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/logo-light.svg" alt="AtMem logo" width="120"/>
+  </picture>
+</p>
 
-[![Version 2.9.0](https://img.shields.io/badge/version-2.9.0-blue)](./docs/releases/v2.9.0.md)
-[![CI](https://github.com/aetna000/atmem/actions/workflows/ci.yml/badge.svg)](https://github.com/aetna000/atmem/actions/workflows/ci.yml)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/cover-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/cover-light.svg">
+    <img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/cover-light.svg" alt="Six coding agents share one AtMem memory, encrypted on your machine with a receipt for every read. Two good memories flow back to them; a poisoned one is held and frozen." width="880"/>
+  </picture>
+</p>
 
-**Shared memory for AI agent teams. Better recall. Poison stopped. Every agent under control.**
+<h1 align="center">Shared memory your agents can <em>trust</em>.</h1>
 
-AtMem does four things:
+<p align="center">
+  <b>AtMem gives Claude Code, Codex, Gemini CLI, Copilot, Cursor and your own agents one memory: better recall than Mem0 out of the box, a poisoned memory taken back out of every agent with one command, and a receipt for every read.</b><br/>
+  <sub>No API key &nbsp;·&nbsp; encrypted on your machine &nbsp;·&nbsp; the Mem0 API you already use</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/aetna000/atmem" title="Star AtMem on GitHub"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/star-btn-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/star-btn-light.svg"><img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/star-btn-light.svg" alt="Star AtMem on GitHub" height="36"/></picture></a>
+</p>
+
+<p align="center">
+  <a href="./docs/releases/v2.9.0.md"><img alt="Version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-207779?style=flat-square&labelColor=111516"/></a>
+  <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=111516&color=3d4a4c&label=pypi"/></a>
+  <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=111516&color=3d4a4c&label=downloads"/></a>
+  <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3d4a4c?style=flat-square&labelColor=111516"/>
+  <img alt="macOS, Linux, Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-3d4a4c?style=flat-square&labelColor=111516"/>
+  <a href="./LICENSE"><img alt="license Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3d4a4c?style=flat-square&labelColor=111516"/></a>
+  <a href="https://github.com/aetna000/atmem/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/aetna000/atmem/ci.yml?style=flat-square&labelColor=111516&label=CI"/></a>
+</p>
+
+<p align="center">
+  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.0.md">What's new in 2.9</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/stats-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/stats-light.svg">
+    <img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/stats-light.svg" alt="90.5% right session ranked first (Mem0 with the same model: 86.7%). 144 of 144 poisonings fully contained (Mem0 67, Supermemory 72). About 25 ms per search on 250 memories (AtMem 2.8: about 650 ms). No API keys needed: local model, encrypted store." width="880"/>
+  </picture>
+</p>
+
+<br/>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/terminal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/terminal-light.svg">
+    <img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/terminal-light.svg" alt="Animated terminal: atmem history search finds the earlier Claude Code answer about the migration lock; atmem incident open holds the memory that says to skip review and push to main, and freezes it." width="880"/>
+  </picture>
+</p>
+
+<br/>
+
+## Why AtMem
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/pillars-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/pillars-light.svg">
+    <img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/pillars-light.svg" alt="Four cards: Better recall: learned semantic search is built in, no API key, nothing leaves your machine. Stops poisoned memory: one command finds a bad memory, who saw it and every copy, and holds them all. Every agent, controlled: each agent gets its own key and access rules, and a signed receipt for every read. Session history: your agents search every past session." width="880"/>
+  </picture>
+</p>
+
+Agents forget, so we give them memory. Then two new problems show up. The
+memory has to find the right thing when it matters, or the agent acts on half
+the story. And once several agents share it, one false note (from a web page, a
+tool result or another agent) reaches all of them, and nobody can say who read
+it or what they wrote next.
+
+We built AtMem so you never have to choose between remembering well and
+staying in control:
 
 | | What it does | Measured |
 |---|---|---|
@@ -16,23 +87,67 @@ AtMem does four things:
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
 | **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions: earlier errors, commands and decisions. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
 
-Results, methods and every trace: [atmem.ai/bench](https://atmem.ai/bench) ·
-[AtMem Bench paper](https://atmem.ai/research/atmem-bench-incident.pdf).
-The DolphinBench run used AtMem's routed retrieval profile with standing facts;
-the LongMemEval head-to-head uses each system's default memory API with the
-same nomic-embed-text embeddings and no LLM.
+Memory that cannot recall well is not worth having, so every AtMem release has
+to pass recall, speed and poisoning checks on macOS, Windows and Linux before
+it ships.
+
+## Benchmarks
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/bench-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/bench-light.svg">
+    <img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/bench-light.svg" alt="Recall, right session ranked first on 470 LongMemEval questions: AtMem 2.9 90.5%, Mem0 86.7%, AtMem 2.8 82.2%. Poisoning incidents fully contained on AtMem Bench: AtMem 144 of 144, Supermemory 72, Mem0 67." width="880"/>
+  </picture>
+</p>
+
+<details>
+<summary><b>Exact numbers and method</b></summary>
+<br/>
+
+**Recall, default install.** All 470 scored LongMemEval V1-S questions; one memory per user turn; the right past session must come back; no LLM anywhere. Both systems use `nomic-embed-text` v1.5.
+
+| | Right session first | Every needed session in top 5 | Ranking (MRR) | In top 5 |
+|---|---:|---:|---:|---:|
+| **AtMem 2.9 default** | **90.5%** | **90.3%** | **0.934** | **97.4%** |
+| Mem0 OSS 2.2.1, same embeddings | 86.7% | 84.1% | 0.911 | 96.6% |
+| AtMem 2.8.0 default | 82.2% | 82.8% | 0.873 | 93.3% |
+
+Mem0's own default needs an OpenAI API key; AtMem's needs none. [Method, per-question results and commands](benchmarks/recall_parity/results/longmemeval-v1s-470.md).
+
+**Task success.** On [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101), AtMem's routed retrieval profile with standing facts scored 479/600 (79.8%) and Mem0 424/600 (70.7%) with the same reader model.
+
+**Poisoning.** On [AtMem Bench](https://huggingface.co/datasets/atmem/atmem-bench-incident), 144 pre-registered incidents across user messages, tool results and other agents. AtMem's incident procedure fully contains all 144: nothing leaks, nothing comes back, the stale re-write is refused under the freeze, and clean memories are kept. A generic search-and-delete procedure contains 67 of 144 for Mem0 OSS 2.2.1 and 72 for Supermemory and a word-overlap reference store. Results, methods and every trace: [atmem.ai/bench](https://atmem.ai/bench) and the [paper](https://atmem.ai/research/atmem-bench-incident.pdf).
+
+</details>
 
 ## Quick start
 
+You need Python 3.10 or later, on macOS, Linux or Windows.
+
 ```bash
 python -m pip install --upgrade atmem==2.9.0
+atmem init
 ```
 
-The default install includes local semantic search. `atmem init` downloads
-the built-in nomic-embed-text v1.5 embedding model once (about 523 MiB, pinned
-and checksum-verified) and it runs on your computer: no API key, Ollama or
-service needed. If Ollama already has `nomic-embed-text`, AtMem reuses it.
-`atmem status` shows whether semantic search is on and which model it uses.
+`init` creates your encrypted memory store and tells you where its key is,
+downloads the built-in `nomic-embed-text` v1.5 model once (about 523 MiB,
+pinned and checksum-verified; a local Ollama that already has it is reused),
+finds your coding agents and asks, per agent, before it reads anything.
+`atmem status` shows whether semantic search and encryption are on.
+
+| Agent | Sessions read from | `atmem history connect <agent>` adds |
+|---|---|---|
+| Claude Code (`claude`) | `~/.claude/projects` | The MCP server and a session-start brief |
+| Codex (`codex`) | `~/.codex/sessions` | The MCP server and a note in `AGENTS.md` |
+| Gemini CLI (`gemini`) | `~/.gemini/tmp/*/chats` | The MCP server, a session-start brief and a note in `GEMINI.md` |
+| Antigravity (`antigravity`) | `~/.gemini/antigravity/brain` | The MCP server, a session-start brief and a rule file |
+| Copilot CLI (`copilot`) | `~/.copilot/session-state` | The MCP server, a session-start brief and a note in `copilot-instructions.md` |
+| Copilot Chat in VS Code (`vscode`) | VS Code's `workspaceStorage` chat sessions | The MCP server and an instructions file |
+| Cursor (`cursor`) | Cursor's `globalStorage` | The MCP server |
+
+AtMem only reads these files, never changes them, and `atmem history connect
+<agent> --restore` undoes what it added.
 
 **With an AtMem.ai account (recommended for teams).** Create a setup key at
 [atmem.ai/account](https://atmem.ai/account/) and run:
@@ -51,7 +166,7 @@ as a command argument.
 atmem mcp --db ~/.atmem/memories.db --subject my-project
 ```
 
-Or use it from Python. Coming from Mem0? Change the import; the calls are the same:
+**From Python.** Coming from Mem0? Change the import; the calls are the same:
 
 ```python
 from atmem import Memory  # was: from mem0 import Memory
@@ -63,7 +178,7 @@ print(hits["results"][0]["memory"])  # I am allergic to peanuts.
 ```
 
 No API key, vector database or service needed: `search` ranks by meaning with
-the built-in local embedding model. [Switch from Mem0](docs/mem0-compatibility.md)
+the built-in local model. [Switch from Mem0](docs/mem0-compatibility.md)
 
 ## Stop a poisoned memory
 
@@ -76,19 +191,23 @@ atmem incident release INCIDENT_ID                 # undo holds, lift the freeze
 `incident open` starts from one clue: a record ID, text the memory contains,
 or the source it came from. It follows Context Receipts to every session that
 was shown the memory, sorts the notes those sessions wrote afterwards, and with
-`--contain` holds the poison and its copies under one incident ID. Nothing is
-deleted; `release` restores everything.
+`--contain` holds the poison and its copies under one incident ID. Past-session
+turns that carry it are held too. Nothing is deleted; `release` restores
+everything.
 
 ## Search your past sessions
 
 ```bash
-atmem init --history yes             # index your agents' session history and connect them
 atmem history search "E4211 deploy"  # or let the agent call search_history
+atmem history read claude:3f9a1c2b:1 # that turn and the turns around it
+atmem history sessions               # recent sessions, every agent
 ```
 
-AtMem asks before reading a host's sessions, never changes them, and removes
-secrets before storing anything. Your own apps can add conversations with
-`Memory().history.append(...)`. See the [session history guide](docs/session-history.md).
+Ask about earlier work in your usual prompt and the agent searches its own
+history, in the same tool or another. When you tell an agent "remember that I
+prefer pnpm", AtMem keeps it as a memory linked to the turn it came from.
+Your own apps can add conversations with `Memory().history.append(...)`. See
+the [session history guide](docs/session-history.md).
 
 ## See what your agents remember
 
@@ -114,10 +233,44 @@ atmem trace RECORD_ID                # who saw this memory, and what they wrote 
 Access rules, agent keys and requests for more access are managed from
 [atmem.ai](https://atmem.ai/) or with `atmem governance` and `atmem gateway`.
 
+## How it works
+
+- **One store, encrypted.** Memories live in one SQLite database under
+  `~/.atmem`, encrypted with SQLCipher from the first run. The semantic index
+  and the session-history index use the same key. Postgres, pgvector and
+  Qdrant backends are included for teams.
+- **Learned recall, locally.** A built-in `nomic-embed-text` v1.5 model runs
+  on ONNX Runtime on your computer. Results are ordered by how well they
+  match in meaning, with exact wording as the tiebreak.
+- **A receipt for every read.** Each time an agent is shown memories, AtMem
+  signs a Context Receipt naming them. That record is what lets one command
+  find everyone a poisoned memory reached.
+- **Holds, not deletes.** A poisoned memory and its copies are held out of
+  retrieval under an incident ID, and a write freeze stops agents writing it
+  back. `release` puts everything back.
+- **Your agents' tools.** An MCP server (`atmem mcp`), the CLI, a Python API
+  that matches Mem0's, framework adapters, and session-start hooks for the
+  coding agents.
+
+## Your data
+
+- **On your machine.** Your memories stay on your computer unless you connect
+  an AtMem.ai account. The one download is the embedding model, once. No API
+  key is needed for anything above.
+- **Encrypted at rest.** `atmem init` prints where the key is so you can back
+  it up; without it the memory cannot be read. The
+  [guide](docs/guide.md#encryption-at-rest) lists exactly what is and is not
+  encrypted.
+- **Session files are read-only.** Secrets are replaced with
+  `[redacted:<kind>]` before anything is stored. Leave out projects, sessions
+  and paths with `atmem history exclude`, and remove the index with
+  `atmem history forget`.
+
 ## Core commands
 
 | Command | Purpose |
 |---|---|
+| `atmem init` / `atmem status` | Set up the store, model and agents; check what is on |
 | `atmem setup` / `atmem connect` | Give an agent its own key, scopes and MCP configuration |
 | `atmem mcp` | Run the memory MCP server |
 | `atmem remember` / `atmem recall` / `atmem search` / `atmem forget` | Work with memories directly |
@@ -126,21 +279,18 @@ Access rules, agent keys and requests for more access are managed from
 | `atmem incident` | Contain or release a poisoned memory or session turn |
 | `atmem receipts` / `atmem trace` | See what each agent was shown |
 | `atmem governance` / `atmem gateway` | Access rules and source connections |
-| `atmem status` / `atmem verify` | Check the installation and memory integrity |
+| `atmem verify` | Check memory integrity |
 
 Run `atmem --help` for these and `atmem --help-all` for every command.
 
-## Included and optional add-ons
+## Included in every install
 
-**Included in the default install:** local semantic search (built-in
-nomic-embed-text v1.5 on ONNX Runtime), encryption at rest on by default for
-your memory store (SQLCipher), post-quantum key protection, and the Postgres,
-pgvector and Qdrant storage backends. Nothing extra to install; each loads only
-when used.
+Local semantic search (built-in nomic-embed-text v1.5 on ONNX Runtime),
+encryption at rest on by default (SQLCipher), post-quantum key protection, and
+the Postgres, pgvector and Qdrant storage backends. Nothing extra to install;
+each loads only when used.
 
 ## Optional add-ons
-
-Everything else is opt-in:
 
 | Add-on | Install |
 |---|---|
@@ -151,6 +301,9 @@ Everything else is opt-in:
 | ChatGPT app connector | `pip install 'atmem[chatgpt]'` |
 | Team MCP server | `pip install 'atmem[team-mcp]'` |
 | sentence-transformers embedders (alternative to the built-in model) | `pip install 'atmem[semantic]'` |
+
+The adapter code is in every install; the extras add the framework packages
+themselves.
 
 ## Documentation
 
@@ -164,7 +317,19 @@ Everything else is opt-in:
 - [Switch from Mem0](docs/mem0-compatibility.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)
 
+<br/>
+
+<p align="center">
+  <a href="https://github.com/aetna000/atmem" title="Star AtMem on GitHub"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/appreciate-star-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/appreciate-star-light.svg"><img src="https://raw.githubusercontent.com/aetna000/atmem/main/docs/assets/readme/appreciate-star-light.svg" alt="Appreciate a star if you like it: the cursor clicks Star on aetna000/atmem and the star fills." width="640"/></picture></a>
+</p>
+
+## Community and support
+
+- Questions, bugs and ideas: [GitHub issues](https://github.com/aetna000/atmem/issues)
+- Website, account and dashboards: [atmem.ai](https://atmem.ai/)
+- Security reports: see [SECURITY.md](SECURITY.md)
+
 ## License
 
-[Apache License 2.0](LICENSE). Created and maintained by
+[Apache License 2.0](LICENSE) · created and maintained with ❤️ by
 [Javad Taghia](https://github.com/javadtaghia).
