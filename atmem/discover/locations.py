@@ -9,7 +9,7 @@ folder is ``~``, an environment root is ``$NAME`` and projects are numbered.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,9 @@ class Agent:
 def _root(env: dict[str, str], name: str, default: Path, label: str, *, windows: bool) -> tuple[Path, str]:
     value = env.get(name)
     if value:
-        path = PureWindowsPath(value) if windows else Path(value)
+        # Judge the path by the target platform's rules, not the host's
+        # ("/cfg" is absolute on Linux even when this code runs on Windows).
+        path = PureWindowsPath(value) if windows else PurePosixPath(value)
         if path.is_absolute():
             return Path(value).expanduser() if not windows else Path(value), f"${name}"
     return default, label
