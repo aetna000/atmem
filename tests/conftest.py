@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -7,14 +8,19 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def _deterministic_default_embedder(monkeypatch):
+def _deterministic_default_embedder(monkeypatch, request):
     """Tests keep the deterministic hashing default unless they opt in.
 
     Without this, the default embedder would reuse a developer's local Ollama
     or the built-in model in AtMem Home, and could start a model download.
+    A shared model folder (``ATMEM_MODEL_DIR``, set by release runs for the
+    semantic recall gate) is visible only to tests/quality; every other test
+    uses its own AtMem Home and fake model files.
     """
     monkeypatch.setenv("ATMEM_EMBEDDER", "hashing")
     monkeypatch.setenv("ATMEM_MODEL_DOWNLOAD", "0")
+    if "quality" not in Path(str(request.node.fspath)).parts:
+        monkeypatch.delenv("ATMEM_MODEL_DIR", raising=False)
 
 
 @pytest.fixture
