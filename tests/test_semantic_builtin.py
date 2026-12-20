@@ -396,3 +396,19 @@ def test_real_model_download_and_parity(tmp_path, monkeypatch) -> None:
     expected = reference.embed_documents(["I am allergic to peanuts."])[0]
     cosine = sum(a * b for a, b in zip(expected, documents[0]))
     assert cosine > 0.9
+
+
+def test_missing_onnx_runtime_names_the_fix_and_skips_the_download(monkeypatch):
+    """On a Python ONNX Runtime has no build for, AtMem says so instead of downloading a model it cannot run."""
+    import importlib.util
+
+    from atmem.semantic import defaults
+
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec",
+                        lambda name, *a, **k: None if name == "onnxruntime" else real(name, *a, **k))
+    monkeypatch.setenv("ATMEM_EMBEDDER", "auto")
+    monkeypatch.setattr(defaults, "ollama_has_model", lambda *a, **k: False)
+    choice = defaults.choose_default()
+    assert choice.provider == "hashing" and choice.reason == "runtime-missing"
+    assert "ONNX Runtime has no build for Python" in choice.fix and "ollama pull nomic-embed-text" in choice.fix

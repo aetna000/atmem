@@ -90,6 +90,24 @@ def ollama_has_model(endpoint: str = OLLAMA_ENDPOINT, model: str = OLLAMA_MODEL)
     return present
 
 
+def runtime_available() -> bool:
+    """True when ONNX Runtime and tokenizers are installed (found, not imported).
+
+    They are base dependencies wherever they publish a build. ONNX Runtime has
+    no build for every new Python on release day, so there the install leaves
+    it out and AtMem uses Ollama's nomic-embed-text when present.
+    """
+    import importlib.util
+
+    return all(importlib.util.find_spec(name) is not None for name in ("onnxruntime", "tokenizers"))
+
+
+def runtime_fix() -> str:
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    return (f"ONNX Runtime has no build for Python {version} yet: use Python 3.10-3.14 for the built-in "
+            f"model, or run Ollama and `ollama pull {OLLAMA_MODEL}`")
+
+
 def choose_default(*, probe_ollama: bool = True, home: str | Path | None = None) -> EmbedderChoice:
     """Decide the default embedder without downloading or loading anything."""
     from atmem.semantic import builtin
@@ -117,6 +135,11 @@ def choose_default(*, probe_ollama: bool = True, home: str | Path | None = None)
                 "ollama-unavailable",
                 fix=f"start Ollama and run `ollama pull {OLLAMA_MODEL}`, or unset {PREFERENCE_ENV}",
             )
+    if not runtime_available():
+        return EmbedderChoice(
+            "hashing", "token-hash-256", False, "on this computer (keyword hashing)",
+            "runtime-missing", fix=runtime_fix(),
+        )
     if builtin.model_present(home):
         return builtin_choice if wanted == "auto" else EmbedderChoice(
             **{**builtin_choice.to_dict(), "reason": "configured"}

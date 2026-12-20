@@ -31,7 +31,9 @@ classifiers = [
 dependencies = [
   "cryptography>=42,<49",
   # Encrypted local storage (SQLCipher) and post-quantum key protection.
-  "sqlcipher3==0.6.2",
+  # 0.6.2 has no Python 3.15 build; 0.7.0 does.
+  "sqlcipher3==0.6.2; python_version < '3.15'",
+  "sqlcipher3==0.7.0; python_version >= '3.15'",
   "pqcrypto>=1,<2",
   # Postgres, pgvector and Qdrant storage backends. psycopg[binary] bundles
   # libpq, so no system PostgreSQL client library is needed.
@@ -41,7 +43,9 @@ dependencies = [
   # Built-in local semantic search (nomic-embed-text-v1.5 on ONNX Runtime).
   # Loaded only on the first embedding.
   "numpy>=1.26,<3",
-  "onnxruntime>=1.20,<2",
+  # ONNX Runtime publishes no Python 3.15 build yet; there AtMem uses Ollama's
+  # nomic-embed-text when present and `atmem status` says so.
+  "onnxruntime>=1.20,<2; python_version < '3.15'",
   "tokenizers>=0.20,<2",
 ]
 
