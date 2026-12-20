@@ -59,6 +59,8 @@ class HistoryConfig:
             raw = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return cls(path)
+        except PermissionError:
+            raise  # the CLI explains file ownership and how to fix it
         except (OSError, ValueError) as error:
             raise ValueError(f"history settings could not be read: {path}: {error}") from error
         if not isinstance(raw, dict):

@@ -482,11 +482,21 @@ def _permission_hint(error: PermissionError) -> str:
     where = f" {error.filename}" if getattr(error, "filename", None) else ""
     lines = [f"atmem: permission denied:{where}",
              "AtMem cannot open its own files. They must belong to the user running atmem."]
+    try:
+        from atmem.home.layout import resolve_home
+
+        home = str(resolve_home())
+    except (OSError, ValueError):
+        home = "<AtMem Home>"
     if os.name == "nt":
-        lines.append("If AtMem Home was first created from an administrator terminal (or over SSH), open an "
-                     "administrator terminal and run:  takeown /F \"<AtMem Home>\" /R /D Y")
+        # Changing the owner alone is not enough: Windows turns the old OWNER RIGHTS
+        # entry inherit-only, so the user must also be granted access explicitly.
+        lines += ["If AtMem Home was first created from an administrator terminal (or over SSH), open an "
+                  "administrator terminal and run:",
+                  f'  takeown /F "{home}" /R /D Y',
+                  f'  icacls "{home}" /grant "%USERNAME%:(OI)(CI)F" /T']
     else:
-        lines.append("Check the owner with `ls -ld`; fix it with `sudo chown -R $USER <AtMem Home>`.")
+        lines.append(f"Check the owner with `ls -ld {home}`; fix it with `sudo chown -R $USER {home}`.")
     return "\n".join(lines)
 
 
