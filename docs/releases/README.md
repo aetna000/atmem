@@ -4,6 +4,7 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## At a glance
 
+- **Dec 2026.** Your agents can search their past sessions, recall is strongest out of the box, and memory is encrypted by default.
 - **Dec 2026.** A bad memory can be pulled out of every agent in one go, and kept out.
 - **Dec 2026.** You can see which agents were shown a memory.
 - **Dec 2026.** Each agent gets its own key, and you decide what it can read and write.
@@ -14,6 +15,15 @@ Every AtMem release, newest first, and what each one does for you.
 - **Aug 2026.** First stable release under the AtMem name.
 
 ## Stable releases
+
+### [2.9.0](v2.9.0.md) · 2026-12-21
+
+- Your coding agents can search their past sessions: Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot and Cursor.
+- Better recall out of the box. A built-in model, no API key, nothing leaves your computer. It finds the right past session first 90.5% of the time; Mem0 86.7% with the same model.
+- Search is about 20 times faster.
+- Your memory is encrypted on disk by default.
+- `atmem discover` shows what your agents remember, where it is stored and who shares it.
+- Every release now has to pass recall, speed and poisoning checks.
 
 ### [2.8.0](v2.8.0.md) · 2026-12-19
 

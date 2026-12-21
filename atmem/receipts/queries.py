@@ -80,9 +80,38 @@ def status(journal, subject, connected):
     }
 
 
+def _history_turn(turn_id):
+    """A session-history turn by its ht_ id, or None when there is no index or no such turn."""
+    try:
+        from atmem.incidents.respond import open_history
+
+        history = open_history()
+        if history is None:
+            return None
+        try:
+            turn = history.turn(turn_id)
+            if turn is not None:
+                turn["ref"] = history.ref_for(turn["host"], turn["native_id"], turn["seq"])
+                turn["facts"] = [f["record_id"] for f in history.facts_for([turn_id])]
+            return turn
+        finally:
+            history.close()
+    except Exception:  # noqa: BLE001 - a trace never fails because the history index is unavailable
+        return None
+
+
 def resolve(journal, subject, query, store=None):
     if not query.strip():
         return []
+    if query.startswith("ht_"):
+        # A past-session turn: receipts name it by its turn id.
+        row = journal.db.execute(
+            "SELECT * FROM items WHERE subject=? AND record=? LIMIT 1", (subject, query)
+        ).fetchone()
+        if row:
+            return [{"id": query, "title": journal.title(row)}]
+        turn = _history_turn(query)
+        return [{"id": query, "title": turn["content"][:80]}] if turn else []
     if store is not None:
         exact = store.get_record(subject, query)
         if exact:
@@ -195,7 +224,14 @@ def trace(journal, subject, record, store=None):
                             "depth": depth,
                         },
                     )
+    extra = {}
+    if record.startswith("ht_"):
+        turn = _history_turn(record)
+        if turn is not None:
+            extra["historyTurn"] = {"ref": turn["ref"], "host": turn["host"], "kind": turn["kind"],
+                                    "ts": turn["ts"], "facts": turn["facts"]}
     return {
+        **extra,
         "record": record,
         "commits": commits,
         "agents": list(agents.values()),

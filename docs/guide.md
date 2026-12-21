@@ -10,7 +10,7 @@ its handoff instructions to your agent. No workspace or policy forms are require
 The web dashboard remains an alternative for management and subscription decisions.
 
 ```sh
-python -m pip install --upgrade atmem==2.8.0
+python -m pip install --upgrade atmem==2.9.0
 atmem setup --token-stdin --agent my-coding-agent --json
 ```
 
@@ -33,15 +33,15 @@ scopes, injects, corrects and deletes memory.
 
 ## Start here
 
-These commands install **2.8.0**. Read the
-[release note](releases/v2.8.0.md) for compatibility and opt-ins.
+These commands install **2.9.0**. Read the
+[release note](releases/v2.9.0.md) for compatibility and opt-ins.
 Installation does not automatically enable the new RAG/feedback services or
 qualify a learning policy.
 
 ### 1. Install AtMem and choose memory intelligence
 
 ```bash
-python -m pip install --upgrade 'atmem[atbot]==2.8.0'
+python -m pip install --upgrade 'atmem[atbot]==2.9.0'
 atmem atbot setup
 atmem atbot doctor
 atmem init
@@ -53,26 +53,89 @@ The `atbot` extra installs the pinned `atmem-atbot` package. Persistent memory s
 hosted provider, or the safe deterministic fallback. API keys stay in
 environment variables; AtMem does not save them.
 
-For encrypted local households, install the SQLCipher extra and verify the
-runtime before migration:
+#### Encryption at rest
 
-```bash
-# Ubuntu/Debian first: sudo apt-get install libsqlcipher-dev build-essential
-# Then install with the system SQLCipher headers and library:
-CFLAGS="-I/usr/include/sqlcipher" LDFLAGS="-lsqlcipher" \
-  python -m pip install --upgrade 'atmem[encrypted]==2.8.0'
+Your default memory store is encrypted at rest (SQLCipher, AES-256). Nothing
+extra to install. `atmem init` creates the store encrypted and tells you where
+the key is:
 
-# macOS and Windows can install the extra directly:
-python -m pip install --upgrade 'atmem[encrypted]==2.8.0'
-atmem household status ~/.atmem/memories.db
-atmem household migrate ~/.atmem/memories.db
+```text
+Encryption: on
+Your memory is encrypted. Back up the key at ~/.atmem/identity/keys/db.key: without it the memory cannot be read. Check with `atmem household status`.
 ```
 
-Stop every writer before migration. AtMem validates SQLite integrity,
-SQLCipher page integrity and per-table row counts before the atomic cutover;
-see [SaaS integration and recovery](saas-integration.md#privacy-retention-and-deletion).
+Back up that key file. Without it nobody, including you, can read the memory.
+The key is an owner-only file (mode 0600 on macOS and Linux, an owner-only ACL
+on Windows) in AtMem Home, outside the `memory/` folder. A copy of the whole
+AtMem Home (for example `atmem home snapshot`) includes the key, so keep such
+copies as private as the key itself. To keep the key in the system keyring
+instead, install `keyring` and run `atmem init --key-backend keyring`. An
+`ATMEM_DB_KEY` environment variable (64 hex characters) overrides both.
 
-For AtFlows telemetry, install `python -m pip install "atmem[atflows]==2.8.0"`
+Already have a plaintext store from an earlier version? `atmem init` asks:
+
+```text
+Encrypt your memory store now? It keeps working the same way. [Y/n]
+```
+
+Yes converts it in place: AtMem checks SQLite integrity, SQLCipher page
+integrity and per-table row counts before one atomic swap, and stops the
+local dashboard while it runs. Scripts choose with `atmem init --encrypt yes`
+or `--encrypt no`; without a flag, a non-interactive run leaves the store as it
+is and prints the one command that encrypts it:
+
+```bash
+atmem household migrate          # the default store; or give a path
+atmem household status           # state, where the key is, SQLCipher runtime
+atmem status                     # one line: Encryption on (SQLCipher, key in ...)
+```
+
+Close agents that run `atmem mcp` before you migrate; AtMem refuses while
+another process has the store open.
+
+What is encrypted with the store's key:
+
+- the memory store (`memory/memories.db`): memories, facts, typed memory,
+  audit and retrieval events;
+- the semantic index next to it (`memories.db.vectors.db`): vectors and the
+  text they were made from;
+- the session history index (`history/history.db`): the turns copied from
+  your agents' session files. A history index made before encryption is
+  converted the first time it opens after the store is encrypted.
+
+What is not encrypted by this key:
+
+- the agents' own session files (for example `~/.claude/projects/`), which
+  belong to those agents;
+- the receipts journal (`receipts.db`): agent names, session ids, times,
+  record ids and signatures. Memory titles in it are encrypted with a separate
+  receipts key; memory text is never stored there;
+- `memories.db.encryption.json`, which records the state and key id, never
+  the key;
+- the downloaded embedding model and configuration files.
+
+`Memory()` with no path opens the default store and its key transparently. A
+store you create at your own path stays plain SQLite, as before:
+
+```python
+from atmem import Memory
+
+Memory()                                   # default store, encrypted
+Memory("/data/agent.db")                   # new file at your path: plain SQLite
+Memory("/data/agent.db", encrypted=True)   # new file at your path: encrypted
+```
+
+`encrypted=True` refuses an existing plaintext file; convert it with
+`atmem household migrate /data/agent.db`. The CLI equivalent for a new file is
+`atmem household init /data/agent.db --encrypted`. Every store in one AtMem
+Home uses that home's key.
+
+Encryption costs little. On a store of about 250 memories, search took a
+median of 35 to 62 ms encrypted against 30 to 36 ms plain, and recall 27 to
+54 ms against 23 to 26 ms, well inside the release limits (p50 150 ms,
+p95 400 ms).
+
+For AtFlows telemetry, install `python -m pip install "atmem[atflows]==2.9.0"`
 and run `atmem init --with-atflows`. Managed startup reuses compatible Bun or
 downloads and verifies a private copy. Connect telemetry clients explicitly.
 [AtFlows setup](website/atflows.md)
@@ -109,7 +172,7 @@ package yourself.
 Already using AtMem with OpenClaw? Upgrade in place:
 
 ```bash
-python -m pip install --upgrade atmem==2.8.0
+python -m pip install --upgrade atmem==2.9.0
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -122,7 +185,7 @@ For Pydantic AI, LangGraph, or another non-OpenClaw integration, finish an
 upgrade by restarting a background dashboard directly:
 
 ```bash
-python -m pip install --upgrade atmem==2.8.0
+python -m pip install --upgrade atmem==2.9.0
 atmem dashboard daemon restart
 ```
 
@@ -132,7 +195,7 @@ selected by `python`, rather than an unrelated `pip` executable on `PATH`.
 #### Pydantic AI — native capability
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]==2.8.0'
+python -m pip install 'atmem[pydantic-ai]==2.9.0'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -157,7 +220,7 @@ agent = Agent("openai:gpt-5-mini", capabilities=[memory])
 #### LangChain/LangGraph — native middleware
 
 ```bash
-python -m pip install 'atmem[langgraph]==2.8.0'
+python -m pip install 'atmem[langgraph]==2.9.0'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -285,15 +348,15 @@ AtMem also ships provider-side adapters, each as an independent optional extra:
 
 ```bash
 # Mem0 chooses context; AtMem verifies and records delivery
-python -m pip install 'atmem[mem0]==2.8.0'
+python -m pip install 'atmem[mem0]==2.9.0'
 atmem provider init mem0-local --kind mem0 --mode oss --port 8788
 
 # Or use an application-owned LangGraph / Pydantic AI factory
-python -m pip install 'atmem[langgraph-provider]==2.8.0'
+python -m pip install 'atmem[langgraph-provider]==2.9.0'
 atmem provider init graph-context --kind langgraph \
   --factory myapp.memory_graph:build_graph --port 8789
 
-python -m pip install 'atmem[pydantic-provider]==2.8.0'
+python -m pip install 'atmem[pydantic-provider]==2.9.0'
 atmem provider init ai-context --kind pydantic-ai \
   --factory myapp.memory_agent:build_agent --port 8790
 ```
@@ -317,17 +380,44 @@ and restores it exactly.
 ## Installation details
 
 ```bash
-python -m pip install atmem==2.8.0
+python -m pip install atmem==2.9.0
 atmem --version
 ```
 
-AtMem requires Python 3.10 or newer. It always creates a dependency-free local
-vector sidecar. `atmem openclaw install` can automatically prepare an Ollama
-embedding model, while the semantic extra adds local sentence-transformer
-choices:
+AtMem requires Python 3.10 or newer. The default install includes local
+semantic search, encrypted local storage (SQLCipher), post-quantum key
+protection, and the Postgres, pgvector and Qdrant storage backends
+(`psycopg[binary]` bundles libpq). None of them is imported until used, so
+`import atmem` stays light. The old extras (`atmem[encrypted]`,
+`atmem[post-quantum]`, `atmem[storage-backends]`) still install and simply
+match the default.
+
+Semantic search works out of the box. `atmem init` downloads the built-in
+nomic-embed-text v1.5 model once (about 523 MiB, pinned to one Hugging Face
+revision and SHA-256-checked) into `~/.atmem/models/` and runs it on your
+computer through ONNX Runtime. `atmem init --no-semantic-model` skips the
+download; Python code that uses `Memory()` then fetches it in the background
+on first use (`ATMEM_MODEL_DOWNLOAD=0` turns that off). Which embedder is used:
+
+1. your explicit choice: `ATMEM_EMBEDDER=onnx|ollama|hashing`, or a model you
+   activated with `atmem semantic setup --provider ...`;
+2. a local Ollama that already has `nomic-embed-text` (reused, never pulled);
+3. the built-in model;
+4. keyword hashing, only when no model can be obtained (for example offline
+   before the first download). `atmem status` then says semantic search is
+   off and names the fix: `atmem semantic download`.
+
+`atmem status` shows whether semantic search is on, the embedding model and
+where it runs. New memories are embedded as they are written. Existing
+memories from an earlier version are embedded by `atmem init`, or at once with
+`atmem semantic setup`; a small store (up to 500 memories per subject) is also
+upgraded automatically the next time it syncs. A recall never waits for a
+download or a large re-embedding: until vectors are ready it uses keyword and
+paraphrase matching. The sentence-transformers extra adds alternative local
+models:
 
 ```bash
-python -m pip install 'atmem[semantic]==2.8.0'
+python -m pip install 'atmem[semantic]==2.9.0'
 ```
 
 For repository development, install both workspace packages:
@@ -515,7 +605,7 @@ atmem control restore
 Existing 2.1 installations upgrade without starting a new migration:
 
 ```bash
-python -m pip install --upgrade atmem==2.8.0
+python -m pip install --upgrade atmem==2.9.0
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -662,11 +752,23 @@ MCP tools: `receipts_status`, `trace`, `memory_capabilities`, `governance_worksp
 `memory_verify`, `memory_graph_status`, `memory_graph_merges`,
 `memory_graph_history`, `memory_log_action`, and the Mem0/Supermemory-style
 aliases `add_memory`, `search_memory`, `list_memories`, `delete_memory` and
-`get_profile`.
+`get_profile`, and the session-history tools `search_history`, `read_history`,
+`history_sessions` and `history_append` (see [Session history](session-history.md)).
 
 See the [integration guide](integration-guide.md),
 [audit search](audit-search.md), [semantic search](semantic-search.md),
 and [multimodal observations](multimodal-observations.md).
+
+## Session history
+
+`atmem history` lets Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot (CLI and
+VS Code Copilot Chat) and Cursor search their past sessions.
+`atmem init` asks per host before reading anything (`--history yes|no` answers
+without prompts); `atmem history enable <host>`, `sync`, `search`,
+`read`, `sessions`, `exclude`, `forget`, `connect <host> --apply` and
+`hold`/`release` cover the rest. Agents use the `search_history`,
+`read_history`, `history_sessions` and `history_append` MCP tools. The full
+walk-through is in [Session history](session-history.md).
 
 ## Data, privacy, and recovery
 
@@ -707,6 +809,7 @@ Website publication follows a separate owner-reviewed, main-only deployment.
 - [Agent Black Box](agent-blackbox.md)
 - [Integration guide](integration-guide.md)
 - [Mem0 compatibility](mem0-compatibility.md)
+- [Session history](session-history.md)
 - [OpenClaw setup](openclaw-setup.md)
 - [OpenClaw control-plane guarantees](control-plane.md)
 - [SaaS integration and go-live checklist](saas-integration.md)
@@ -725,7 +828,7 @@ AtMem and its separately packaged AtBot companion share this repository. They
 remain separate processes and communicate only through the loopback companion
 protocol; neither package imports the other's runtime code.
 
-The `atbot` extra (`atmem[atbot]==2.8.0`) installs `atmem-atbot==0.1.3`; `atmem atbot setup` also installs it on demand. Model setup is optional.
+The `atbot` extra (`atmem[atbot]==2.9.0`) installs `atmem-atbot==0.1.3`; `atmem atbot setup` also installs it on demand. Model setup is optional.
 
 ```bash
 atmem atbot setup       # interactive local, hosted API, custom, or skip choice
@@ -757,14 +860,18 @@ npm run smoke
 
 ## This release
 
-AtMem **2.8.0** pairs with OpenClaw bridge **2.8.0**, the optional AtBot companion **0.1.3**
+AtMem **2.9.0** pairs with OpenClaw bridge **2.9.0**, the optional AtBot companion **0.1.3**
 and optional AtFlows **0.1.8**. Context Receipts are on by default. Run
 `atmem receipts timeline --since 2h` to see recent activity or
 `atmem trace RECORD_ID` to investigate a memory. A receipt shows exposure.
 Whether the model relied on that memory is a separate question.
-[Context Receipts guide](website/context-receipts.md) · [2.8.0 release notes](releases/v2.8.0.md)
+[Context Receipts guide](website/context-receipts.md) · [2.9.0 release notes](releases/v2.9.0.md)
 
-The [DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
+Out of the box, AtMem 2.9 ranks the right past session first for **90.5%** of
+470 LongMemEval questions; Mem0 OSS reaches 86.7% with the same embedding model
+([method and results](../benchmarks/recall_parity/results/longmemeval-v1s-470.md)).
+With AtMem's benchmark setup, the
+[DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
 is **479/600 (79.83%)**, against Mem0's 424/600 (70.67%) with the same reader model,
 using the frozen routed-v4 artifact on the installed **2.3.10b1** base. Per-action
 outcomes and failing-check evidence are published with that dataset.

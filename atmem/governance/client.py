@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import atmem.private_paths as _private_paths
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -111,7 +112,7 @@ def save_connection(client: GovernanceClient, identity: dict, path: Path | None 
              "api_key": client.token, "enforce": enforce, "agent_id": identity["agentId"], "workspace_id": identity["workspaceId"], "expires_at": identity.get("expiresAt")}
     if registration is not None:
         value["registration"] = registration
-    fd, name = tempfile.mkstemp(prefix=".connection-", dir=target.parent)
+    fd, name = _private_paths.mkstemp(prefix=".connection-", dir=target.parent)
     try:
         if os.name != "nt":
             os.fchmod(fd, 0o600)

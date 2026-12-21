@@ -720,6 +720,26 @@ class SemanticIndex:
             for rank, item in enumerate(candidates, start=1)
         ]
 
+    def pending_count(self, memory: Memory, subject_id: str) -> int:
+        """Indexable records whose exact content/state has no vector in the active epoch."""
+        records = memory.store.list_records(subject_id, statuses=INDEXABLE_STATUSES)
+        epoch = self.active_epoch(subject_id)
+        if epoch is None:
+            return len(records)
+        indexed = {
+            (str(row["object_id"]), str(row["content_sha256"]), str(row["status_at_index"]))
+            for row in self._conn.execute(
+                "SELECT object_id, content_sha256, status_at_index FROM vector_entries "
+                "WHERE epoch_id = ? AND subject_id = ?",
+                (epoch["epoch_id"], subject_id),
+            ).fetchall()
+        }
+        return sum(
+            1 for record in records
+            if (str(record["id"]), sha256_hex(str(record["content"])), str(record["status"]))
+            not in indexed
+        )
+
     def active_epoch(self, subject_id: str) -> dict[str, Any] | None:
         row = self._conn.execute(
             """
@@ -1202,7 +1222,10 @@ def _normalize(vector: Sequence[float]) -> list[float]:
         raise ValueError("embedding must be a finite, non-empty vector")
     norm = math.sqrt(sum(value * value for value in values))
     if norm <= 0:
-        raise ValueError("embedding vector has zero magnitude")
+        # Text with no word characters ("?", "👍") embeds to zero under the
+        # hashing model. Keep it as a zero vector: it never matches by meaning
+        # and stays findable by words, instead of failing the whole sync.
+        return [0.0 for _ in values]
     return [value / norm for value in values]
 
 

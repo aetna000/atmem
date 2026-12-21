@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.8.0",
+  "version": "2.9.0",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.9.0",
+      "title": "AtMem 2.9.0 \u2014 Better recall by default, session history, encrypted by default",
+      "source": "docs/releases/v2.9.0.md"
+    },
     {
       "slug": "releases/2.8.0",
       "title": "AtMem 2.8.0 \u2014 Three jobs, Mem0-compatible, lighter install",
@@ -465,6 +470,16 @@
       "slug": "reference/source-gateway",
       "title": "Source gateway and per-agent access",
       "source": "docs/source-gateway.md"
+    },
+    {
+      "slug": "reference/session-history",
+      "title": "Session history",
+      "source": "docs/session-history.md"
+    },
+    {
+      "slug": "reference/discover",
+      "title": "See what your agents remember",
+      "source": "docs/discover.md"
     }
   ],
   "assets": [

@@ -9,7 +9,7 @@ import re
 from uuid import UUID
 
 
-QUALIFIED_VERSIONS = ("1.0.98", "1.0.103", "1.0.120")
+QUALIFIED_VERSIONS = ("1.0.98", "1.0.103", "1.0.120", "1.0.129")
 EVENTS = ("userPromptSubmitted", "postToolUse", "sessionEnd")
 
 

@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import atmem.private_paths as _private_paths
 import time
 from typing import Any
 
@@ -181,7 +182,7 @@ def install(home: str | Path, *, apply: bool = False) -> dict:
         if current["state"] != "not_installed":
             raise ValueError("Hermes installation changed during preview; refusing overwrite")
         # Both native discovery systems skip names starting with double underscores.
-        stage = Path(tempfile.mkdtemp(prefix="__atmem_stage_", dir=parent))
+        stage = Path(_private_paths.mkdtemp(prefix="__atmem_stage_", dir=parent))
         payload = plugin_files()
         receipt = {"format": FORMAT, "sha256": _hashes(payload)}
         payload[RECEIPT] = (json.dumps(receipt, sort_keys=True) + "\n").encode()

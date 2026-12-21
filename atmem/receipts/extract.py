@@ -29,6 +29,9 @@ READ = frozenset(
         "guarded_inspect",
         "guarded_execute",
         "context_read",
+        "search_history",
+        "read_history",
+        "history_sessions",
     ]
 )
 WRITE = frozenset(
@@ -44,6 +47,7 @@ WRITE = frozenset(
         "add_memory",
         "delete_memory",
         "context_write",
+        "history_append",
     ]
 )
 NEITHER = frozenset(
@@ -97,9 +101,27 @@ def source_items(result, source):
         yield json_item(row, "source", source=source)
 
 
+def history_items(tool, result):
+    """One item per past-session turn shown (or stored), keyed by its ht_ turn id."""
+    if tool == "search_history":
+        return [text_item(h["turn_id"], h["snippet"], source=h["session_pk"], kind="turn") for h in result["results"]]
+    if tool == "read_history":
+        source = result["session"]["session_pk"]
+        return [text_item(t["turn_id"], t["text"], source=source, kind="turn")
+                for t in result["turns"] if t["text"] and not t["held"]]
+    if tool == "history_sessions":
+        return [json_item(s, "session", s["session_pk"]) for s in result["sessions"]]
+    if tool == "history_append":
+        return [text_item(a["turn_id"], a["content"], source=result["host"] + ":" + result["session_id"], kind="turn")
+                for a in result["appended"] if a.get("stored") and a.get("content")]
+    return []
+
+
 def read_items(tool, result, selection):
     if result is None:
         return []
+    if tool in {"search_history", "read_history", "history_sessions"}:
+        return history_items(tool, result)
     if tool in {"memory_list", "memory_recall"}:
         return [record_item(row) for row in result]
     if tool in {"search_memory", "list_memories"}:
@@ -153,6 +175,8 @@ def read_items(tool, result, selection):
 
 
 def write_items(tool, result, store, subject):
+    if tool == "history_append":
+        return history_items(tool, result)
     if tool == "context_write":
         returned = result["result"]
         if isinstance(returned, dict) and "result" in returned:

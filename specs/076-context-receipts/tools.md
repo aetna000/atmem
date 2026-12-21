@@ -12,6 +12,8 @@ This inventory covers the local memory gateway, governed/guarded memory dispatch
 | Memory | Write | `memory_capture`, `memory_forget`, `memory_forget_artifact`, `memory_log_action` | Admitted record, stored episode, or the durable audit event for an action or deletion. An audit action is distinguished from a derived note. |
 | Memory | Read | `search_memory`, `list_memories`, `get_profile` | Mem0/Supermemory-style aliases: returned memories in order using the memory field; the profile uses the text selected by the renderer. |
 | Memory | Write | `add_memory`, `delete_memory` | Newly stored memories, or the durable audit event for a deletion. |
+| Session history | Read | `search_history`, `read_history`, `history_sessions` | One item per past-session turn shown, keyed by its `ht_` turn id (search snippets, read turns); session listings commit each session row. Reading a held turn is a denial. |
+| Session history | Write | `history_append` | Each stored turn's redacted content, keyed by its `ht_` turn id. |
 | Memory | Neither | `memory_stage_user_message`, `memory_clear_user_message` | Callable private OpenClaw handoffs before canonical admission. Omitted from discovery. |
 | Memory | Neither | `memory_capabilities`, `memory_verify`, `receipts_status`, `trace` | Discovery, integrity checks and read-only incident evidence. |
 | Governed | Read | `rag_search`, `rag_inspect` | The exact passage for each source, document and chunk. |

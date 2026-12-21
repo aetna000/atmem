@@ -249,6 +249,7 @@ _SYNONYMS = """
 _MIN_PREFIX = 5
 
 
+@lru_cache(maxsize=65536)
 def stem(token: str) -> str:
     """Light, deterministic English suffix stripping."""
     value = token.lower().replace("'", "")
@@ -348,6 +349,32 @@ QUERY_COVERAGE_WEIGHT = 0.8
 DOCUMENT_FOCUS_WEIGHT = 0.2
 
 
+@lru_cache(maxsize=32768)
+def _profile(text: str) -> tuple[tuple[str, ...], frozenset[str], frozenset[str], frozenset[int],
+                                 dict[str, tuple[str, ...]]]:
+    """Topic words of ``text`` analysed once: ordered unique terms, their set,
+    concepts, synonym groups, and terms grouped by their first ``_MIN_PREFIX``
+    letters (a morphological match needs that common prefix)."""
+    ordered = tuple(dict.fromkeys(content_terms(text)))
+    concepts: set[str] = set()
+    synonyms: set[int] = set()
+    prefixes: dict[str, list[str]] = {}
+    for term in ordered:
+        concepts.update(concepts_for(term))
+        synonyms.update(synonyms_for(term))
+        if len(term) >= _MIN_PREFIX:
+            prefixes.setdefault(term[:_MIN_PREFIX], []).append(term)
+    return (ordered, frozenset(ordered), frozenset(concepts), frozenset(synonyms),
+            {key: tuple(value) for key, value in prefixes.items()})
+
+
+def _near(term: str, prefixes: dict[str, tuple[str, ...]]) -> bool:
+    """``any(_morphological(term, other) for other in ...)`` for terms of a different spelling."""
+    if len(term) < _MIN_PREFIX:
+        return False
+    return any(_morphological(term, other) for other in prefixes.get(term[:_MIN_PREFIX], ()))
+
+
 def paraphrase_score(query: str, document: str) -> float:
     """Query coverage, blended with how focused the document is on the query.
 
@@ -357,26 +384,17 @@ def paraphrase_score(query: str, document: str) -> float:
     in favour of memories that are *about* the question. Both are zero when
     nothing relates, so the score stays an absolute relevance.
     """
-    query_terms = list(dict.fromkeys(content_terms(query)))
+    query_terms, query_set, query_concepts, query_synonyms, query_prefixes = _profile(query)
     if not query_terms:
         return 0.0
-    document_terms = set(content_terms(document))
+    _, document_terms, document_concepts, document_synonyms, document_prefixes = _profile(document)
     if not document_terms:
         return 0.0
-    document_concepts: set[str] = set()
-    document_synonyms: set[int] = set()
-    for term in document_terms:
-        document_concepts.update(concepts_for(term))
-        document_synonyms.update(synonyms_for(term))
     total = 0.0
-    query_concepts: set[str] = set()
-    query_synonyms: set[int] = set()
     for term in query_terms:
-        query_concepts.update(concepts_for(term))
-        query_synonyms.update(synonyms_for(term))
         if term in document_terms:
             total += EXACT_WEIGHT
-        elif any(_morphological(term, other) for other in document_terms):
+        elif _near(term, document_prefixes):
             total += MORPHOLOGY_WEIGHT
         elif synonyms_for(term) & document_synonyms:
             total += SYNONYM_WEIGHT
@@ -384,12 +402,11 @@ def paraphrase_score(query: str, document: str) -> float:
             total += CONCEPT_WEIGHT
     if total == 0.0:
         return 0.0
-    query_set = set(query_terms)
     related = sum(
         1
         for term in document_terms
         if term in query_set
-        or any(_morphological(term, other) for other in query_set)
+        or _near(term, query_prefixes)
         or synonyms_for(term) & query_synonyms
         or concepts_for(term) & query_concepts
     )

@@ -125,6 +125,7 @@ def test_model_recommendations_are_compatible_and_deterministic() -> None:
 
     assert first == second
     assert [item["model"] for item in first] == [
+        "nomic-ai/nomic-embed-text-v1.5",  # built in (ONNX), recommended first
         "nomic-embed-text",
         "BAAI/bge-small-en-v1.5",
         "sentence-transformers/all-MiniLM-L6-v2",

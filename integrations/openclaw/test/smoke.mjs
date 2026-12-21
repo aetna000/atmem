@@ -158,7 +158,11 @@ try {
     utterance: "Forget my favorite color.",
   });
   assert.equal(forgotten.deleted, true);
-  assert.equal(forgotten.receipt.format, "atmem-deletion-receipt-v1");
+  // v2 adds the semantic index cleanup; since 2.9 a semantic index exists by default.
+  assert.match(forgotten.receipt.format, /^atmem-deletion-receipt-v[12]$/);
+  if (forgotten.receipt.format === "atmem-deletion-receipt-v2") {
+    assert.ok(forgotten.receipt.semantic_index_cleanup, "v2 receipt must report the semantic index cleanup");
+  }
 
   console.log("smoke: all OpenClaw plugin server contracts verified");
 } finally {

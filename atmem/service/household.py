@@ -14,6 +14,79 @@ from atmem.core.keys import (
 from atmem.core.storage import HouseholdPolicy, SQLITE_HEADER
 
 
+def _header(target: Path) -> bytes:
+    try:
+        if target.is_file() and target.stat().st_size:
+            with target.open("rb") as handle:
+                return handle.read(len(SQLITE_HEADER))
+    except OSError:
+        pass
+    return b""
+
+
+def encryption_summary(database_path: str | Path) -> dict[str, Any]:
+    """Plain on/off encryption state of one memory store (no key material)."""
+
+    target = Path(database_path).expanduser().resolve(strict=False)
+    header = _header(target)
+    summary: dict[str, Any] = {
+        "format": "atmem-encryption-summary-v1",
+        "database_path": str(target),
+        "exists": bool(header),
+        "encrypted": False,
+        "state": "plaintext",
+        "backend": None,
+        "key_path": None,
+        "key_source": None,
+        "key_available": False,
+        "sqlcipher_available": bool(sqlcipher_runtime_status()["available"]),
+        "fix": None,
+    }
+    try:
+        policy = HouseholdPolicy.load(target)
+    except ValueError as exc:
+        summary.update(state="unreadable", error=str(exc))
+        return summary
+    summary["state"] = policy.state
+    if policy.backend is not None:
+        try:
+            key = key_status(target)
+        except ValueError:
+            key = {}
+        summary.update(
+            backend=policy.backend,
+            key_path=key.get("key_path"),
+            key_source=key.get("source"),
+            key_available=bool(key.get("available")),
+        )
+    summary["encrypted"] = policy.state == "encrypted" and header != SQLITE_HEADER
+    if summary["exists"] and not summary["encrypted"]:
+        summary["fix"] = f"atmem household migrate {target}"
+    return summary
+
+
+def _is_default_store(target: Path) -> bool:
+    from atmem.memory import default_database_path
+
+    try:
+        return target == default_database_path().expanduser().resolve(strict=False)
+    except (OSError, ValueError):
+        return False
+
+
+def _encrypt_history_index() -> bool:
+    """Bring session history (history.db) under the default store's key."""
+
+    from atmem.history.config import history_dir
+    from atmem.history.store import HistoryStore
+
+    path = history_dir() / "history.db"
+    if not path.is_file() or not path.stat().st_size:
+        return False
+    HistoryStore(path).close()  # opening converts a plaintext index
+    return True
+
+
 class HouseholdApplication:
     """Create and inspect storage without exposing key material."""
 
@@ -21,10 +94,7 @@ class HouseholdApplication:
     def status(database_path: str | Path) -> dict[str, Any]:
         target = Path(database_path).expanduser().resolve(strict=False)
         policy = HouseholdPolicy.load(target)
-        header = b""
-        if target.is_file() and target.stat().st_size:
-            with target.open("rb") as handle:
-                header = handle.read(len(SQLITE_HEADER))
+        header = _header(target)
         backup = target.with_name(f".{target.name}.atmem-plaintext-backup")
         candidate = target.with_name(f".{target.name}.atmem-encrypted")
         return {
@@ -62,10 +132,16 @@ class HouseholdApplication:
         database_path: str | Path, *, backend: str = "file"
     ) -> dict[str, Any]:
         result = migrate_plaintext_household(database_path, backend=backend)
+        target = Path(database_path).expanduser().resolve(strict=False)
+        history = False
+        if _is_default_store(target):
+            history = _encrypt_history_index()
+        status = HouseholdApplication.status(database_path)
         return {
             **result,
-            "status": HouseholdApplication.status(database_path),
-            "plaintext_backup_retained": HouseholdApplication.status(database_path)[
-                "migration_artifacts"
-            ]["plaintext_backup_retained"],
+            "status": status,
+            "history_index_encrypted": history,
+            "plaintext_backup_retained": status["migration_artifacts"][
+                "plaintext_backup_retained"
+            ],
         }

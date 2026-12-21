@@ -1,0 +1,118 @@
+{
+  "_comment": "Synthetic cursorDiskKV/ItemTable rows shaped like Cursor's globalStorage/state.vscdb (composerData _v 3/9 with bubbleId rows, and older composerData with inline conversation). Values that are objects are stored as JSON text; null stays SQL NULL; strings are stored as-is.",
+  "ItemTable": {
+    "workbench.panel.composerChatViewPane.hidden": "false"
+  },
+  "cursorDiskKV": {
+    "composerData:comp-a": {
+      "_v": 9,
+      "composerId": "comp-a",
+      "name": "Fix the demo build",
+      "createdAt": 1767322800000,
+      "lastUpdatedAt": 1767323100000,
+      "status": "completed",
+      "unifiedMode": "agent",
+      "forceMode": "edit",
+      "isAgentic": true,
+      "text": "",
+      "richText": "",
+      "context": {"mentions": {}},
+      "generatingBubbleIds": [],
+      "conversationMap": {},
+      "subComposerIds": ["comp-c"],
+      "fullConversationHeadersOnly": [
+        {"bubbleId": "u1", "type": 1},
+        {"bubbleId": "a1", "type": 2, "serverBubbleId": "srv-a1"},
+        {"bubbleId": "a2", "type": 2},
+        {"bubbleId": "a3", "type": 2},
+        {"bubbleId": "a4", "type": 2},
+        {"bubbleId": "x1", "type": 3},
+        {"bubbleId": "gone", "type": 2},
+        {"bubbleId": "u2", "type": 1}
+      ],
+      "latestConversationSummary": {
+        "lastBubbleId": "a4",
+        "summary": {
+          "summary": "The user asked to fix the demo build; tests were run.",
+          "truncationLastBubbleIdInclusive": "a4",
+          "clientShouldStartSendingFromInclusiveBubbleId": "u2",
+          "previousConversationSummaryBubbleId": "",
+          "includesToolResults": true
+        }
+      }
+    },
+    "bubbleId:comp-a:u1": {
+      "_v": 3, "type": 1, "bubbleId": "u1", "text": "Please fix the demo build.",
+      "richText": "{\"root\":{\"children\":[{\"children\":[{\"text\":\"Please fix the demo build.\",\"type\":\"text\"}],\"type\":\"paragraph\"}],\"type\":\"root\"}}",
+      "capabilityStatuses": {}, "tokenCount": {"inputTokens": 0, "outputTokens": 0},
+      "toolFormerData": {"additionalData": {}},
+      "timingInfo": {"clientStartTime": 1767322801000, "clientRpcSendTime": 1767322801010, "clientSettleTime": 1767322802000, "clientEndTime": 1767322802000}
+    },
+    "bubbleId:comp-a:a1": {
+      "_v": 3, "type": 2, "bubbleId": "a1", "text": "I will run the tests first.",
+      "thinking": {"text": "Consider running tests.", "signature": "sig"},
+      "capabilityType": 15, "unifiedMode": 2,
+      "timingInfo": {"clientStartTime": 12345.6, "clientRpcSendTime": 12346.0, "clientSettleTime": 13000.0, "clientEndTime": 13000.0}
+    },
+    "bubbleId:comp-a:a2": {
+      "_v": 3, "type": 2, "bubbleId": "a2", "text": "", "capabilityType": 15, "lastTerminalCwd": "/work/demo-project",
+      "toolFormerData": {
+        "tool": 15, "toolCallId": "tc-1", "toolIndex": 0, "modelCallId": "mc-1", "status": "completed", "name": "run_terminal_cmd",
+        "rawArgs": "{\"command\":\"make test\",\"is_background\":false}",
+        "params": "{\"command\":\"make test\"}",
+        "result": "{\"output\":\"2 passed\",\"exitCode\":0}",
+        "userDecision": "accepted", "additionalData": {"status": "success"}
+      }
+    },
+    "bubbleId:comp-a:a3": {
+      "_v": 3, "type": 2, "bubbleId": "a3", "text": "", "thinking": {"text": "Only thinking here.", "signature": "sig"}, "thinkingDurationMs": 100
+    },
+    "bubbleId:comp-a:a4": {
+      "_v": 3, "type": 2, "bubbleId": "a4", "text": "The build is fixed.",
+      "createdAt": "2026-01-02T03:05:00.000Z",
+      "toolFormerData": {
+        "tool": 7, "toolCallId": "tc-2", "status": "error", "name": "edit_file",
+        "rawArgs": "{\"target_file\":\"src/demo.py\"}",
+        "error": "File is read-only"
+      },
+      "codeBlocks": [{"codeBlockIdx": 0, "content": "print('demo')", "languageId": "python", "version": 0, "uri": {"path": "/work/demo-project/src/demo.py", "scheme": "file"}}]
+    },
+    "bubbleId:comp-a:x1": {"_v": 3, "type": 3, "bubbleId": "x1", "text": "future bubble type"},
+    "bubbleId:comp-a:u2": {
+      "_v": 3, "type": 1, "bubbleId": "u2", "text": "",
+      "richText": "{\"root\":{\"children\":[{\"children\":[{\"text\":\"Thanks, \",\"type\":\"text\"},{\"text\":\"ship it.\",\"type\":\"text\"}],\"type\":\"paragraph\"},{\"children\":[{\"text\":\"Second line.\",\"type\":\"text\"}],\"type\":\"paragraph\"}],\"type\":\"root\"}}"
+    },
+    "bubbleId:comp-a:orphan": {"_v": 3, "type": 2, "bubbleId": "orphan", "text": "not listed in headers"},
+    "composerData:comp-b": {
+      "composerId": "comp-b",
+      "createdAt": 1748000000000,
+      "status": "none",
+      "unifiedMode": "chat",
+      "forceMode": "chat",
+      "isAgentic": false,
+      "text": "",
+      "richText": "",
+      "context": {"mentions": {}},
+      "conversation": [
+        {"type": 1, "bubbleId": "b-u1", "text": "What does this function do?", "richText": "", "timingInfo": {"clientStartTime": 1748000001000}},
+        {"type": 2, "bubbleId": "b-a1", "text": "It adds two numbers.", "isChat": true, "serverBubbleId": "srv-b", "codeBlocks": [], "timingInfo": {"clientStartTime": 1748000002000, "clientEndTime": 1748000003000}}
+      ]
+    },
+    "composerData:comp-c": {
+      "_v": 10,
+      "composerId": "comp-c",
+      "isArchived": false,
+      "subtitle": "",
+      "createdAt": 1767322900000,
+      "status": "completed",
+      "fullConversationHeadersOnly": [{"bubbleId": "c-u1", "type": 1}],
+      "conversationMap": {}
+    },
+    "bubbleId:comp-c:c-u1": {"_v": 3, "type": 1, "bubbleId": "c-u1", "text": "Sub-task: list the tests."},
+    "composerData:comp-null": null,
+    "composerData:comp-bad": "not json at all",
+    "checkpointId:comp-a:cp1": {"files": []},
+    "codeBlockDiff:comp-a:cb1": {"diff": []},
+    "messageRequestContext:comp-a:u1": {"cursorRules": [], "terminalFiles": [], "summarizedComposers": [], "attachedFoldersListDirResults": []}
+  }
+}

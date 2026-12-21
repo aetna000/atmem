@@ -25,6 +25,7 @@ def test_init_repairs_old_dashboard_and_starts_shared_flows(monkeypatch, capsys)
     from atmem.control import atbot_service
 
     monkeypatch.setattr(atbot_service, "AtBotServiceManager", lambda: SimpleNamespace(ensure_running=lambda: {"running": False, "fallback_selected": True}))
+    monkeypatch.setattr(cli, "_init_encryption", lambda _args: {"action": "already_encrypted"})
 
     bootstrap = {"created": False, "username": "administrator", "password": None}
     monkeypatch.setattr(
@@ -59,6 +60,7 @@ def test_init_refuses_port_drift_and_does_not_start_companion(monkeypatch, capsy
     from atmem.control import atbot_service
 
     monkeypatch.setattr(atbot_service, "AtBotServiceManager", lambda: SimpleNamespace(ensure_running=lambda: {"running": False, "fallback_selected": True}))
+    monkeypatch.setattr(cli, "_init_encryption", lambda _args: {"action": "already_encrypted"})
 
     monkeypatch.setattr(
         cli, "_identity_manager",
@@ -97,6 +99,7 @@ def test_fresh_init_excludes_atflows_unless_explicitly_requested(monkeypatch, ca
     from atmem.control import atbot_service
 
     monkeypatch.setattr(atbot_service, "AtBotServiceManager", lambda: SimpleNamespace(ensure_running=lambda: {"running": False, "fallback_selected": True}))
+    monkeypatch.setattr(cli, "_init_encryption", lambda _args: {"action": "already_encrypted"})
     bootstrap = {"created": True, "username": "administrator", "password": "temporary-test-secret"}
     monkeypatch.setattr(cli, "_identity_manager", lambda _state: SimpleNamespace(identity_service=lambda: SimpleNamespace(bootstrap=lambda: bootstrap)))
     monkeypatch.setattr(cli, "_available_loopback_port", lambda preferred: preferred)

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import struct
 import tempfile
+import atmem.private_paths as _private_paths
 from typing import BinaryIO, Iterator
 import shutil
 import uuid
@@ -45,7 +46,7 @@ class ArtifactVault:
 
     def put_chunks(self, chunks: Iterator[bytes] | tuple[bytes, ...]) -> dict[str, object]:
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        spool_fd, spool_name = tempfile.mkstemp(prefix="artifact-", suffix=".spool", dir=self.root)
+        spool_fd, spool_name = _private_paths.mkstemp(prefix="artifact-", suffix=".spool", dir=self.root)
         digest = sha256()
         byte_count = 0
         try:

@@ -3,6 +3,7 @@
 import os
 import secrets
 import tempfile
+import atmem.private_paths as _private_paths
 from pathlib import Path
 
 from atmem.private_paths import private_path, protect_private_path
@@ -15,7 +16,7 @@ def key_file(path: Path, value: bytes | None = None, *, replace=False) -> bytes:
         raise ValueError("receipt keys cannot use symlinks")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if replace or not path.exists():
-        fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".key-")
+        fd, temp = _private_paths.mkstemp(dir=path.parent, prefix=".key-")
         try:
             with os.fdopen(fd, "wb") as out:
                 protect_private_path(Path(temp))

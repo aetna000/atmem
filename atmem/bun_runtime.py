@@ -12,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import atmem.private_paths as _private_paths
 from typing import Any
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
@@ -178,7 +179,7 @@ def _inspect(executable: Path, *, managed: bool) -> dict[str, Any] | None:
 
 
 def _download(url: str, directory: Path) -> Path:
-    descriptor, name = tempfile.mkstemp(prefix=".bun-", suffix=".zip", dir=directory)
+    descriptor, name = _private_paths.mkstemp(prefix=".bun-", suffix=".zip", dir=directory)
     path = Path(name)
     total = 0
     try:

@@ -1,0 +1,36 @@
+{
+  "lexical": {
+    "embedding": [
+      "hashing-diagnostic"
+    ],
+    "mode": "lexical",
+    "questions": 24,
+    "recall": {
+      "mrr@10": 0.8393,
+      "r_all@5": 0.875,
+      "r_any@5": 0.875
+    },
+    "search": {
+      "mrr@10": 0.8393,
+      "r_all@5": 0.875,
+      "r_any@5": 0.875
+    }
+  },
+  "semantic": {
+    "embedding": [
+      "ollama"
+    ],
+    "mode": "semantic",
+    "questions": 24,
+    "recall": {
+      "mrr@10": 0.8729,
+      "r_all@5": 0.9167,
+      "r_any@5": 0.9583
+    },
+    "search": {
+      "mrr@10": 0.8729,
+      "r_all@5": 0.9167,
+      "r_any@5": 0.9583
+    }
+  }
+}

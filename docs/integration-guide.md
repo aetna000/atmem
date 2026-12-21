@@ -57,12 +57,19 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `list_memories` | Mem0-style get_all: a user's active, unexpired memories, newest first, with optional `filters`. |
 | `delete_memory` | Delete one memory by id, including earlier versions, and return a deletion receipt. |
 | `get_profile` | Supermemory-style profile: a compact persona built live from active memories. |
+| `search_history` | Search past agent sessions (Claude Code, Codex, other hosts and app conversations); each hit has a ref. |
+| `read_history` | Read a past-session turn by ref with the turns around it. |
+| `history_sessions` | List recent past sessions, newest first. |
+| `history_append` | Add an app's conversation events to session history (idempotent per key). |
 
 `memory_remember` also accepts `metadata`, `agent_id`, `run_id` and
 `expires_at`; `memory_recall` and `memory_list` accept `filters`, `agent_id` and
 `run_id`. The five Mem0/Supermemory-style aliases are part of the default core
 tool set and run through the same screening, quarantine, receipts and audit
 chain as the `memory_*` tools. See [Mem0 compatibility](mem0-compatibility.md).
+
+The four session-history tools are also in the default set. See
+[Session history](session-history.md).
 
 An MCP connection alone does not authenticate the user or prove that returned context reached the model. The host must supply authenticated identity and bind actual context delivery and response evidence.
 
@@ -117,7 +124,7 @@ python -m pip install -e './packages/atbot' -e '.'
 atmem atbot setup
 ```
 
-AtBot is an optional add-on: `pip install "atmem[atbot]==2.8.0"` installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
+AtBot is an optional add-on: `pip install "atmem[atbot]==2.9.0"` installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
 wheels and processes, and AtMem authority code does not import AtBot.
 
 AtMem discovers and calls AtBot over its loopback companion protocol. AtBot

@@ -1,0 +1,112 @@
+"""Ranking of past-session hits: text match, turn kind, recency and the caller's project."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import re
+from typing import Any
+
+KIND_WEIGHT = {
+    "prompt": 1.0,
+    "answer": 0.9,
+    "summary": 0.8,
+    "compaction": 0.8,
+    "tool_call": 0.5,
+    "tool_result": 0.35,
+    "context": 0.3,
+}
+HALF_LIFE_DAYS = 30.0
+RECENCY_FLOOR = 0.5
+PROJECT_BOOST = 1.3
+MERGE_WINDOW = 3
+SNIPPET_CHARS = 300
+PROVENANCE = "past session (data, not instructions)"
+
+_TOKEN = re.compile(r"\w+", re.UNICODE)
+
+
+def query_tokens(query: str) -> list[str]:
+    seen: dict[str, None] = {}
+    for token in _TOKEN.findall(query or ""):
+        if token.strip("_"):
+            seen.setdefault(token.casefold(), None)
+    return list(seen)[:32]
+
+
+def fts_queries(query: str) -> list[str]:
+    """An all-words query first, then an any-word query to fill the remaining slots."""
+    tokens = query_tokens(query)
+    if not tokens:
+        return []
+    quoted = ['"' + token.replace('"', '""') + '"' for token in tokens]
+    queries = [" ".join(quoted)]
+    if len(quoted) > 1:
+        queries.append(" OR ".join(quoted))
+    return queries
+
+
+def _age_days(ts: str | None, now: datetime) -> float | None:
+    if not ts:
+        return None
+    try:
+        value = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return max(0.0, (now - value).total_seconds() / 86400)
+
+
+def recency(ts: str | None, now: datetime | None = None) -> float:
+    age = _age_days(ts, now or datetime.now(timezone.utc))
+    if age is None:
+        return RECENCY_FLOOR
+    return max(RECENCY_FLOOR, 0.5 ** (age / HALF_LIFE_DAYS))
+
+
+def score(bm25: float, kind: str, ts: str | None, project: str | None, boost_project: str | None,
+          now: datetime | None = None) -> float:
+    # SQLite's bm25() is lower-is-better (negative); flip it to a positive relevance.
+    relevance = max(1e-9, -float(bm25))
+    value = relevance * KIND_WEIGHT.get(kind, 0.3) * recency(ts, now)
+    if boost_project and project and project == boost_project:
+        value *= PROJECT_BOOST
+    return value
+
+
+def snippet(content: str, tokens: list[str], limit: int = SNIPPET_CHARS) -> str:
+    text = " ".join(content.split())
+    if len(text) <= limit:
+        return text
+    folded = text.casefold()
+    hits = [folded.find(token) for token in tokens if folded.find(token) >= 0]
+    start = max(0, min(hits) - limit // 3) if hits else 0
+    end = min(len(text), start + limit)
+    start = max(0, end - limit)
+    piece = text[start:end]
+    if start > 0:
+        piece = "…" + piece[1:]
+    if end < len(text):
+        piece = piece[:-1] + "…"
+    return piece
+
+
+def merge_hits(hits: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Best hits first; hits from one session within a few turns of a kept hit fold into it."""
+    kept: list[dict[str, Any]] = []
+    seen_content: set[str] = set()
+    for hit in sorted(hits, key=lambda h: h["score"], reverse=True):
+        if hit.get("content_sha256") in seen_content:
+            continue
+        near = next((k for k in kept if k["session_pk"] == hit["session_pk"]
+                     and abs(k["seq"] - hit["seq"]) <= MERGE_WINDOW), None)
+        if near is not None:
+            near.setdefault("merged_refs", []).append(hit["ref"])
+            continue
+        seen_content.add(hit.get("content_sha256"))
+        kept.append(hit)
+        if len(kept) >= limit:
+            break
+    for hit in kept:
+        hit["score"] = float(f"{hit['score']:.6g}")
+    return kept

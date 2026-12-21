@@ -1,0 +1,22 @@
+{
+ "version": 3,
+ "sessionId": "cccc3333-0000-4000-8000-000000000003",
+ "creationDate": 1767409000000,
+ "requests": [
+  {
+   "requestId": "request_c_old",
+   "responseId": "response_c_old",
+   "timestamp": 1767409001000,
+   "message": {
+    "text": "old copy"
+   },
+   "response": [
+    {
+     "value": "old answer",
+     "supportThemeIcons": false,
+     "supportHtml": false
+    }
+   ]
+  }
+ ]
+}

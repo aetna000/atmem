@@ -67,8 +67,13 @@ def compatible_home_path(canonical: str, legacy: str | None = None) -> Path:
     root = resolve_home()
     canonical_path = root / canonical
     legacy_path = root / legacy if legacy else None
-    if legacy_path is not None and legacy_path.exists() and not canonical_path.exists():
-        return legacy_path
+    try:
+        if legacy_path is not None and legacy_path.exists() and not canonical_path.exists():
+            return legacy_path
+    except OSError:
+        # An unreadable AtMem Home must not crash every command at import;
+        # the command that opens the store reports the permission problem.
+        pass
     return canonical_path
 
 

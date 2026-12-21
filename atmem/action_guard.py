@@ -17,6 +17,7 @@ import json
 import os
 import re
 import tempfile
+import atmem.private_paths as _private_paths
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -275,7 +276,7 @@ class RouteMemory:
         if not self.path:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, name = tempfile.mkstemp(prefix=self.path.name + '.', suffix='.tmp', dir=self.path.parent)
+        descriptor, name = _private_paths.mkstemp(prefix=self.path.name + '.', suffix='.tmp', dir=self.path.parent)
         temporary = Path(name)
         try:
             with os.fdopen(descriptor, 'w') as output:

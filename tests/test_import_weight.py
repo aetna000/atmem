@@ -26,3 +26,19 @@ def test_default_memory_path_loads_no_network_or_asyncio_modules() -> None:
     result = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, text=True, check=True)
     loaded = json.loads(result.stdout.strip().splitlines()[-1])
     assert loaded == {"after_import": [], "after_use": []}
+
+
+_HEAVY_PROBE = r"""
+import json, sys
+import atmem
+from atmem import Memory  # noqa: F401
+heavy = ("onnxruntime", "tokenizers", "numpy", "sqlcipher3", "pqcrypto", "psycopg",
+         "pgvector", "qdrant_client", "grpc", "httpx")
+print(json.dumps(sorted(m for m in heavy if m in sys.modules)))
+"""
+
+
+def test_import_atmem_loads_no_default_install_runtime() -> None:
+    """Base dependencies (model runtime, storage clients) load only when used."""
+    result = subprocess.run([sys.executable, "-c", _HEAVY_PROBE], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == []

@@ -16,6 +16,7 @@ from atmem.semantic.health import (
     load_model_catalog,
     recommend_local_models,
 )
+from atmem.semantic.builtin import OnnxEmbedder
 from atmem.semantic.providers import (
     Embedder,
     HashingEmbedder,
@@ -30,6 +31,7 @@ __all__ = [
     "HashingEmbedder",
     "HardwareProfile",
     "OllamaEmbedder",
+    "OnnxEmbedder",
     "OpenAICompatibleEmbedder",
     "SemanticIndex",
     "SemanticIndexIntegrityError",

@@ -1,0 +1,16 @@
+{"kind": 0, "v": {"version": 3, "sessionId": "bbbb2222-0000-4000-8000-000000000002", "creationDate": 1767409440000, "initialLocation": "panel", "responderUsername": "GitHub Copilot", "requests": [], "pendingRequests": [], "hasPendingEdits": false, "inputState": {"inputText": "", "selections": []}}}
+{"kind": 1, "k": ["inputState", "inputText"], "v": "Add a README"}
+{"kind": 2, "k": ["requests"], "v": [{"requestId": "request_b1", "responseId": "response_b1", "timestamp": 1767409445000, "message": {"text": "Add a README to the demo", "parts": [{"kind": "text", "text": "Add a README to the demo"}]}, "response": [], "modelState": {"value": 0}}]}
+{"kind": 2, "k": ["requests", 0, "response"], "v": [{"kind": "thinking", "id": "t", "value": "hidden"}, {"value": "Draft answer", "supportThemeIcons": false, "supportHtml": false}]}
+{"kind": 2, "k": ["requests", 0, "response"], "i": 1, "v": [{"value": "Created ", "supportThemeIcons": false, "supportHtml": false}, {"kind": "inlineReference", "name": "README.md", "inlineReference": {"$mid": 1, "fsPath": "/c:/Users/demo/proj/README.md", "external": "file:///c:/Users/demo/proj/README.md", "path": "/c:/Users/demo/proj/README.md", "scheme": "file"}}, {"value": " for the demo.", "supportThemeIcons": false, "supportHtml": false}]}
+{"kind": 2, "k": ["requests", 0, "response"], "v": [{"kind": "toolInvocationSerialized", "toolId": "copilot_createFile", "toolCallId": "call_create_1", "invocationMessage": {"value": "Creating README.md", "supportThemeIcons": false, "supportHtml": false}, "pastTenseMessage": {"value": "Created README.md", "supportThemeIcons": false, "supportHtml": false}, "isComplete": true, "toolSpecificData": {"kind": "input", "rawInput": {"filePath": "README.md"}}}]}
+{"kind": 1, "k": ["requests", 0, "result"], "v": {"timings": {}, "metadata": {}}}
+{"kind": 1, "k": ["requests", 0, "completionTokens"], "v": 42}
+{"kind": 1, "k": ["customTitle"], "v": "Demo README"}
+{"kind": 2, "k": ["requests"], "v": [{"requestId": "request_b2", "responseId": "response_b2", "timestamp": 1767409500000, "message": {"text": "Now delete it", "parts": [{"kind": "text", "text": "Now delete it"}]}, "response": [], "modelState": {"value": 0}}]}
+{"kind": 1, "k": ["requests", 1, "response"], "v": [{"value": "Deleted.", "supportThemeIcons": false, "supportHtml": false}]}
+{"kind": 3, "k": ["requests", 1, "modelState"]}
+{"kind": 1, "k": ["hasPendingEdits"], "v": false}
+{"kind": 9, "k": ["somethingNew"], "v": 1}
+{"kind": 1, "k": ["requests", 7, "result"], "v": {}}
+{"kind": 1, "k": ["requests", 1, "respo

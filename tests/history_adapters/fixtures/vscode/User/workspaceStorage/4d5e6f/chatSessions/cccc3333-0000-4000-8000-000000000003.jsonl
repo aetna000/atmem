@@ -1,0 +1,1 @@
+{"kind": 0, "v": {"version": 3, "sessionId": "cccc3333-0000-4000-8000-000000000003", "creationDate": 1767409000000, "requests": [{"requestId": "request_c1", "responseId": "response_c1", "timestamp": 1767409001000, "message": {"text": "Moved session prompt"}, "response": [{"value": "Moved session answer", "supportThemeIcons": false, "supportHtml": false}]}]}}

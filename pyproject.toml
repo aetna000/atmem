@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "atmem"
-version = "2.8.0"
+version = "2.9.0"
 description = "Shared memory for AI agent teams: better recall, poisoned memory stopped, every agent under control."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,8 +26,27 @@ classifiers = [
   "Topic :: Database",
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+# Everything below is part of the default install; none of it is imported by
+# `import atmem` (tests/test_import_weight.py), only by the feature that uses it.
 dependencies = [
   "cryptography>=42,<49",
+  # Encrypted local storage (SQLCipher) and post-quantum key protection.
+  # 0.6.2 has no Python 3.15 build; 0.7.0 does.
+  "sqlcipher3==0.6.2; python_version < '3.15'",
+  "sqlcipher3==0.7.0; python_version >= '3.15'",
+  "pqcrypto>=1,<2",
+  # Postgres, pgvector and Qdrant storage backends. psycopg[binary] bundles
+  # libpq, so no system PostgreSQL client library is needed.
+  "psycopg[binary]>=3.2,<4",
+  "pgvector>=0.4,<1",
+  "qdrant-client>=1.15,<2",
+  # Built-in local semantic search (nomic-embed-text-v1.5 on ONNX Runtime).
+  # Loaded only on the first embedding.
+  "numpy>=1.26,<3",
+  # ONNX Runtime publishes no Python 3.15 build yet; there AtMem uses Ollama's
+  # nomic-embed-text when present and `atmem status` says so.
+  "onnxruntime>=1.20,<2; python_version < '3.15'",
+  "tokenizers>=0.20,<2",
 ]
 
 [project.optional-dependencies]
@@ -56,6 +75,8 @@ dev = [
   "loguru>=0.7,<1",
   "tomli>=2.0; python_version < '3.11'",
 ]
+# Optional alternative local provider; the default install already includes
+# the built-in ONNX embedder.
 semantic = [
   "sentence-transformers>=5.0.0,<6.0.0",
 ]
@@ -65,6 +86,8 @@ semantic-accelerated = [
 context-retrieval = [
   "sqlite-vec==0.1.9",
 ]
+# Kept so `pip install 'atmem[encrypted]'` from older docs still works; the
+# default install already includes these.
 encrypted = [
   "sqlcipher3==0.6.2",
 ]
@@ -98,11 +121,12 @@ microsoft-agent = ["agent-framework>=1.0.0b1,<2"]
 google-adk = ["google-adk>=1,<2"]
 smolagents = ["smolagents>=1,<2"]
 crewai = ["crewai>=0.100,<2"]
+# The storage and post-quantum extras below alias the default install.
 postgres = [
-  "psycopg>=3.2,<4",
+  "psycopg[binary]>=3.2,<4",
 ]
 pgvector = [
-  "psycopg>=3.2,<4",
+  "psycopg[binary]>=3.2,<4",
   "pgvector>=0.4,<1",
 ]
 qdrant = [
@@ -112,7 +136,7 @@ post-quantum = [
   "pqcrypto>=1,<2",
 ]
 storage-backends = [
-  "psycopg>=3.2,<4",
+  "psycopg[binary]>=3.2,<4",
   "pgvector>=0.4,<1",
   "qdrant-client>=1.15,<2",
 ]

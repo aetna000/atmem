@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import atmem.private_paths as _private_paths
 import time
 from typing import Any
 
@@ -122,7 +123,7 @@ def _utc_now() -> str:
 def _write_private_json(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if os.name=='nt':protect_private_path(path.parent)
-    descriptor,name=tempfile.mkstemp(prefix='.atbot-',suffix='.tmp',dir=path.parent)
+    descriptor,name=_private_paths.mkstemp(prefix='.atbot-',suffix='.tmp',dir=path.parent)
     temporary=Path(name)
     try:
         with os.fdopen(descriptor,'w',encoding='utf-8') as output:

@@ -2,6 +2,24 @@
   "format": "atmem-semantic-model-catalog-v1",
   "models": [
     {
+      "provider": "onnx",
+      "model": "nomic-ai/nomic-embed-text-v1.5",
+      "revision": "pinned-sha256-in-atmem",
+      "dimensions": 768,
+      "distance": "cosine",
+      "normalization": "l2",
+      "query_prefix": "search_query: ",
+      "document_prefix": "search_document: ",
+      "preprocessing_version": "atmem-embedding-text-v1",
+      "minimum_memory_gib": 4,
+      "approximate_download_mib": 523,
+      "architectures": ["any"],
+      "priority": 1,
+      "quality_class": "production",
+      "license": "Apache-2.0",
+      "caveat": "Built in: runs on this computer through ONNX Runtime; no service needed."
+    },
+    {
       "provider": "ollama",
       "model": "nomic-embed-text",
       "revision": "resolved-local-sha256",

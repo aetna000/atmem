@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import atmem.private_paths as _private_paths
 
 from atmem.home.layout import resolve_home
 from atmem.locking import ProcessFileLock
@@ -75,7 +76,7 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
             servers[selected]=value;names.append(selected)
         encoded=(json.dumps(document,indent=2)+'\n').encode()
         if original==encoded:return {'path':str(target),'server_names':names,'changed':False}
-        fd,temp=tempfile.mkstemp(prefix='.atmem-mcp-',dir=target.parent)
+        fd,temp=_private_paths.mkstemp(prefix='.atmem-mcp-',dir=target.parent)
         try:
             protect_private_path(Path(temp))
             with os.fdopen(fd,'wb') as stream:

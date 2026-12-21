@@ -1,0 +1,13 @@
+id: 5d4c3b2a-1908-4f7e-8d6c-5b4a39281706
+cwd: /home/dev/projects/falcon
+git_root: /home/dev/projects/falcon
+branch: main
+client_name: cli
+name: >-
+  Fix heron arm64
+  build error H7302
+user_named: false
+summary_count: 0
+fork_count: 0
+created_at: 2026-12-03T11:00:00.000Z
+updated_at: 2026-12-03T11:01:00.000Z

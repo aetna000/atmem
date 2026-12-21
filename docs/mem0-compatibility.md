@@ -94,10 +94,12 @@ the same matcher, so both backends return the same rows.
 `search` scores each memory by absolute text relevance and drops results
 below `threshold` (default `0.1`, the same default as Mem0):
 
-1. When `atmem semantic setup` activated a local embedding model for the
-   user (sentence-transformers via `atmem[semantic]`, or a local Ollama the
-   operator consented to), cosine similarity from that model is used.
-   Remote embedding endpoints are never called automatically.
+1. Cosine similarity from a learned local embedding model. By default this
+   is the built-in nomic-embed-text v1.5 (ONNX Runtime, on this computer), or
+   a local Ollama that already has `nomic-embed-text`; `atmem semantic setup`
+   can choose another local model. Memories added in the same process are
+   searchable by meaning at once. Remote embedding endpoints are never called
+   automatically.
 2. Every install also scores paraphrase coverage without any model: light
    stemming, long-prefix morphology and a small general-purpose concept
    lexicon, so "what food should I avoid?" finds "I am allergic to peanuts."

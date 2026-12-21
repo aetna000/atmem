@@ -1,0 +1,3 @@
+{"display": "Why does the heron build fail", "timestamp": 1764759600000, "workspace": "/home/dev/projects/heron", "conversationId": "1a2b3c4d-0000-4000-8000-00000000000a"}
+{"display": "/help", "timestamp": 1764759700000, "workspace": "/home/dev/projects/falcon", "type": "slash_command"}
+{"display": "List the falcon release steps", "timestamp": 1764760800000, "workspace": "/home/dev/projects/falcon", "conversationId": "2b3c4d5e-0000-4000-8000-00000000000b"}

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+import atmem.private_paths as _private_paths
 from typing import Iterator
 
 from atmem.control.models import ControlState, fail_closed_state
@@ -35,7 +36,7 @@ def write_state(path: str | Path, state: ControlState) -> ControlState:
         raise ValueError("migration state parent must not be a symlink")
     normalized = state.with_digest()
     serialized = json.dumps(normalized.to_dict(), indent=2, sort_keys=True) + "\n"
-    descriptor, temporary = tempfile.mkstemp(
+    descriptor, temporary = _private_paths.mkstemp(
         prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
     )
     temporary_path = Path(temporary)
