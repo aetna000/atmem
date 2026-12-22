@@ -311,7 +311,7 @@ class MCPServer:
         activity = getattr(self, "activity", None)
         if activity is not None:
             try:
-                activity.tool_used(name)
+                activity.tool_used(name, outcome)
             except Exception:
                 pass
         return _result(

@@ -174,34 +174,41 @@ def test_setup_prints_summary_by_default_and_json_on_request(monkeypatch, capsys
     assert json.loads(capsys.readouterr().out) == _result()
 
 
-def test_heartbeat_carries_counts_of_memory_work_and_never_content(tmp_path):
+def test_heartbeat_carries_one_event_per_memory_action_with_ids_not_content(tmp_path):
     from atmem.governance.heartbeat import Heartbeat
     client = _Client()
     beat = Heartbeat(tmp_path / "c.json", loader=lambda path: (client, {"workspaceId": "a" * 32}))
-    for name in ("add_memory", "search_memory", "memory_recall", "trace", "delete_memory"):
-        beat.tool_used(name)
+    beat.tool_used("add_memory", {"results": [{"id": "rec_1", "memory": "Blue is my favourite colour."}]})
+    beat.tool_used("search_memory", {"results": [{"id": "rec_1", "memory": "Blue is my favourite colour.", "score": 1.0}]})
+    beat.tool_used("memory_recall", [{"id": "rec_1", "content": "Blue"}, {"id": "rec_2", "content": "x"}])
+    beat.tool_used("trace", {"id": "rec_1"})
     assert beat.beat() is True
-    assert client.calls[-1][2] == {"status": "ok", "activity": {"saved": 1, "searched": 2}}
+    events = client.calls[-1][2]["events"]
+    assert [(e["action"], e["tool"], e["records"], e.get("results")) for e in events] == [
+        ("saved", "add_memory", ["rec_1"], None), ("searched", "search_memory", ["rec_1"], 1),
+        ("searched", "memory_recall", ["rec_1", "rec_2"], 2)]
+    assert "Blue" not in json.dumps(client.calls) and "favourite" not in json.dumps(client.calls)
     assert beat.beat() is True and client.calls[-1][2] == {"status": "ok"}
 
 
-def test_heartbeat_keeps_counts_when_the_report_fails(tmp_path):
+def test_heartbeat_keeps_events_when_the_report_fails(tmp_path):
     from atmem.governance.heartbeat import Heartbeat
     failing = _Client(fail=True)
     beat = Heartbeat(tmp_path / "c.json", loader=lambda path: (failing, {"workspaceId": "a" * 32}))
-    beat.tool_used("add_memory")
+    beat.tool_used("add_memory", {"results": [{"id": "rec_9"}]})
     assert beat.beat() is False
     ok = _Client()
     beat._loader = lambda path: (ok, {"workspaceId": "a" * 32})
-    assert beat.beat() is True and ok.calls[-1][2]["activity"] == {"saved": 1}
+    assert beat.beat() is True and [e["records"] for e in ok.calls[-1][2]["events"]] == [["rec_9"]]
 
 
-def test_mcp_tool_calls_are_counted_for_the_dashboard(memory):
+def test_mcp_tool_calls_are_reported_with_their_record_ids(memory):
     seen = []
 
     class Recorder:
-        def tool_used(self, name):
-            seen.append(name)
+        def tool_used(self, name, outcome=None):
+            from atmem.governance.heartbeat import record_ids
+            seen.append((name, record_ids(outcome)))
     server = MCPServer(memory)
     server.activity = Recorder()
     calls = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
@@ -209,4 +216,6 @@ def test_mcp_tool_calls_are_counted_for_the_dashboard(memory):
              {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "search_memory", "arguments": {"query": "favourite colour"}}}]
     out = io.StringIO()
     server.serve(stdin=io.StringIO("".join(json.dumps(c) + "\n" for c in calls)), stdout=out)
-    assert seen == ["add_memory", "search_memory"]
+    assert [name for name, _ in seen] == ["add_memory", "search_memory"]
+    saved = seen[0][1]
+    assert len(saved) == 1 and saved[0].startswith("rec_") and seen[1][1] == saved
