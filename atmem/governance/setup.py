@@ -199,3 +199,42 @@ def setup(**kwargs) -> dict:
     except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
         error.setup_progress=progress
         raise
+
+
+_HOST_NAMES={'claude':'Claude Code','claude-code':'Claude Code','cursor':'Cursor','codex':'Codex','gemini':'Gemini CLI',
+             'copilot':'Copilot','antigravity':'Antigravity','windsurf':'Windsurf'}
+
+
+def host_name(agent: str | None, host_config: str | None) -> str:
+    """A readable name for the agent host, from --agent or the config file path."""
+    for hint in (agent or '', Path(host_config).name if host_config else '', str(host_config or '')):
+        lowered=hint.lower()
+        for key,name in _HOST_NAMES.items():
+            if key in lowered:return name
+    return 'your agent'
+
+
+def summary(result: dict, *, agent: str | None = None, host_config: str | None = None) -> str:
+    """Plain-language result of `atmem setup`; never includes keys or credentials."""
+    host=host_name(agent,host_config)
+    lines=['AtMem is connected.',
+           f"  Agent ID:   {result.get('agent_id','?')}  (the name the atmem.ai dashboard shows)",
+           f"  Workspace:  {result.get('workspace_id','?')}",
+           f"  Memory:     {result.get('database','?')}  (stays on this computer)"]
+    published=result.get('host_configuration') or {}
+    if published.get('path'):
+        state='updated' if published.get('changed') else 'already up to date'
+        label=(host+' settings') if host!='your agent' else 'MCP settings'
+        lines.append(f"  {label}: {published['path']} ({state})")
+    elif result.get('mcp_config'):
+        lines.append(f"  MCP settings to add: {result['mcp_config']}")
+    restart=('Restart '+host) if host!='your agent' else 'Restart your agent'
+    if not published.get('path') and result.get('mcp_config'):
+        restart='Add the AtMem server from that file to your agent’s MCP settings, then restart it'
+    lines+=['',
+            f"Next: {restart}, then tell it something to remember, for example",
+            '  "Remember that blue is my favourite colour."',
+            'In a new chat, ask "What is my favourite colour?" It should answer from memory.',
+            '',
+            'Full details: run the same command with --json.']
+    return '\n'.join(lines)

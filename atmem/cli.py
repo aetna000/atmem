@@ -2335,7 +2335,11 @@ or input errors.""",
             from atmem.governance.progress import SetupProgress
             with SetupProgress(quiet=args.quiet) as progress:
                 result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,progress_callback=progress)
-            print(json.dumps(result,indent=2,sort_keys=True))
+            if args.json:
+                print(json.dumps(result,indent=2,sort_keys=True))
+            else:
+                from atmem.governance.setup import summary
+                print(summary(result,agent=args.agent,host_config=args.host_config))
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
             _governance_cli_failure(args,error,setup=True)
             raise SystemExit(2) from None
@@ -2534,9 +2538,15 @@ or input errors.""",
             from atmem.history.indexer import start_background
 
             indexer = start_background(db_path=args.db)
+        # With a workspace credential, tell the dashboard this agent is running.
+        from atmem.governance.heartbeat import start_for_mcp
+
+        heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
         try:
             server.serve()
         finally:
+            if heartbeat is not None:
+                heartbeat.stop()
             if indexer is not None:
                 indexer.stop()
         return

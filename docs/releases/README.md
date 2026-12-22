@@ -4,6 +4,7 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## At a glance
 
+- **Dec 2026.** Your agent uses its memory without being told, and the dashboard shows it running.
 - **Dec 2026.** Your agents can search their past sessions, recall is strongest out of the box, and memory is encrypted by default.
 - **Dec 2026.** A bad memory can be pulled out of every agent in one go, and kept out.
 - **Dec 2026.** You can see which agents were shown a memory.
@@ -15,6 +16,12 @@ Every AtMem release, newest first, and what each one does for you.
 - **Aug 2026.** First stable release under the AtMem name.
 
 ## Stable releases
+
+### [2.9.1](v2.9.1.md) · 2026-12-22
+
+- Your agent searches memory before asking you, and saves lasting preferences without being asked.
+- The atmem.ai dashboard shows your agent as running instead of "Not reporting".
+- `atmem setup` ends with a short plain summary; `--json` keeps the full result.
 
 ### [2.9.0](v2.9.0.md) · 2026-12-21
 
