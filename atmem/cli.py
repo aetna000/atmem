@@ -2542,6 +2542,7 @@ or input errors.""",
         from atmem.governance.heartbeat import start_for_mcp
 
         heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
+        server.activity = heartbeat
         try:
             server.serve()
         finally:

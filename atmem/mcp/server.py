@@ -308,6 +308,12 @@ class MCPServer:
             _rendered_records.reset(token)
             _issued_events.reset(event_token)
         self._record(request_id, name, arguments, outcome, selection, events=events)
+        activity = getattr(self, "activity", None)
+        if activity is not None:
+            try:
+                activity.tool_used(name)
+            except Exception:
+                pass
         return _result(
             request_id,
             {

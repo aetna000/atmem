@@ -172,3 +172,41 @@ def test_setup_prints_summary_by_default_and_json_on_request(monkeypatch, capsys
     monkeypatch.setattr(sys, "argv", ["atmem", "setup", "--json", "--quiet"])
     cli.main()
     assert json.loads(capsys.readouterr().out) == _result()
+
+
+def test_heartbeat_carries_counts_of_memory_work_and_never_content(tmp_path):
+    from atmem.governance.heartbeat import Heartbeat
+    client = _Client()
+    beat = Heartbeat(tmp_path / "c.json", loader=lambda path: (client, {"workspaceId": "a" * 32}))
+    for name in ("add_memory", "search_memory", "memory_recall", "trace", "delete_memory"):
+        beat.tool_used(name)
+    assert beat.beat() is True
+    assert client.calls[-1][2] == {"status": "ok", "activity": {"saved": 1, "searched": 2}}
+    assert beat.beat() is True and client.calls[-1][2] == {"status": "ok"}
+
+
+def test_heartbeat_keeps_counts_when_the_report_fails(tmp_path):
+    from atmem.governance.heartbeat import Heartbeat
+    failing = _Client(fail=True)
+    beat = Heartbeat(tmp_path / "c.json", loader=lambda path: (failing, {"workspaceId": "a" * 32}))
+    beat.tool_used("add_memory")
+    assert beat.beat() is False
+    ok = _Client()
+    beat._loader = lambda path: (ok, {"workspaceId": "a" * 32})
+    assert beat.beat() is True and ok.calls[-1][2]["activity"] == {"saved": 1}
+
+
+def test_mcp_tool_calls_are_counted_for_the_dashboard(memory):
+    seen = []
+
+    class Recorder:
+        def tool_used(self, name):
+            seen.append(name)
+    server = MCPServer(memory)
+    server.activity = Recorder()
+    calls = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "add_memory", "arguments": {"content": "Blue is my favourite colour."}}},
+             {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "search_memory", "arguments": {"query": "favourite colour"}}}]
+    out = io.StringIO()
+    server.serve(stdin=io.StringIO("".join(json.dumps(c) + "\n" for c in calls)), stdout=out)
+    assert seen == ["add_memory", "search_memory"]
