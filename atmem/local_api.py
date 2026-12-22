@@ -16,6 +16,7 @@ import tempfile
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from atmem.hosted import share_change
 from atmem.show import databases, main_home
 
 MAX_BODY = 262_144
@@ -121,17 +122,22 @@ class LocalMemories:
         if not isinstance(content, str) or not content.strip():
             raise ValueError("content must be text")
         memory, workspace, scope = self._select(workspace)
-        return {"workspace": workspace, **memory.add(content, user_id=scope, actor=self.actor)}
+        done = memory.add(content, user_id=scope, actor=self.actor)
+        share_change(memory, workspace)
+        return {"workspace": workspace, **done}
 
     def edit(self, record: str, content: str) -> dict[str, Any]:
         if not isinstance(content, str) or not content.strip():
             raise ValueError("content must be text")
         memory, workspace, _ = self._find(record)
-        return {"workspace": workspace, **memory.update(record, content, actor=self.actor)}
+        done = memory.update(record, content, actor=self.actor)
+        share_change(memory, workspace)
+        return {"workspace": workspace, **done}
 
     def forget(self, record: str) -> dict[str, Any]:
         memory, workspace, _ = self._find(record)
         done = memory.delete(record, actor=self.actor)
+        share_change(memory, workspace)
         return {"workspace": workspace, "forgotten_ids": done["deleted_ids"], "receipt": done["receipt"]}
 
     def rows(self, path: Path) -> list[dict[str, Any]]:

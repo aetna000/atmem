@@ -17,6 +17,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Stable releases
 
+### [2.9.1b8](v2.9.1b8.md) · 2026-12-23
+
+Keep a workspace's memory on atmem.ai, if you turn it on, and use it on every computer you connect.
+
 ### [2.9.1b7](v2.9.1b7.md) · 2026-12-22
 
 - Your agent searches memory before asking you, and saves lasting preferences without being asked.

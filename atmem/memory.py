@@ -5084,10 +5084,14 @@ class Memory(Mem0CompatibleAPI):
                             ],
                         }
                         cleanup_results.append(result)
-                        if (
-                            not index_cleanup["verified_absent"]
-                            or not index_verification["valid"]
-                        ):
+                        # Another memory still waiting to be indexed says nothing about this one: it is
+                        # not a reason to keep a memory the user asked to forget.
+                        waiting = len(index_verification.get("coverage_gaps") or [])
+                        problems = [
+                            failure for failure in index_verification.get("failures") or []
+                            if failure != f"coverage_gaps: {waiting}"
+                        ]
+                        if not index_cleanup["verified_absent"] or problems:
                             raise RuntimeError(
                                 "semantic index purge could not be verified; "
                                 "canonical deletion was not committed: "

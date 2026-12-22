@@ -1752,6 +1752,9 @@ or input errors.""",
     join_parser.add_argument("--agent", default="claude")
     join_parser.add_argument("--host-config", help="The agent's MCP settings file")
     join_parser.add_argument("--project", help="Use it in this project folder only")
+    sync_parser = subparsers.add_parser("sync", help="Bring this computer level with the memory kept on atmem.ai")
+    sync_parser.add_argument("--workspace", help="One workspace ID (default: all)")
+    sync_parser.add_argument("--json", action="store_true")
     api_parser = subparsers.add_parser("api", help="Let programs on this computer read, add, edit, delete and export memories")
     api_parser.add_argument("--port", type=int, default=8769)
 
@@ -2230,6 +2233,10 @@ or input errors.""",
     if args.command == "history":
         from atmem.history.cli import run as run_history
         raise SystemExit(run_history(args))
+    if args.command == "sync":
+        from atmem.hosted import run as sync_memory
+
+        raise SystemExit(sync_memory(args))
     if args.command in {"edit", "export", "api"} or (args.command == "forget" and args.subject_id is None):
         from atmem.local_api import NotFound, run as run_local
 

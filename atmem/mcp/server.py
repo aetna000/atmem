@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.1b7"
+    SERVER_VERSION = "2.9.1b8"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -115,6 +115,7 @@ class MCPServer:
 
         self.governance_guard = GovernanceGuard.configured()
         self._link_reported = False
+        self._limit_reported = False
 
     # ------------------------------------------------------------- transport
 
@@ -238,7 +239,7 @@ class MCPServer:
         if not {"search_memory", "add_memory"} <= listed:
             return None
         text = (
-            "AtMem is this user's long-term memory, kept on their computer. "
+            "AtMem is this user's long-term memory, kept on their computer" + self._also_hosted() + ". "
             "Before asking about or stating their preferences, facts or earlier decisions, call search_memory. "
             "Do it even when this conversation already has an answer: other agents and sessions change memory, "
             "so the search result is newer. "
@@ -259,6 +260,11 @@ class MCPServer:
         if problem:
             text += " Tell the user this once, before anything else: " + problem
         return text
+
+    def _also_hosted(self) -> str:
+        from atmem.hosted import is_hosted
+
+        return " and in their atmem.ai account" if getattr(self, "memory", None) is not None and is_hosted(self.memory) else ""
 
     def _tool_enabled(self, name: str) -> bool:
         return getattr(self, "tool_set", "all") == "all" or name in CORE_TOOLS
@@ -327,7 +333,12 @@ class MCPServer:
             if (self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}
                     and name not in HISTORY_TOOLS):
                 context_budget = self.governance_guard.check(self._subject(arguments))
+            hosted = self._hosted(name)
+            if hosted is not None:
+                hosted.before_search()
             outcome = handler(arguments)
+            if hosted is not None and name in WRITE:
+                hosted.after_change()
             serialized = json.dumps(outcome, indent=2, sort_keys=True)
             context_tools = {"search_memory", "list_memories", "get_profile", "receipts_status", "trace", "memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
@@ -353,6 +364,9 @@ class MCPServer:
         if problem:
             self._link_reported = True
             content.append({"type": "text", "text": "Tell the user: " + problem})
+        elif hosted is not None and hosted.problem and not getattr(self, "_limit_reported", True):
+            self._limit_reported = True
+            content.append({"type": "text", "text": "Tell the user: " + hosted.problem})
         return _result(request_id, {"content": content, "isError": False})
 
     def _record(self, request, tool, args, result, selection, *, denied=False, events=()):
@@ -369,6 +383,22 @@ class MCPServer:
                                  selection=selection, events=events, policy=getattr(self.governance_guard, "policy", None))
         except Exception as error:
             failed(error)
+
+    def _hosted(self, name: str) -> Any:
+        """The link that keeps this memory on atmem.ai too. None unless the workspace's owner turned that on."""
+        from atmem import hosted
+        from atmem.receipts.extract import READ, WRITE
+
+        guard = getattr(self, "governance_guard", None)
+        if guard is None or name not in READ | WRITE or not (guard.policy.get("hostedMemory") or hosted.is_hosted(self.memory)):
+            return None
+        link = self.__dict__.get("_hosted_link")
+        if link is None:
+            try:
+                link = self.__dict__["_hosted_link"] = hosted.Hosted.open(self.memory, Path(guard.path))
+            except (OSError, ValueError, KeyError):
+                return None
+        return link
 
     def _history_tools(self) -> Any:
         tools = self.__dict__.get("_history")

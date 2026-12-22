@@ -114,6 +114,7 @@ def _look_up(source: dict, prompt: str) -> list[dict]:
             if not Path(source["db"]).is_file():
                 return []
             memory = Memory(source["db"])
+            _catch_up(memory, Path(source["home"]) / "config" / "governance" / "connection.json")
             # Most messages match nothing: find that out before asking for access rules or writing receipts.
             if not memory.search(prompt, user_id=source["subject"], top_k=MAX_MEMORIES, threshold=THRESHOLD)["results"]:
                 return []
@@ -133,6 +134,14 @@ def _look_up(source: dict, prompt: str) -> list[dict]:
     finally:
         if memory is not None:
             memory.close()
+
+
+def _catch_up(memory: Any, credential: Path) -> None:
+    """When atmem.ai keeps this memory too, first take what other computers changed."""
+    from atmem.hosted import Hosted, is_hosted
+
+    if is_hosted(memory) and credential.is_file():
+        Hosted.open(memory, credential).before_search()
 
 
 class _WhenFound:

@@ -209,12 +209,21 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
     stage('publish_host_configuration')
     published=_publish_config(target,entries,base/'locks'/'mcp-configuration',container=container,label=label,add=add_workspace)
+    kept=None
+    if scope=='project:shared':
+        # When the workspace's memory is also on atmem.ai, a new computer starts with all of it.
+        from atmem.hosted import sync_file
+        try:
+            workspace_client,binding=load_connection(project_home/'config'/'governance'/'connection.json')
+            if workspace_client.policy(binding).get('hostedMemory'):
+                stage('copy_memory');kept=sync_file(Path(db),project_home/'config'/'governance'/'connection.json')
+        except (OSError,ValueError,RuntimeError) as error:kept={'enabled':True,'error':str(error)}
     from atmem.prompt_hook import install
     looked=install(host_target_path,base,enabled=lookup)
     stage('complete')
     return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':agent if manager else identity['agentId'],'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
-            'memory_location':'user','database':db,'encryption':encryption,'lookup':looked,'agent_home':str(project_home),'mcp_config':str(target),
+            'memory_location':'user','database':db,'encryption':encryption,'hosted':kept,'lookup':looked,'agent_home':str(project_home),'mcp_config':str(target),
             'host_configuration':published,'verification':checks,'management_credential_file':str(management) if management else None,
             'next_steps':['Use the generated MCP entries in your host; reload MCP if your host requires it.','Use CLI/API immediately and MCP after the host loads its configuration.','Discover context providers with atmem provider capabilities --json.'],
             'billing_access':False,'entitlements':entitlements}
@@ -242,6 +251,11 @@ def host_name(agent: str | None, host_config: str | None) -> str:
     return 'your agent'
 
 
+def describe_kept(kept: dict) -> str:
+    from atmem.hosted import describe
+    return describe(kept)
+
+
 def summary(result: dict, *, agent: str | None = None, host_config: str | None = None) -> str:
     """Plain-language result of `atmem setup`; never includes keys or credentials."""
     host=host_name(agent,host_config)
@@ -250,7 +264,9 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
            f"  Agent ID:   {result.get('agent_id','?')}  (the name the {'local' if local else 'atmem.ai'} dashboard shows)",
            f"  Workspace:  {(result['workspace_name']+' · ') if result.get('workspace_name') else ''}{result.get('workspace_id','?')}",
            f"  Used in:    {('only '+result['project']) if result.get('project') else 'every project on this computer'}",
-           f"  Memory:     {result.get('database','?')}  (stays on this computer)"]
+           f"  Memory:     {result.get('database','?')}  ({'also kept on atmem.ai' if result.get('hosted') else 'stays on this computer'})"]
+    kept=result.get('hosted')
+    if kept:lines.append('  Shared:     '+('not yet: '+kept['error']+'. It is tried again each time an agent uses memory.' if kept.get('error') else describe_kept(kept)))
     encryption=result.get('encryption') or {}
     if encryption.get('encrypted'):lines.append(f"  Encrypted:  yes. Key: {encryption.get('key_path')} (back it up: without it the memory cannot be read)")
     elif encryption:lines.append(f"  Encrypted:  NO, {encryption.get('reason')}.")
