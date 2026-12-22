@@ -598,6 +598,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
     setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
     setup_parser.add_argument("--project", help="Use this workspace only in one folder (default: every project on this computer)")
+    setup_parser.add_argument("--no-lookup", action="store_true", help="Do not look up memory on each message in Claude Code and Codex (removes it if it was on)")
     setup_parser.add_argument("--add-workspace", action="store_true", help="Keep the agent's other workspaces too (default: one agent, one workspace)")
     setup_parser.add_argument("--json", action="store_true")
     setup_parser.add_argument("--quiet", action="store_true", help="Suppress human progress on stderr")
@@ -2394,7 +2395,7 @@ or input errors.""",
             else:raise ValueError('noninteractive setup requires --token-stdin, ATMEM_API_KEY or --credential-file')
             from atmem.governance.progress import SetupProgress
             with SetupProgress(quiet=args.quiet) as progress:
-                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,project=args.project,add_workspace=args.add_workspace,progress_callback=progress)
+                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,project=args.project,add_workspace=args.add_workspace,lookup=not args.no_lookup,progress_callback=progress)
             if args.json:
                 print(json.dumps(result,indent=2,sort_keys=True))
             else:

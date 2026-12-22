@@ -28,9 +28,9 @@ the request, verifies the signed response and records authorization/delivery.
 Delegating context selection does not make the provider a store of every agent session.
 
 ## Compatibility
-AtMem 2.9.1b5 pairs with OpenClaw bridge 2.9.1-beta.5. The AtBot companion
+AtMem 2.9.1b6 pairs with OpenClaw bridge 2.9.1-beta.6. The AtBot companion
 `atmem-atbot==0.1.3` (`atmem[atbot]`) and AtFlows 0.1.8 are optional.
 
 The locked OpenClaw
 conformance profile uses 2026.8.1. Framework adapters support exact delivery;
-OpenClaw additionally provides durable multimodal capture. See [release compatibility](../releases/v2.9.1b5.md).
+OpenClaw additionally provides durable multimodal capture. See [release compatibility](../releases/v2.9.1b6.md).

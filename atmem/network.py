@@ -22,12 +22,11 @@ import secrets
 import socket
 import ssl
 import sys
-import tempfile
 import threading
 import time
 from typing import Any
 
-from atmem.local_api import workspace_of
+from atmem.local_api import workspace_of, write_private
 from atmem.locking import ProcessFileLock
 from atmem.mcp.server import MCPServer
 from atmem.show import databases, main_home
@@ -52,23 +51,6 @@ def _digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
 
 
-def _write_private(path: Path, data: bytes) -> None:
-    from atmem.private_paths import protect_private_path
-
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    descriptor, draft = tempfile.mkstemp(prefix=".atmem-", dir=path.parent)
-    try:
-        if os.name == "nt":
-            protect_private_path(Path(draft))
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(draft, path)
-    finally:
-        Path(draft).unlink(missing_ok=True)
-
-
 # ------------------------------------------------------------------------------------------------ the host
 
 class Agents:
@@ -88,7 +70,7 @@ class Agents:
         with ProcessFileLock(self.path.with_suffix(".lock"), blocking=True):
             agents = self.read()
             result = change(agents)
-            _write_private(self.path, json.dumps({"format": "atmem-network-agents-v1", "agents": agents}, indent=2).encode())
+            write_private(self.path, json.dumps({"format": "atmem-network-agents-v1", "agents": agents}, indent=2).encode())
         return result
 
     def invite(self, name: str) -> str:
@@ -151,9 +133,9 @@ def certificate(folder: Path) -> tuple[Path, Path, str]:
             made = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
                     .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(days=1))
                     .not_valid_after(now + timedelta(days=3650)).sign(key, hashes.SHA256()))
-            _write_private(key_path, key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            write_private(key_path, key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                                        serialization.NoEncryption()))
-            _write_private(cert_path, made.public_bytes(serialization.Encoding.PEM))
+            write_private(cert_path, made.public_bytes(serialization.Encoding.PEM))
     loaded = x509.load_pem_x509_certificate(cert_path.read_bytes())
     return cert_path, key_path, loaded.fingerprint(hashes.SHA256()).hex()
 
@@ -411,7 +393,8 @@ class RemoteMCPServer(MCPServer):
             budget = None
             if self.governance_guard is not None and name != "memory_capabilities":
                 budget = self.governance_guard.check(self.default_subject)
-            result = request(self.link, "/v1/call", self.link["key"], {"name": name, "arguments": arguments})
+            result = request(self.link, "/v1/call", self.link["key"], {"name": name, "arguments": arguments},
+                             timeout=self.link.get("timeout", 60))
             text = result["content"][0]["text"]
             if budget is not None and not result.get("isError") and len(text.encode()) > budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
@@ -469,21 +452,25 @@ def join(code: str, *, agent: str, host_config: str | None = None, project: str 
         pass
     link.update(name=given["name"], key=given["key"], workspace=given["workspace"], scope=given["scope"], atmem_ai=reporting)
     saved = home / "config" / "network.json"
-    _write_private(saved, (json.dumps(link, indent=2) + "\n").encode())
+    write_private(saved, (json.dumps(link, indent=2) + "\n").encode())
     entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "mcp", "--remote", str(saved)], "env": {"ATMEM_HOME": str(home)}}
     request(link, "/v1/call", link["key"], {"name": "memory_capabilities", "arguments": {}})
     published = _publish_config(target, {"atmem": entry}, main_home() / "locks" / "mcp-configuration", container=container)
-    return {"name": link["name"], "address": address, "port": port, "workspace": given["workspace"],
+    from atmem.prompt_hook import install
+
+    return {"lookup": install(target, main_home()), "name": link["name"], "address": address, "port": port, "workspace": given["workspace"],
             "settings": published["path"], "activity": reporting, "replaced_workspaces": published["replaced_workspaces"]}
 
 
 def run(args: Any) -> int:
     if args.command == "join":
+        from atmem.prompt_hook import describe
+
         done = join(args.code, agent=args.agent, host_config=args.host_config, project=args.project)
         print(f"{done['name']} now uses the memory on {done['address']}.\n  Settings:  {done['settings']}\n  Activity:  "
               + ("shown on atmem.ai" if done["activity"] else
                  "not on atmem.ai. To show it there, connect this agent to the same workspace on atmem.ai first, then join with a new invite")
-              + "\n\nNext: restart your agent.")
+              + f"\n  Looks up memory on each message: {describe(done['lookup'])}\n\nNext: restart your agent.")
         return 0
     agents = Agents(network_folder())
     if args.action in {"invite", "revoke"} and not args.name:

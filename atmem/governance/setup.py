@@ -128,7 +128,7 @@ def _encrypt(db: str) -> dict:
 
 def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_base: str='https://atmem.ai/api/governance',
           agent: str='coding-agent',scope: str='project:shared',workspace_id: str | None=None,
-          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,project: str | None=None,add_workspace: bool=False,_progress: dict | None=None,progress_callback=None) -> dict:
+          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,project: str | None=None,add_workspace: bool=False,lookup: bool=True,_progress: dict | None=None,progress_callback=None) -> dict:
     _progress={} if _progress is None else _progress
     def stage(phase,**fields):
         _progress.update(phase=phase,**fields)
@@ -209,10 +209,12 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
     stage('publish_host_configuration')
     published=_publish_config(target,entries,base/'locks'/'mcp-configuration',container=container,label=label,add=add_workspace)
+    from atmem.prompt_hook import install
+    looked=install(host_target_path,base,enabled=lookup)
     stage('complete')
     return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':agent if manager else identity['agentId'],'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
-            'memory_location':'user','database':db,'encryption':encryption,'agent_home':str(project_home),'mcp_config':str(target),
+            'memory_location':'user','database':db,'encryption':encryption,'lookup':looked,'agent_home':str(project_home),'mcp_config':str(target),
             'host_configuration':published,'verification':checks,'management_credential_file':str(management) if management else None,
             'next_steps':['Use the generated MCP entries in your host; reload MCP if your host requires it.','Use CLI/API immediately and MCP after the host loads its configuration.','Discover context providers with atmem provider capabilities --json.'],
             'billing_access':False,'entitlements':entitlements}
@@ -251,6 +253,9 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
     encryption=result.get('encryption') or {}
     if encryption.get('encrypted'):lines.append(f"  Encrypted:  yes. Key: {encryption.get('key_path')} (back it up: without it the memory cannot be read)")
     elif encryption:lines.append(f"  Encrypted:  NO, {encryption.get('reason')}.")
+    if 'lookup' in result:
+        from atmem.prompt_hook import describe
+        lines.append('  Looks up memory on each message: '+describe(result['lookup']))
     published=result.get('host_configuration') or {}
     if published.get('path'):
         state='updated' if published.get('changed') else 'already up to date'

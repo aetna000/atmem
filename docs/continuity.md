@@ -15,7 +15,7 @@ AtMem does not run your agent or replace LangGraph's scheduler/checkpointer.
 
 ## Try a real document
 
-Install `python -m pip install "atmem[langgraph-provider]==2.9.1b5"`.
+Install `python -m pip install "atmem[langgraph-provider]==2.9.1b6"`.
 Run `atmem init`, then `atmem status` to find your
 dashboard URL. Sign in and replace any temporary administrator password. Commands
 below assume the reported URL is `http://127.0.0.1:8768`; add `--url` otherwise.

@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import tempfile
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -19,6 +20,23 @@ from atmem.show import databases, main_home
 
 MAX_BODY = 262_144
 _RECORD = re.compile(r"rec_[A-Za-z0-9]{1,92}")
+
+
+def write_private(path: Path, data: bytes) -> None:
+    from atmem.private_paths import protect_private_path
+
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor, draft = tempfile.mkstemp(prefix=".atmem-", dir=path.parent)
+    try:
+        if os.name == "nt":
+            protect_private_path(Path(draft))
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(draft, path)
+    finally:
+        Path(draft).unlink(missing_ok=True)
 
 
 class NotFound(LookupError):

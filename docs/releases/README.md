@@ -17,7 +17,7 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Stable releases
 
-### [2.9.1b5](v2.9.1b5.md) · 2026-12-22
+### [2.9.1b6](v2.9.1b6.md) · 2026-12-22
 
 - Your agent searches memory before asking you, and saves lasting preferences without being asked.
 - The atmem.ai dashboard shows your agent as running instead of "Not reporting".
