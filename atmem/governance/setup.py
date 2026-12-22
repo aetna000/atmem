@@ -17,6 +17,7 @@ from atmem.locking import ProcessFileLock
 from atmem.private_paths import private_path, protect_private_path
 from .client import GovernanceClient, load_connection, save_connection
 from .connect import connect
+from .host_files import host_target, project_folder, merge_servers, merge_toml
 from .workspace import workspace_operation
 
 @contextmanager
@@ -28,7 +29,8 @@ def _home(path: Path):
         if before is None:os.environ.pop('ATMEM_HOME',None)
         else:os.environ['ATMEM_HOME']=before
 
-def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
+def _publish_config(target: Path, entries: dict, lock_root: Path, *, container: tuple = ('mcpServers',),
+                    label: str | None = None, add: bool = False) -> dict:
     if target.is_symlink() or (target.exists() and not target.is_file()):
         raise ValueError('MCP configuration must be a regular file, not a link')
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -38,16 +40,9 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
         original=target.read_bytes() if target.exists() else None
         if original is not None and len(original)>1024*1024:
             raise ValueError('existing MCP configuration exceeds 1 MiB')
-        document=json.loads(original) if original is not None else {}
-        if isinstance(document,dict) and ('api_key' in document or str(document.get('format','')).startswith('atmem-')):
-            raise ValueError('MCP host configuration cannot be an AtMem credential file')
-        if not isinstance(document,dict) or not isinstance(document.get('mcpServers',{}),dict):
-            raise ValueError('MCP configuration must contain an object mcpServers')
-        servers=document.setdefault('mcpServers',{})
-        names=[]
-        for name,value in entries.items():
-            selected=name
-            existing=servers.get(selected)
+        def fallback(name,value):
+            """Keep an unrelated server that already uses this name."""
+            existing=servers.get(name)
             existing_env=existing.get('env') if isinstance(existing,dict) else None
             expected_env=value.get('env')
             existing_args=existing.get('args') if isinstance(existing,dict) else None
@@ -69,13 +64,25 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
                 and existing_args[-2:]==expected_args[-2:]
                 and expected_args[-2]=='--credential-file'
             )
-            if selected in servers and servers[selected]!=value and not (managed_same_home or managed_same_gateway):
-                selected=name+'-'+hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()[:8]
-                if selected in servers and servers[selected]!=value:
-                    raise ValueError('MCP server name conflict; choose a separate host configuration')
-            servers[selected]=value;names.append(selected)
-        encoded=(json.dumps(document,indent=2)+'\n').encode()
-        if original==encoded:return {'path':str(target),'server_names':names,'changed':False}
+            if name not in servers or existing==value or managed_same_home or managed_same_gateway:return name
+            selected=name+'-'+hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()[:8]
+            if selected in servers and servers[selected]!=value:
+                raise ValueError('MCP server name conflict; choose a separate host configuration')
+            return selected
+        if target.suffix=='.toml':
+            encoded,names,replaced=merge_toml(original,entries,label=label,add=add)
+        else:
+            document=json.loads(original) if original is not None and original.strip() else {}
+            if isinstance(document,dict) and ('api_key' in document or str(document.get('format','')).startswith('atmem-')):
+                raise ValueError('MCP host configuration cannot be an AtMem credential file')
+            servers=document
+            for key in container:
+                if not isinstance(servers,dict) or not isinstance(servers.get(key,{}),dict):
+                    raise ValueError('MCP configuration must contain an object mcpServers')
+                servers=servers.setdefault(key,{})
+            names,replaced=merge_servers(servers,entries,label=label,add=add,fallback=fallback)
+            encoded=(json.dumps(document,indent=2,ensure_ascii=False)+'\n').encode()
+        if original==encoded:return {'path':str(target),'server_names':names,'changed':False,'replaced_workspaces':replaced}
         fd,temp=_private_paths.mkstemp(prefix='.atmem-mcp-',dir=target.parent)
         try:
             protect_private_path(Path(temp))
@@ -86,7 +93,7 @@ def _publish_config(target: Path, entries: dict, lock_root: Path) -> dict:
             if current!=original:raise RuntimeError('host configuration changed concurrently; retry setup')
             os.replace(temp,target)
         finally:Path(temp).unlink(missing_ok=True)
-        return {'path':str(target),'server_names':names,'changed':True}
+        return {'path':str(target),'server_names':names,'changed':True,'replaced_workspaces':replaced}
 
 def _verify_mcp(entry: dict, tool: str) -> dict:
     requests=[{'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'atmem-setup-verifier','version':'1'}}},
@@ -108,13 +115,14 @@ def _verify_mcp(entry: dict, tool: str) -> dict:
 
 def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_base: str='https://atmem.ai/api/governance',
           agent: str='coding-agent',scope: str='project:shared',workspace_id: str | None=None,
-          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,_progress: dict | None=None,progress_callback=None) -> dict:
+          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,project: str | None=None,add_workspace: bool=False,_progress: dict | None=None,progress_callback=None) -> dict:
     _progress={} if _progress is None else _progress
     def stage(phase,**fields):
         _progress.update(phase=phase,**fields)
         if progress_callback:progress_callback(phase)
     stage('authenticate',agent=agent,scope=scope)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',agent):raise ValueError('choose a valid agent identity')
+    host_target_path,container=host_target(agent,host_config,project)
     if not scope or len(scope)>128 or any(ord(c)<32 for c in scope):raise ValueError('choose a valid project scope')
     if credential_file:
         if token is not None:raise ValueError('choose a credential file or key, not both')
@@ -147,8 +155,10 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     agent_component='agent-'+hashlib.sha256(selected_agent.encode()).hexdigest()[:24]
     project_home=base/'agents'/selected/agent_component
     project_home.mkdir(parents=True,exist_ok=True);protect_private_path(project_home)
+    label=None
     if manager:
-        client.request('/v1/workspaces/'+selected)
+        details=client.request('/v1/workspaces/'+selected)
+        label=details.get('name') if isinstance(details,dict) and isinstance(details.get('name'),str) else None
         policy=workspace_operation('policy',workspace_id=selected,credential_file=str(management))
         if scope in policy.get('blockedScopes',[]):raise PermissionError('selected scope is blocked; choose an allowed project scope or explicitly update its policy through CLI/API')
         if scope not in policy.get('sharedScopes',[]) or 'atmem' not in policy.get('providerKinds',[]):
@@ -164,7 +174,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         native_credential=credential_file
     db=str(Path(database).expanduser().absolute()) if database else str(base/'memory'/selected/'memories.db')
     _progress['database']=db
-    target=Path(host_config).expanduser().absolute() if host_config else base/'mcp'/selected/(agent_component+'.json')
+    target=host_target_path or base/'mcp'/selected/(agent_component+'.json')
     reserved=[Path(db),project_home/'config'/'governance'/'connection.json',Path(native_credential) if native_credential else project_home/'config'/'governance'/'project-registration.json']
     if management:reserved.append(management)
     if any(target.resolve()==path.resolve() for path in reserved):raise ValueError('MCP configuration must be separate from credentials and memory storage')
@@ -174,6 +184,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         result=connect(scope=scope,token=None if native_credential else client.token,api_base=client.api_base,credential_file=native_credential,database=db)
     stage('verify_mcp',agent_home=str(project_home),mcp_config=str(target),workspace_credential_file=str(project_home/'config'/'governance'/'connection.json'))
     entries=result['mcp_config']['mcpServers']
+    if label:entries['atmem']['env']['ATMEM_WORKSPACE_NAME']=''.join(c for c in label if c.isprintable())[:100]
     if management:
         entries['atmem-admin']={'command':sys.executable,'args':['-m','atmem.cli','workspace','mcp','--credential-file',str(management)],'env':{'ATMEM_HOME':str(project_home)}}
     stage('verify_memory_mcp')
@@ -182,9 +193,9 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         stage('verify_administration_mcp')
         checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
     stage('publish_host_configuration')
-    published=_publish_config(target,entries,base/'locks'/'mcp-configuration')
+    published=_publish_config(target,entries,base/'locks'/'mcp-configuration',container=container,label=label,add=add_workspace)
     stage('complete')
-    return {'ready':True,'workspace_id':selected,'agent_id':agent if manager else identity['agentId'],'scope':scope,
+    return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':agent if manager else identity['agentId'],'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
             'memory_location':'user','database':db,'agent_home':str(project_home),'mcp_config':str(target),
             'host_configuration':published,'verification':checks,'management_credential_file':str(management) if management else None,
@@ -219,7 +230,8 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
     host=host_name(agent,host_config)
     lines=['AtMem is connected.',
            f"  Agent ID:   {result.get('agent_id','?')}  (the name the atmem.ai dashboard shows)",
-           f"  Workspace:  {result.get('workspace_id','?')}",
+           f"  Workspace:  {(result['workspace_name']+' · ') if result.get('workspace_name') else ''}{result.get('workspace_id','?')}",
+           f"  Used in:    {('only '+result['project']) if result.get('project') else 'every project on this computer'}",
            f"  Memory:     {result.get('database','?')}  (stays on this computer)"]
     published=result.get('host_configuration') or {}
     if published.get('path'):
@@ -228,6 +240,8 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
         lines.append(f"  {label}: {published['path']} ({state})")
     elif result.get('mcp_config'):
         lines.append(f"  MCP settings to add: {result['mcp_config']}")
+    if published.get('replaced_workspaces'):
+        lines.append('  Replaced:   workspace '+', '.join(published['replaced_workspaces'])+'. Its memories are still on this computer. To use both, add --add-workspace.')
     restart=('Restart '+host) if host!='your agent' else 'Restart your agent'
     if not published.get('path') and result.get('mcp_config'):
         restart='Add the AtMem server from that file to your agent’s MCP settings, then restart it'

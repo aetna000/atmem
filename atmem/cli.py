@@ -459,7 +459,7 @@ def _user_home() -> Path:
 
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
-    "search", "list", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+    "search", "list", "show", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
     "discover",
 )
 
@@ -591,6 +591,8 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     setup_parser.add_argument("--new-workspace", help="Create a named project within the plan allowance")
     setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
     setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
+    setup_parser.add_argument("--project", help="Use this workspace only in one folder (default: every project on this computer)")
+    setup_parser.add_argument("--add-workspace", action="store_true", help="Keep the agent's other workspaces too (default: one agent, one workspace)")
     setup_parser.add_argument("--json", action="store_true")
     setup_parser.add_argument("--quiet", action="store_true", help="Suppress human progress on stderr")
 
@@ -1710,6 +1712,11 @@ or input errors.""",
     _add_access_audit_arguments(search_parser)
     _add_report_arguments(search_parser)
 
+    show_parser = subparsers.add_parser("show", help="Show the memory behind an Activity ID, and which agents had it")
+    show_parser.add_argument("record", help="An ID from Activity on atmem.ai, such as rec_…")
+    show_parser.add_argument("--db", help="Look in this memory file only (default: every memory file in AtMem Home)")
+    show_parser.add_argument("--json", action="store_true")
+
     trace_parser = subparsers.add_parser(
         "trace", help="Trace exposure to a memory, quarantine derived notes, or reconstruct an evidence trail",
         description="Trace retained Context Receipts by record ID or search text. Use trace release TRACE_ID to remove a hold. For the audit trail, use DATABASE [CLUE] --subject SUBJECT with the evidence filters."
@@ -2182,6 +2189,9 @@ or input errors.""",
     if args.command == "history":
         from atmem.history.cli import run as run_history
         raise SystemExit(run_history(args))
+    if args.command == "show":
+        from atmem.show import run as run_show
+        raise SystemExit(run_show(args))
     if args.command == "trace":
         # Preserve the documented DATABASE [CLUE] --subject evidence-trail form.
         legacy = (args.db is None and args.subject and not (args.quarantine or args.cloud or args.include_source or args.json)
@@ -2334,7 +2344,7 @@ or input errors.""",
             else:raise ValueError('noninteractive setup requires --token-stdin, ATMEM_API_KEY or --credential-file')
             from atmem.governance.progress import SetupProgress
             with SetupProgress(quiet=args.quiet) as progress:
-                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,progress_callback=progress)
+                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,project=args.project,add_workspace=args.add_workspace,progress_callback=progress)
             if args.json:
                 print(json.dumps(result,indent=2,sort_keys=True))
             else:
@@ -2543,6 +2553,8 @@ or input errors.""",
 
         heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
         server.activity = heartbeat
+        if server.link_problem():
+            print("atmem: " + server.link_problem(), file=sys.stderr)
         try:
             server.serve()
         finally:

@@ -1,3 +1,6 @@
+# A beta tag (vX.Y.ZbN) skips the long test jobs: the owner tests betas by hand.
+# It still builds, checks release metadata and exercises the installed wheel.
+# A stable tag runs everything.
 name: publish
 
 on:
@@ -12,6 +15,7 @@ permissions:
 jobs:
   unit-tests:
     name: Python ${{ matrix.python-version }} tests
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -28,6 +32,7 @@ jobs:
 
   atbot-tests:
     name: AtBot Python ${{ matrix.python-version }} tests
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -43,6 +48,7 @@ jobs:
 
   latest-frameworks:
     name: Latest Pydantic AI and LangChain/LangGraph
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +67,7 @@ jobs:
 
   provider-extras:
     name: Context provider extra (${{ matrix.extra }})
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -91,6 +98,7 @@ jobs:
 
   openclaw-plugin:
     name: OpenClaw plugin checks
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -127,6 +135,7 @@ jobs:
 
   build:
     name: Build release artifacts
+    if: ${{ !cancelled() && !failure() }}
     needs: [unit-tests, atbot-tests, latest-frameworks, provider-extras, openclaw-plugin]
     runs-on: ubuntu-latest
     steps:
@@ -173,6 +182,7 @@ jobs:
 
   installed-atbot-wheel:
     name: AtBot Python ${{ matrix.python-version }} installed wheel
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     needs: build
     runs-on: ubuntu-latest
     strategy:
@@ -197,6 +207,7 @@ jobs:
 
   installed-wheel:
     name: Python ${{ matrix.python-version }} installed wheel
+    if: ${{ !cancelled() && !failure() }}
     needs: build
     runs-on: ${{ matrix.os }}
     strategy:
@@ -234,6 +245,7 @@ jobs:
 
   installed-atflows-wheel:
     name: Opt-in AtFlows handoff from default installation
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -261,6 +273,7 @@ jobs:
 
   installed-windows-bun-bootstrap:
     name: Installed Windows wheel and managed Bun bootstrap
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     needs: build
     runs-on: windows-latest
     steps:
@@ -296,6 +309,7 @@ jobs:
 
   installed-linux-bun-bootstrap:
     name: Installed wheel and managed Bun bootstrap (${{ matrix.label }})
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     needs: build
     runs-on: ubuntu-latest
     strategy:
@@ -358,6 +372,7 @@ jobs:
 
   upgrade-existing:
     name: Upgrade persisted AtMem ${{ matrix.source-version }} data to candidate
+    if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
     needs: build
     runs-on: ubuntu-latest
     strategy:
@@ -391,7 +406,7 @@ jobs:
 
   pypi:
     name: Publish tested artifacts to PyPI
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && !failure() && github.ref_type == 'tag' }}
     needs: [installed-wheel, installed-atbot-wheel, installed-atflows-wheel, installed-windows-bun-bootstrap, installed-linux-bun-bootstrap, upgrade-existing]
     runs-on: ubuntu-latest
     environment:
@@ -412,7 +427,7 @@ jobs:
 
   mcp-registry:
     name: Publish and verify official MCP Registry listing
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && !failure() && github.ref_type == 'tag' }}
     needs: [pypi]
     runs-on: ubuntu-latest
     permissions:
@@ -440,7 +455,7 @@ jobs:
 
   npm:
     name: Publish OpenClaw plugin to npm
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && !failure() && github.ref_type == 'tag' }}
     needs: [openclaw-plugin, pypi]
     runs-on: ubuntu-latest
     permissions:
@@ -481,7 +496,7 @@ jobs:
 
   release:
     name: Create GitHub release
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && !failure() && github.ref_type == 'tag' }}
     needs: [pypi, npm, mcp-registry]
     runs-on: ubuntu-latest
     permissions:

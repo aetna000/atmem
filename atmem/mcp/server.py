@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.1b1"
+    SERVER_VERSION = "2.9.1b2"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -112,6 +112,7 @@ class MCPServer:
         from atmem.governance.guard import GovernanceGuard
 
         self.governance_guard = GovernanceGuard.configured()
+        self._link_reported = False
 
     # ------------------------------------------------------------- transport
 
@@ -207,6 +208,22 @@ class MCPServer:
 
     # ----------------------------------------------------------------- tools
 
+    def link_problem(self) -> str | None:
+        """Why this agent, set up for atmem.ai, is not reporting there. None when all is well."""
+        from atmem.governance.client import connection_path
+        from atmem.governance.host_files import linked_workspace
+
+        fix = ("Memory still works on this computer, but atmem.ai does not show this agent's activity. "
+               "To reconnect: open https://atmem.ai/account/, choose Connect an agent, run the two commands it shows, then restart this agent.")
+        if getattr(self, "governance_guard", None) is None:
+            home = os.environ.get("ATMEM_HOME")
+            if linked_workspace(home) and not connection_path().exists():
+                return "This agent's link to atmem.ai is missing. " + fix
+            return None
+        if getattr(getattr(self, "activity", None), "rejected", False):
+            return "atmem.ai no longer accepts this agent's key. " + fix
+        return None
+
     def _instructions(self) -> str | None:
         """Tell the host model when to use memory, naming only tools this server lists."""
         try:
@@ -231,6 +248,12 @@ class MCPServer:
                 " For questions about earlier coding sessions, call search_history, "
                 "then read_history to open a result."
             )
+        workspace = "".join(c for c in os.environ.get("ATMEM_WORKSPACE_NAME", "") if c.isprintable())[:100]
+        if workspace:
+            text += f" This server is the workspace {json.dumps(workspace, ensure_ascii=False)}."
+        problem = self.link_problem()
+        if problem:
+            text += " Tell the user this once, before anything else: " + problem
         return text
 
     def _tool_enabled(self, name: str) -> bool:
@@ -314,18 +337,12 @@ class MCPServer:
                 activity.tool_used(name, outcome)
             except Exception:
                 pass
-        return _result(
-            request_id,
-            {
-                "content": [
-                    {
-                        "type": "text",
-                        "text": serialized,
-                    }
-                ],
-                "isError": False,
-            },
-        )
+        content = [{"type": "text", "text": serialized}]
+        problem = None if getattr(self, "_link_reported", True) else self.link_problem()
+        if problem:
+            self._link_reported = True
+            content.append({"type": "text", "text": "Tell the user: " + problem})
+        return _result(request_id, {"content": content, "isError": False})
 
     def _record(self, request, tool, args, result, selection, *, denied=False, events=()):
         from atmem.receipts.gateway import failed

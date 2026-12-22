@@ -23,30 +23,44 @@ INTERVAL_SECONDS = 60.0
 ACTIVITY_DELAY_SECONDS = 5.0
 SAVED_TOOLS = frozenset({"add_memory", "memory_remember"})
 SEARCHED_TOOLS = frozenset({"search_memory", "memory_recall", "memory_recall_block", "memory_context_pack",
-                            "get_profile", "list_memories", "search_history"})
+                            "get_profile", "list_memories"})
+CHAT_SEARCH_TOOLS = frozenset({"search_history"})
+CHAT_READ_TOOLS = frozenset({"read_history"})
 DELETED_TOOLS = frozenset({"delete_memory", "memory_forget"})
 MAX_QUEUE = 200
 MAX_EVENTS_PER_REPORT = 50
-MAX_RECORDS_PER_EVENT = 10
+MAX_RECORDS_PER_EVENT = 50
 _RECORD_ID = re.compile(r"[A-Za-z0-9_.:-]{1,96}")
+
+
+def _rows(outcome) -> list:
+    if isinstance(outcome, dict):
+        for key in ("results", "records", "memories"):
+            if isinstance(outcome.get(key), list):
+                return outcome[key]
+        return [outcome] if any(isinstance(outcome.get(key), str) for key in ("id", "record_id", "ref")) else []
+    return outcome if isinstance(outcome, list) else []
 
 
 def record_ids(outcome) -> list[str]:
     """Opaque record IDs from a tool result, in order, without any text."""
-    rows = outcome.get("results") if isinstance(outcome, dict) else outcome
-    if isinstance(outcome, dict) and rows is None and isinstance(outcome.get("id"), str):
-        rows = [outcome]
     ids: list[str] = []
-    for row in rows if isinstance(rows, list) else []:
-        value = row.get("id") if isinstance(row, dict) else None
+    for row in _rows(outcome):
+        if not isinstance(row, dict):
+            continue
+        value = row.get("id") or row.get("record_id") or row.get("ref")
         if isinstance(value, str) and _RECORD_ID.fullmatch(value) and value not in ids:
             ids.append(value)
+    if not ids and isinstance(outcome, dict):
+        for key in ("record_ids", "stable_record_ids", "dynamic_record_ids", "deleted_ids"):
+            for value in outcome.get(key) if isinstance(outcome.get(key), list) else []:
+                if isinstance(value, str) and _RECORD_ID.fullmatch(value) and value not in ids:
+                    ids.append(value)
     return ids
 
 
 def result_count(outcome) -> int:
-    rows = outcome.get("results") if isinstance(outcome, dict) else outcome
-    return len(rows) if isinstance(rows, list) else 0
+    return len(_rows(outcome)) or len(record_ids(outcome))
 
 
 def enabled() -> bool:
@@ -65,16 +79,18 @@ class Heartbeat:
         self._events: list[dict] = []
         self._thread: threading.Thread | None = None
         self.sent = 0
+        self.rejected = False
 
     def tool_used(self, name: str, outcome=None) -> None:
         """Queue one successful memory action: its kind, time, record IDs and result count."""
         action = ("saved" if name in SAVED_TOOLS else "searched" if name in SEARCHED_TOOLS
-                  else "deleted" if name in DELETED_TOOLS else None)
+                  else "deleted" if name in DELETED_TOOLS else "chats_searched" if name in CHAT_SEARCH_TOOLS
+                  else "chat_read" if name in CHAT_READ_TOOLS else None)
         if action is None:
             return
         event = {"action": action, "tool": name, "at": int(time.time() * 1000),
                  "records": record_ids(outcome)[:MAX_RECORDS_PER_EVENT]}
-        if action == "searched":
+        if action in {"searched", "chats_searched"}:
             event["results"] = min(result_count(outcome), 10000)
         with self._lock:
             self._events.append(event)
@@ -108,9 +124,13 @@ class Heartbeat:
         body = {"status": "ok", **({"events": activity} if activity else {})}
         try:
             client.request("/v1/workspaces/" + workspace + "/heartbeat", method="POST", body=body)
-        except BaseException:
-            self._restore(activity)
+        except BaseException as error:
+            status = getattr(error, "status", None)
+            if status != 400:  # A report the server calls malformed would block every later one.
+                self._restore(activity)
+            self.rejected = status in {401, 403}
             return False
+        self.rejected = False
         self.sent += 1
         return True
 
