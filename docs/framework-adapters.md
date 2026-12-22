@@ -23,9 +23,9 @@ the adapter; the OpenClaw full-fidelity profile is not implied for frameworks.
 Choose one framework or install both:
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]==2.9.1b6'
-python -m pip install 'atmem[langgraph]==2.9.1b6'
-python -m pip install 'atmem[frameworks]==2.9.1b6'
+python -m pip install 'atmem[pydantic-ai]==2.9.1b7'
+python -m pip install 'atmem[langgraph]==2.9.1b7'
+python -m pip install 'atmem[frameworks]==2.9.1b7'
 ```
 
 Initialize the generic control plane and register persistent agents before

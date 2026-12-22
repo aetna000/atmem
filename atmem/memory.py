@@ -5025,6 +5025,9 @@ class Memory(Mem0CompatibleAPI):
         purged_ids, purged_episode_ids = self.store.tombstone_records(
             subject_id=subject_id, record_ids=cleanup_ids
         )
+        from atmem.receipts.journal import erase_titles
+
+        erase_titles(self.store, subject_id, purged_ids)
         graph_mutations = self.graph.tombstone_records(subject_id, purged_ids)
         purged_graph_ids = [
             str(item["object_id"]) for item in graph_mutations if item.get("object_id")

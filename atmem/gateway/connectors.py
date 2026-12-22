@@ -9,13 +9,13 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 from atmem.governance.client import NoRedirect
 
-CONNECTORS={'http','mem0','supermemory','sqlite','atmem','atmem-remote'}
+CONNECTORS={'http','mem0','supermemory','sqlite','postgres','atmem','atmem-remote'}
 
 
 def validate_connection(value):
     if not isinstance(value,dict) or value.get('connector') not in CONNECTORS:
         raise ValueError('unsupported source connector')
-    allowed={'connector','namespace','endpoint','credential_file','database','query','parameters'}
+    allowed={'connector','namespace','endpoint','credential_file','database','query','parameters','tables'}
     if set(value)-allowed:raise ValueError('unexpected source connection fields')
     namespace=value.get('namespace')
     if not isinstance(namespace,str) or not namespace or len(namespace)>128 or any(ord(c)<32 for c in namespace) or namespace=='*':
@@ -29,7 +29,12 @@ def validate_connection(value):
     elif 'endpoint' in value:raise ValueError('only HTTP and remote AtMem connectors accept a custom endpoint')
     if value['connector'] in {'sqlite','atmem'}:
         if not isinstance(value.get('database'),str) or not Path(value['database']).is_absolute():raise ValueError('absolute database path required')
-    if value['connector']=='sqlite':
+    if 'tables' in value:
+        from atmem.gateway.tables import validate_tables
+        if value['connector'] not in {'sqlite','postgres'} or 'query' in value:raise ValueError('tables apply to a database without its own query')
+        validate_tables(value['tables'])
+    elif value['connector']=='postgres':raise ValueError('choose the PostgreSQL tables an agent may read')
+    elif value['connector']=='sqlite':
         if not isinstance(value.get('query'),str) or not value['query'].lstrip().upper().startswith('SELECT '):raise ValueError('operator-owned SELECT query required')
         if value.get('parameters',[]) not in ([],['query']):raise ValueError('only the bound query parameter is supported')
     return value
@@ -70,7 +75,12 @@ def execute(config,operation,text,*,budget,transport=http_json):
     kind=config['connector'];namespace=config['namespace']
     if operation not in {'read','write'}:raise ValueError('invalid operation')
     if not isinstance(text,str) or not text.strip() or len(text.encode('utf-8'))>8192:raise ValueError('source input must be 1–8192 UTF-8 bytes')
-    if kind=='sqlite':
+    if 'tables' in config:
+        if operation!='read':raise PermissionError('database writes are disabled')
+        from atmem.gateway.tables import search
+        secret=_credential(config)
+        result=search(config,text,budget=budget,secret=secret)
+    elif kind=='sqlite':
         if operation!='read':raise PermissionError('database writes are disabled')
         path=Path(config['database'])
         # Read-only connection + authorizer prohibits attached DBs, extension
@@ -118,6 +128,6 @@ def execute(config,operation,text,*,budget,transport=http_json):
         result=transport(url,body,headers)
     encoded=json.dumps(result,ensure_ascii=False,default=str).encode('utf-8')
     if len(encoded)>budget:raise ValueError('source result exceeds the authorized context budget; narrow your query')
-    if kind in {'mem0','supermemory','http','atmem-remote'} and secret and secret in encoded.decode('utf-8'):
+    if kind in {'mem0','supermemory','http','atmem-remote','postgres'} and secret and secret in encoded.decode('utf-8'):
         raise ValueError('provider returned a credential; response withheld')
     return result

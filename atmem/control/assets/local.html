@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AtMem on this computer</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:"DM Sans";font-display:swap;font-weight:100 1000;src:url("/assets/fonts/dm-sans-latin-wght-normal.woff2") format("woff2")}
+@font-face{font-family:Manrope;font-display:swap;font-weight:200 800;src:url("/assets/fonts/manrope-latin-wght-normal.woff2") format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fafbf9,#0d1011);--card:light-dark(#fff,#111618);--ink:light-dark(#172033,#f3f7f7);--muted:light-dark(#5f6a7c,#a9babc);--line:light-dark(#e1e7ef,#2c3538);--edge:light-dark(#7a8696,#7b8b8d);--brand:light-dark(#8b3650,#F3A2B4);--soft:light-dark(#fcecf1,#38212b);--good:light-dark(#1e8a5c,#3fb27f);--bad:light-dark(#c13a2e,#ef7468)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif}
+h1,h2{font-family:Manrope,"DM Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:0}h1{font-size:26px}h2{font-size:19px}
+main{max-width:1000px;margin:0 auto;padding:36px 24px 80px}
+p{margin:6px 0 0;color:var(--muted);max-width:70ch}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:var(--card);font-weight:600}
+button:hover{border-color:var(--brand)}button.main{background:var(--brand);border-color:var(--brand);color:light-dark(#fff,#172033)}button.bad{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:28px 0 14px}
+#filters{display:flex;flex-wrap:wrap;gap:12px}.agent{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.agent>div{flex:1;min-width:220px}h2.gap{margin:34px 0 4px}
+.tabs{display:flex;gap:4px;margin-right:auto}.tabs button{border-color:transparent;background:none;color:var(--muted)}.tabs button[aria-selected=true]{background:var(--soft);color:var(--brand)}
+input,select,textarea{border:1px solid var(--edge);border-radius:10px;background:var(--card);padding:8px 12px;min-height:40px}
+input[type=search]{width:230px}textarea{width:100%;min-height:96px;resize:vertical}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{display:grid;grid-template-columns:118px 1fr;gap:4px 18px;padding:14px 0;border-bottom:1px solid var(--line)}
+time,.small{color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+.memory{display:block;width:100%;min-height:0;margin-top:5px;padding:0;border:0;border-radius:4px;background:none;text-align:left;font-weight:400;overflow-wrap:anywhere}
+.memory:hover{text-decoration:underline;text-decoration-color:var(--brand);text-underline-offset:3px}
+.memory code{display:block}code{font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.flag{color:var(--bad);font-weight:600}
+.note{margin:18px 0 0;padding:12px 16px;border-radius:10px;background:var(--soft);color:var(--ink);max-width:none;overflow-wrap:anywhere}
+.empty{padding:36px 0}
+dialog{width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:26px}
+dialog::backdrop{background:#0b0f1480}
+.text{font-size:18px;margin:14px 0 4px;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+.who{margin:18px 0 0;padding:0;list-style:none}.who li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+@media(max-width:620px){main{padding:24px 16px 60px}.list li{grid-template-columns:1fr}.tabs,#filters{width:100%}input[type=search],select{width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Your agents’ memory on this computer</h1>
+  <p id="summary" role="status">Opening your memory…</p>
+  <p class="note" id="problem" role="alert" hidden></p>
+  <p class="note" id="notice" hidden></p>
+  <div id="content" hidden>
+    <div class="bar">
+      <div class="tabs" role="tablist" aria-label="View">
+        <button role="tab" id="tabActivity" aria-controls="activity" aria-selected="true">Activity</button>
+        <button role="tab" id="tabMemories" aria-controls="memories" aria-selected="false" tabindex="-1">Memories</button>
+        <button role="tab" id="tabAgents" aria-controls="agents" aria-selected="false" tabindex="-1">Agents</button>
+      </div>
+      <div id="filters">
+      <select id="workspace" aria-label="Workspace" hidden></select>
+      <select id="agent" aria-label="Agent"></select>
+      <input type="search" id="find" aria-label="Find by text or ID" placeholder="Find by text or ID">
+      </div>
+      <button id="refresh">Refresh</button>
+    </div>
+    <div role="tabpanel" id="activity" aria-labelledby="tabActivity"></div>
+    <div role="tabpanel" id="memories" aria-labelledby="tabMemories" hidden></div>
+    <div role="tabpanel" id="agents" aria-labelledby="tabAgents" hidden></div>
+  </div>
+</main>
+<dialog id="box" aria-labelledby="boxTitle"></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const node=Object.assign(document.createElement(tag),props);node.append(...kids.filter(k=>k!=null));return node;};
+const key="atmem-local";let token=location.hash.slice(1),data=null,view="activity",csrf=null,opened=null;
+try{if(token){sessionStorage.setItem(key,token);history.replaceState(null,"",location.pathname);}else token=sessionStorage.getItem(key)||"";}catch{}
+const console_=location.pathname==="/agents";
+async function call(path,body){
+  const headers={"X-AtMem-Token":token};
+  if(body){headers["Content-Type"]="application/json";if(console_){csrf??=(await(await fetch("/api/session")).json()).csrf_token;headers["X-CSRF-Token"]=csrf;}}
+  let reply;try{reply=await fetch(path,{method:body?"POST":"GET",headers,body:body&&JSON.stringify(body)});}catch{throw Error("The dashboard has stopped. Run atmem dashboard again.");}
+  const value=await reply.json();if(!reply.ok)throw Error(value.error||"Something went wrong.");return value;
+}
+const count=(n,one,many=one+"s")=>n+" "+(n===1?one:many);
+const when=value=>{const d=new Date(value);return isNaN(d)?String(value||""):d.toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});};
+const place=id=>data.workspaces.find(w=>w.id===id)?.name||(id==="personal"?"Personal memory":"Workspace "+id.slice(0,8));
+const problem=text=>{$("problem").textContent=text||"";$("problem").hidden=!text;};
+function choose(select,items,all){const now=select.value;select.replaceChildren(new Option(all,""),...items.map(([v,t])=>new Option(t,v)));select.value=items.some(([v])=>v===now)?now:"";}
+async function load(){
+  $("refresh").disabled=true;
+  try{data=await call("/api/local/overview");problem(data.problems.length?"Some memory could not be opened. "+data.problems.join(" "):"");draw();$("content").hidden=false;}
+  catch(error){problem(error.message);if(!data)$("summary").textContent="";}
+  $("refresh").disabled=false;
+}
+function draw(){
+  const agents=[...new Set(data.activity.map(a=>a.agent))].sort();
+  $("summary").textContent=count(data.memories.length,"memory","memories")+(data.workspaces.length>1?" in "+data.workspaces.length+" places":"")+
+    (agents.length?". Used in the last "+count(data.days,"day")+" by "+agents.join(", "):"")+". The text stays on this computer."+(data.agents.some(a=>a.atmem_ai)?" Memory IDs are the same ones atmem.ai shows.":"");
+  const notes=[];
+  if(!data.recording)notes.push("Recording is off, so new activity is not shown. Turn it on with: atmem receipts on");
+  for(const e of data.elsewhere)notes.push(e.name+" on this computer uses the memory on "+e.address+". Open the dashboard there to see it.");
+  $("notice").textContent=notes.join(" ");$("notice").hidden=!notes.length;
+  choose($("workspace"),data.workspaces.map(w=>[w.id,place(w.id)]),"Every workspace");$("workspace").hidden=data.workspaces.length<2;
+  choose($("agent"),agents.map(a=>[a,a]),"Every agent");list();people();
+}
+const change=(body,say)=>async event=>{
+  const box=event.target;box.disabled=true;problem("");
+  try{const done=await call("/api/local/action",body());await load();$("notice").textContent=say(done);$("notice").hidden=false;}
+  catch(error){await load();problem(error.message);}
+  box.disabled=false;
+};
+function people(){
+  const seen=a=>{const last=data.activity.find(x=>x.agent===a.name&&x.workspace===a.workspace);return last?"Last used "+when(last.at):"Not used in the last "+count(data.days,"day");};
+  const rows=data.agents.map(a=>{
+    const pick=el("select",{ariaLabel:"What "+a.name+" may do"},new Option("Can read and save","full"),new Option("Can only read","read"),new Option("Off","off"));pick.value=a.access;
+    pick.onchange=change(()=>({action:"access",agent:a.key,access:pick.value}),()=>a.name+(pick.value==="off"?" can no longer use memory.":pick.value==="read"?" can now only read memory.":" can now read and save memory."));
+    return el("div",{className:"agent"},el("div",{},el("b",{},a.name),el("div",{className:"small"},(a.memory_on?"Memory on "+a.memory_on:place(a.workspace))+". "+(a.atmem_ai?"Also reports to atmem.ai. ":"Local only. ")+(a.memory_on?"":seen(a)))),pick);});
+  const have=new Set(data.agents.map(a=>a.name)),more=data.installed.filter(i=>!have.has(i.agent));
+  $("agents").replaceChildren(
+    ...(rows.length?rows:[el("p",{className:"empty"},"No agents are connected yet.")]),
+    ...(more.length?[el("h2",{className:"gap"},"Connect without an account"),el("p",{},"Adds AtMem to the agent’s settings on this computer. Connected agents share one memory. Nothing is sent to atmem.ai."),
+      el("div",{className:"acts"},...more.map(i=>el("button",{onclick:change(()=>({action:"connect",agent:i.agent}),done=>i.name+" is connected. Restart it."+(i.agent==="codex"?" In Codex, type /hooks and trust the AtMem hook once.":"")+(done.replaced.length?" It used another workspace before; those memories are still here.":""))},"Connect "+i.name)))]:[]),
+    ...(data.network.length?[el("h2",{className:"gap"},"On other computers"),...data.network.map(n=>el("div",{className:"agent"},el("div",{},el("b",{},n.name),el("div",{className:"small"},"Joined "+when(n.joined))),
+      el("button",{className:"bad",onclick:change(()=>({action:"revoke",agent:n.name}),()=>n.name+" can no longer use this memory.")},"Remove access")))]:[]));
+}
+function memoryButton(id,text,extra){return el("button",{className:"memory",onclick:()=>open_(id)},text||"(no text)",extra,el("code",{},id));}
+function list(){
+  const words=$("find").value.trim().toLowerCase(),agent=$("agent").value,space=$("workspace").value,known=new Map(data.memories.map(m=>[m.id,m]));
+  const hit=(...values)=>!words||values.some(v=>String(v||"").toLowerCase().includes(words));
+  const empty=text=>el("p",{className:"empty"},text);
+  const text=r=>known.get(r.id)?.memory||r.title;
+  const done=data.activity.filter(a=>(!agent||a.agent===agent)&&(!space||a.workspace===space)&&hit(a.agent,a.did,...a.records.flatMap(r=>[r.id,text(r)])));
+  $("activity").replaceChildren(done.length?el("ul",{className:"list"},...done.map(a=>el("li",{},el("time",{},when(a.at)),el("div",{},
+    el("b",{},a.agent)," "+a.did+(a.did==="searched"?a.records.length?" and got "+count(a.records.length,"memory","memories"):" and found nothing":""),
+    a.verified?null:el("span",{className:"flag"},"  This record was altered"),
+    ...a.records.map(r=>known.has(r.id)?memoryButton(r.id,text(r)):el("div",{className:"small"},r.title,el("code",{style:"display:block"},r.id))))))):
+    empty(data.activity.length?"Nothing matches.":data.agents.length?"No activity yet. Tell your agent something to remember, then press Refresh.":"No activity yet. Connect an agent in the Agents tab first."));
+  const mine=new Set(data.activity.filter(a=>a.agent===agent).flatMap(a=>a.records.map(r=>r.id)));
+  const kept=data.memories.filter(m=>(!agent||mine.has(m.id))&&(!space||m.workspace===space)&&hit(m.id,m.memory));
+  $("memories").replaceChildren(kept.length?el("ul",{className:"list"},...kept.map(m=>el("li",{},el("time",{},when(m.created_at)),
+    el("div",{},memoryButton(m.id,m.memory,m.blocked?el("span",{className:"flag"},"  Blocked"):null))))):
+    empty(data.memories.length?"Nothing matches.":"No memories yet."));
+}
+async function open_(id){
+  problem("");let m;try{m=await call("/api/local/memory?id="+encodeURIComponent(id));}catch(error){return problem(error.message);}
+  opened=m;show();if(!$("box").open)$("box").showModal();
+}
+function show(message){
+  const m=opened,note=el("p",{className:"note",role:"status",hidden:!message},message||"");
+  const run=(body,say)=>async()=>{
+    const buttons=$("box").querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
+    try{const done=await call("/api/local/action",{record:m.id,...body()});await load();
+      if(body().action==="forget"){$("box").close();return;}
+      opened=await call("/api/local/memory?id="+encodeURIComponent(done.id||m.id));show(say);}
+    catch(error){buttons.forEach(b=>b.disabled=false);note.textContent=error.message;note.hidden=false;}
+  };
+  const acts=el("div",{className:"acts"});
+  const ask=(question,label,style,go,extra)=>{acts.replaceChildren(el("div",{style:"flex-basis:100%"},question,extra));acts.append(
+    el("button",{className:style,onclick:go},label),el("button",{onclick:()=>show()},"Cancel"));(extra||acts.querySelector("button")).focus();};
+  const field=el("textarea",{value:m.text||"",ariaLabel:"Corrected memory"});
+  if(m.status==="active"){
+    if(m.blocked)acts.append(el("button",{className:"main",onclick:run(()=>({action:"unblock"}),"Unblocked. Your agents can get it again.")},"Unblock"));
+    else acts.append(el("button",{className:"main",onclick:()=>ask("","Save correction","main",run(()=>({action:"correct",text:field.value}),"Corrected. This is the new version, with a new ID."),field)},"Correct"),
+      el("button",{onclick:()=>ask("Stop every agent from getting this memory, and any later memory that repeats it? You can unblock it here.","Block it","main",run(()=>({action:"block"}),"Blocked. No agent gets it now."))},"Block"));
+    acts.append(el("button",{className:"bad",onclick:()=>ask("Forget this memory for good? Its text is erased and cannot be brought back.","Forget it","bad",run(()=>({action:"forget"})))},"Forget"));
+  }
+  acts.append(el("button",{onclick:()=>$("box").close()},"Close"));
+  $("box").replaceChildren(el("h2",{id:"boxTitle"},"Memory"),el("p",{className:"text"},m.text||"(the text was forgotten)"),el("code",{},m.id),
+    el("p",{},(m.blocked?"Blocked: agents no longer get it. ":m.status==="active"?"":"An earlier version. ")+"Saved "+when(m.saved_at)+". "+(m.workspace_id?place(m.workspace_id)+" ("+m.workspace_id+")":"Personal memory")+"."),
+    note,el("ul",{className:"who"},...(m.events.length?m.events.map(e=>el("li",{},el("time",{},when(e.at)),el("span",{},el("b",{},e.agent)," "+(e.action==="saved"?"saved it":"received it")))):[el("li",{className:"small"},"No agent activity is recorded for this version.")])),acts);
+}
+const tabs=[["activity","tabActivity"],["memories","tabMemories"],["agents","tabAgents"]];
+function pick(name){view=name;$("filters").hidden=name==="agents";for(const [n,t] of tabs){const on=n===name;$(n).hidden=!on;$(t).setAttribute("aria-selected",on);$(t).tabIndex=on?0:-1;}}
+for(const [n,t] of tabs)$(t).onclick=()=>pick(n);
+document.querySelector(".tabs").onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const at=tabs.findIndex(t=>t[0]===view),to=tabs[(at+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length];pick(to[0]);$(to[1]).focus();}};
+$("find").oninput=$("agent").onchange=$("workspace").onchange=list;$("refresh").onclick=load;load();
+</script>
+</body>
+</html>

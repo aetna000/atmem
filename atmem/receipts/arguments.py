@@ -22,12 +22,12 @@ def add_commands(subparsers, default_db):
             default=argparse.SUPPRESS if nested else False,
         )
         parser.add_argument(
-            "--db", help="Memory database (defaults to ATMEM_DB or AtMem Home)",
-            default=argparse.SUPPRESS if nested else default_db,
+            "--db", help="Memory database (default: ATMEM_DB, or every memory file on this computer)",
+            default=argparse.SUPPRESS if nested else None,
         )
         parser.add_argument(
-            "--subject", help="Scope for status, timeline and show (default: default)",
-            default=argparse.SUPPRESS if nested else "default",
+            "--subject", help="Scope for status, timeline and show (default: every scope, or default with --db)",
+            default=argparse.SUPPRESS if nested else None,
         )
 
     receipts = subparsers.add_parser(
@@ -38,9 +38,9 @@ def add_commands(subparsers, default_db):
     actions = receipts.add_subparsers(dest="operation")
     for name, description in (
         ("status", "Show issuance, retention, failures and cloud sync status"),
-        ("on", "Enable new receipts for this AtMem Home unless ATMEM_RECEIPTS=off"),
-        ("off", "Stop issuing new receipts for this AtMem Home"),
-        ("timeline", "List retained receipts for the selected subject, newest first"),
+        ("on", "Enable new receipts for this AtMem Home and its agents unless ATMEM_RECEIPTS=off"),
+        ("off", "Stop issuing new receipts for this AtMem Home and its agents"),
+        ("timeline", "List retained receipts, newest first"),
         ("show", "Inspect one receipt by its timeline ID"),
         ("export", "Export a signed window for this gateway across subjects to a new file"),
         ("verify", "Verify an exported bundle offline with trusted public keys"),

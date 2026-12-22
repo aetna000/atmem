@@ -63,7 +63,7 @@ def _ours(entry: Any, home: Path) -> dict | None:
     except (OSError, ValueError):
         return None
     return {"home": agent_home, "remote": options.get("--remote"), "db": options.get("--db"),
-            "subject": options.get("--subject", "default")} if inside else None
+            "subject": options.get("--subject", "default"), "agent": entry["env"].get("ATMEM_AGENT_ID")} if inside else None
 
 
 def _policy_cache(guard: Any) -> None:
@@ -95,6 +95,9 @@ def _policy_cache(guard: Any) -> None:
 
 def _look_up(source: dict, prompt: str) -> list[dict]:
     os.environ["ATMEM_HOME"] = source["home"]
+    os.environ.pop("ATMEM_AGENT_ID", None)
+    if isinstance(source["agent"], str):
+        os.environ["ATMEM_AGENT_ID"] = source["agent"]
     from atmem.governance.heartbeat import Heartbeat, enabled
 
     memory = None

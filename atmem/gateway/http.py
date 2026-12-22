@@ -29,6 +29,21 @@ class RemoteGatewayClient:
     def query(self,source_id,operation,text):return self.request({'source_id':source_id,'operation':operation,'text':text})
 
 
+class LocalGatewayClient:
+    """The gateway inside the agent's own MCP process, for a source this computer can reach."""
+    def __init__(self,config,credential_file):self.config=config;self.credential_file=credential_file;self.receipt_binding={}
+    def _bound(self):
+        from atmem.gateway.registry import SourceRegistry
+        from atmem.gateway.service import SourceGateway
+        client,self.receipt_binding=load_connection(self.credential_file)
+        return BoundGatewayClient(SourceGateway(SourceRegistry(self.config),api_base=client.api_base),client.token)
+    def list(self):return self._bound().list()
+    def query(self,source_id,operation,text):
+        bound=self._bound()
+        try:return bound.query(source_id,operation,text)
+        finally:self.receipt_binding=bound.receipt_binding or self.receipt_binding
+
+
 class BoundGatewayClient:
     def __init__(self,gateway,token):self.gateway=gateway;self.token=token;self.receipt_binding={}
     def list(self):return self.gateway.list(self.token)

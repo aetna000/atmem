@@ -1,15 +1,113 @@
-# One source gateway for your agents
+# Connect a database or other source to your agents
 
-AtMem.ai is the control panel. AtMem is the gateway between agents and existing
-RAG, databases and memory services. Connect sources once; issue each agent its
-own AtMem key and explicitly grant source read/write operations.
+The **gateway** lets an agent look things up in your database without giving it the password. It
+checks on atmem.ai whether the agent is allowed, runs the search, and returns the result.
 
-The source gateway requires AtMem 2.4.0 or later. Install or upgrade it with
-`python -m pip install --upgrade atmem==2.9.1b6`. AtMem.ai maintains the source registry,
-agent identities and access rules. Registering a source defines its metadata and
-grants; connect it and test a permitted read to verify the connection.
+It comes with AtMem. There is nothing else to install.
 
-Supported `context_read` and `context_write` calls with a workspace binding can issue Context Receipts. Use the owner CLI to inspect them. The source MCP catalog contains `context_sources`, `context_read` and `context_write`. [Context Receipts and Trace](website/context-receipts.md)
+## Quick start
+
+1. On [atmem.ai](https://atmem.ai/account/), connect your agent if you have not yet. Under **Sources**, add your
+   database and note its ID, for example `database`. In the access table on **Home**, set your agent
+   to **Can read** and save.
+2. On the computer with your agent, run:
+
+   ```bash
+   python -m pip install --upgrade atmem==2.9.1b7
+   atmem gateway setup --source database --agent claude
+   ```
+
+   Use `codex` or `cursor` for those agents. It asks what the source is, tests it, and lets you choose
+   which tables the agent may read. It then adds the source to the agent's settings.
+3. Restart the agent and ask it something from your database.
+
+### Example
+
+A PostgreSQL database called `shop` on the computer `192.168.0.50`, read by the user `reader`. The source's
+ID on atmem.ai is `database`, and the agent is `claude`:
+
+```text
+$ atmem gateway setup --source database --agent claude
+What is this source?
+  1. SQLite database file
+  2. PostgreSQL database
+  3. Web API that answers AtMem's requests
+  4. Mem0
+  5. Supermemory
+Type a number, or several separated by commas: 2
+Database address, like postgresql://user:password@host:5432/database (hidden as you type):
+Connected. 2 tables found.
+Which tables may the agent read?
+  1. public.customers
+  2. public.orders
+Type a number, or several separated by commas: 2
+```
+
+The address to type there is `postgresql://reader:PASSWORD@192.168.0.50:5432/shop`. Its parts are:
+
+| Part | Meaning |
+|---|---|
+| `reader` and `PASSWORD` | The database user and its password |
+| `192.168.0.50` | The computer the database runs on. Use `localhost` if it is this one |
+| `5432` | The port. PostgreSQL normally uses 5432 |
+| `shop` | The name of the database |
+
+`--source` is the ID under **Sources** on atmem.ai, not the name of your database. `--agent` is the name under
+**Agents and keys**. If the password contains characters such as `@`, `/` or `:`, write them in URL form, for example
+`%40` for `@`.
+
+You do not write any configuration files, and there is no server to start. The gateway runs inside the
+agent's own connection to AtMem.
+
+| Source | What it asks for |
+|---|---|
+| SQLite | The path of the file |
+| PostgreSQL | An address like `postgresql://user:password@host:5432/database` |
+| Mem0, Supermemory | Your API key, and the user ID or container tag |
+| A web API | Its address. It must answer [this request format](#source-connector-contract) |
+
+MySQL, SQL Server and other databases are not supported directly yet. Put a small web API in front of them.
+
+The agent sends words, not SQL, and can only search the tables you chose. Databases are read-only.
+Columns that look like passwords, tokens or keys are kept from the agent, and the command lists them.
+For PostgreSQL, a user that can only read those tables is still the safest choice.
+
+## Put the gateway on another server
+
+Do this when only one server can reach the database, or when agents run on several computers. The rest of
+AtMem, and your agents, can be anywhere that can reach that server.
+
+On the server:
+
+```bash
+python -m pip install --upgrade atmem==2.9.1b7
+atmem gateway setup --server --workspace WORKSPACE_ID --source database
+atmem gateway serve --config ~/.atmem/gateway/WORKSPACE_ID.json
+```
+
+The workspace ID is in **Settings** on atmem.ai. Keep `serve` running, for example as a system service.
+It listens on port 8766 of that computer only. Agents on other computers need HTTPS: put a proxy such as Caddy
+or nginx in front of it, or add `--host 0.0.0.0 --tls-cert FILE --tls-key FILE`.
+
+On each computer with an agent:
+
+```bash
+atmem gateway setup --source database --agent claude --endpoint https://YOUR-SERVER
+```
+
+The database password stays on the server. Remove an agent's access at any time in the access table on
+atmem.ai; it applies to the next request.
+
+## If something does not work
+
+| It says | Do this |
+|---|---|
+| `claude is not connected to atmem.ai on this computer` | On atmem.ai choose **Connect an agent** and run the command it shows |
+| `claude may not use a source called …` | Check the ID under **Sources**, and set the agent to **Can read** on **Home** |
+| `the database could not be reached` | Check the host, the port, and any firewall |
+| The agent does not see the source | Restart the agent |
+
+The rest of this page is the reference for managed hosting, automation and custom setups.
 
 ## Where things run
 
@@ -72,6 +170,8 @@ current revisions. Setup agents can also use the administration MCP tools
 accepted in those tool arguments.
 
 ## 2a. Self-host AtMem
+
+`atmem gateway setup` does these steps for you. To do them yourself, for example in a deployment script:
 
 ```sh
 atmem gateway init --workspace WORKSPACE_ID --config /private/gateway.json
@@ -159,6 +259,8 @@ minutes as not reporting. No continuous paid health monitor is started.
   It returns a bounded JSON object. This supports an existing RAG or a database
   adapter exposing approved queries/views. Arbitrary endpoints are not assumed
   to implement this contract.
+- `sqlite` or `postgres` with `tables`: what `atmem gateway setup` writes. A map of table names to the
+  columns an agent may see. PostgreSQL reads its address from `credential_file`.
 - `sqlite`: self-hosted, read-only database path and an operator-owned `SELECT`
   query. Only a bound `:query` input is available. No arbitrary SQL, PRAGMA,
   attached databases or extension functions. Responses are limited to 100 rows.

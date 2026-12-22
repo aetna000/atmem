@@ -41,6 +41,12 @@ def paths(env: dict[str, str]) -> dict[str, Path]:
             "governance_legacy": root / "governance" / "connection.json"}
 
 
+def _main_home(root: Path) -> Path:
+    from atmem.show import main_home
+
+    return main_home(root)
+
+
 def stores(env: dict[str, str]) -> list[dict[str, str]]:
     """The environment to read each memory file with: the personal one, then one per atmem.ai workspace.
 
@@ -48,9 +54,7 @@ def stores(env: dict[str, str]) -> list[dict[str, str]]:
     """
     if env.get("ATMEM_DB"):
         return [env]
-    from atmem.show import main_home
-
-    base = main_home(paths(env)["root"])
+    base = _main_home(paths(env)["root"])
     main = {**env, "ATMEM_HOME": str(base)}
     default = paths(main)["db"]
     found = [default] if default.is_file() else []
@@ -252,7 +256,8 @@ def _summary(home: Path, env: dict[str, str]) -> dict[str, Any]:
     if not out["present"]:
         return out
     out["label"] = "observed"
-    receipts_on = env.get("ATMEM_RECEIPTS", "").lower() != "off" and not (p["receipts_root"] / "off").exists()
+    receipts_on = env.get("ATMEM_RECEIPTS", "").lower() != "off" and not any(
+        (root / "receipts" / "off").exists() for root in {p["root"], _main_home(p["root"])})
     rdb = receipts_db(p["db"])
     out["receipts"] = {"enabled": receipts_on, "journal": rdb.exists(), "bytes": _size(rdb), "path": rdb}
     out["governance_connected"] = p["governance"].exists() or p["governance_legacy"].exists()

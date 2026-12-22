@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.1b6"
+    SERVER_VERSION = "2.9.1b7"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -219,7 +219,8 @@ class MCPServer:
                "To reconnect: open https://atmem.ai/account/, choose Connect an agent, run the two commands it shows, then restart this agent.")
         if getattr(self, "governance_guard", None) is None:
             home = os.environ.get("ATMEM_HOME")
-            if linked_workspace(home) and not connection_path().exists():
+            local = Path(home or "") / "config" / "local.json"
+            if linked_workspace(home) and not connection_path().exists() and not local.exists():
                 return "This agent's link to atmem.ai is missing. " + fix
             return None
         if getattr(getattr(self, "activity", None), "rejected", False):
@@ -316,6 +317,11 @@ class MCPServer:
         selection = []
         token = _rendered_records.set(selection)
         try:
+            from atmem.local_connect import refusal
+
+            stopped = refusal(name)
+            if stopped:
+                raise PermissionError(stopped)
             context_budget = None
             # History tools check one governance scope per host (history:<host>) themselves.
             if (self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}

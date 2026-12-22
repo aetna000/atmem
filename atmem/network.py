@@ -390,6 +390,11 @@ class RemoteMCPServer(MCPServer):
         try:
             if name not in NETWORK_TOOLS:
                 raise ValueError(f"{name} is not available over the network")
+            from atmem.local_connect import refusal
+
+            stopped = refusal(name)
+            if stopped:
+                raise PermissionError(stopped)
             budget = None
             if self.governance_guard is not None and name != "memory_capabilities":
                 budget = self.governance_guard.check(self.default_subject)

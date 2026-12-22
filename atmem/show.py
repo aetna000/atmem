@@ -1,6 +1,7 @@
 """``atmem show ID``: the memory behind an Activity row, and which agents had it."""
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from pathlib import Path
 import sqlite3
@@ -19,6 +20,18 @@ def databases(home: Path | None = None) -> list[Path]:
     base = main_home(home)
     found = [*sorted((base / "memory").glob("*/memories.db")), base / "memory" / "memories.db", base / "memories.db"]
     return [path for path in found if path.is_file()]
+
+
+def memory_files() -> list[Path]:
+    """The memory files a command with no database given is about: ``ATMEM_DB``, or every one on this computer."""
+    from atmem.memory import default_database_path
+
+    return [default_database_path()] if os.environ.get("ATMEM_DB") else databases() or [default_database_path()]
+
+
+def agent_homes(home: Path | None = None) -> list[Path]:
+    """The own AtMem Home of every agent set up from atmem.ai."""
+    return sorted(path for path in (main_home(home) / "agents").glob("*/agent-*") if path.is_dir())
 
 
 def locate(record: str | None = None, *, incident: str | None = None) -> tuple[str, str] | None:

@@ -94,6 +94,9 @@ class ControlDashboardHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/agents" or path.startswith("/api/local/"):
+            self._local(path)
+            return
         if path == "/api/agent-team/examples":
             examples = files("atmem.control").joinpath("assets/team-examples.json")
             published = json.loads(examples.read_text(encoding="utf-8"))
@@ -683,6 +686,9 @@ class ControlDashboardHandler(BaseHTTPRequestHandler):
         try:
             body = self._body(maximum=180_000_000 if path == "/api/code" else 1_000_000)
             path = _canonical_api_path(urlparse(self.path).path)
+            if path.startswith("/api/local/"):
+                self._local(path, body)
+                return
             if path == "/api/agent-team/history":
                 from atmem.control.agent_team import history
                 self._require_identity_session()
@@ -1624,6 +1630,27 @@ class ControlDashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _local(self, path: str, body: dict[str, Any] | None = None) -> None:
+        """What the agents on this computer saved and received. It shows memory text, so Administrators only."""
+        from atmem import local_dashboard
+
+        if path == "/agents":
+            data = local_dashboard.page()
+            self.send_response(HTTPStatus.OK)
+            self._security_headers()
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        try:
+            self._require_identity_session(administrator=True)
+        except PermissionError:
+            self._json(HTTPStatus.FORBIDDEN, {"error": "Sign in to the console as an Administrator first, then open this page again."})
+            return
+        status, value = local_dashboard.respond_to(self.command, self.path, body)
+        self._json(HTTPStatus(status), json.loads(json.dumps(value, default=str)))
 
     def _security_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")

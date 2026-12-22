@@ -50,8 +50,8 @@ def workspace_of(path: Path) -> str:
 class LocalMemories:
     """Every local memory file, opened when first needed. Use from one thread."""
 
-    def __init__(self, *, actor: str = "user") -> None:
-        self.actor = actor
+    def __init__(self, *, actor: str = "user", auto_vectors: bool = True) -> None:
+        self.actor, self.auto_vectors = actor, auto_vectors
         self._open: dict[Path, Any] = {}
 
     def close(self) -> None:
@@ -69,7 +69,7 @@ class LocalMemories:
         from atmem.memory import Memory
 
         if path not in self._open:
-            self._open[path] = Memory(str(path))
+            self._open[path] = Memory(str(path), auto_vectors=self.auto_vectors)
         return self._open[path]
 
     def workspaces(self) -> list[str]:
@@ -134,15 +134,19 @@ class LocalMemories:
         done = memory.delete(record, actor=self.actor)
         return {"workspace": workspace, "forgotten_ids": done["deleted_ids"], "receipt": done["receipt"]}
 
+    def rows(self, path: Path) -> list[dict[str, Any]]:
+        """All current memories of one file."""
+        memory = self._memory(path)
+        return [self._view(memory, workspace_of(path), row)
+                for scope in memory.store.subject_ids() for row in memory.list(scope)]
+
     def export(self, workspace: str | None = None) -> dict[str, Any]:
         """All current memories, of one workspace or of every one."""
         rows = []
         for path in databases():
             if workspace is not None and workspace_of(path) != workspace:
                 continue
-            memory = self._memory(path)
-            for scope in memory.store.subject_ids():
-                rows += [self._view(memory, workspace_of(path), row) for row in memory.list(scope)]
+            rows += self.rows(path)
         if workspace is not None and workspace not in self.workspaces():
             raise NotFound(f"workspace {workspace} is not on this computer")
         return {"format": "atmem-export-v1", "memories": rows}

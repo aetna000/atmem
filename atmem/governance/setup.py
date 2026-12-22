@@ -106,7 +106,7 @@ def _verify_mcp(entry: dict, tool: str) -> dict:
     except (ValueError,UnicodeError):raise RuntimeError('MCP server produced invalid protocol output') from None
     byid={r.get('id'):r for r in replies if isinstance(r,dict)}
     initialization=byid.get(1,{}).get('result',{})
-    expected_server='atmem' if tool=='memory_capabilities' else 'atmem-administration'
+    expected_server={'memory_capabilities':'atmem','context_sources':'atmem-context'}.get(tool,'atmem-administration')
     if initialization.get('serverInfo',{}).get('name')!=expected_server:raise RuntimeError('MCP initialization did not confirm the expected server')
     tools=byid.get(2,{}).get('result',{}).get('tools',[])
     if tool not in {t.get('name') for t in tools}:raise RuntimeError('required MCP tool is not available')
@@ -245,8 +245,9 @@ def host_name(agent: str | None, host_config: str | None) -> str:
 def summary(result: dict, *, agent: str | None = None, host_config: str | None = None) -> str:
     """Plain-language result of `atmem setup`; never includes keys or credentials."""
     host=host_name(agent,host_config)
-    lines=['AtMem is connected.',
-           f"  Agent ID:   {result.get('agent_id','?')}  (the name the atmem.ai dashboard shows)",
+    local=result.get('local')
+    lines=['AtMem is connected'+(', without an account. Nothing is sent to atmem.ai.' if local else '.'),
+           f"  Agent ID:   {result.get('agent_id','?')}  (the name the {'local' if local else 'atmem.ai'} dashboard shows)",
            f"  Workspace:  {(result['workspace_name']+' · ') if result.get('workspace_name') else ''}{result.get('workspace_id','?')}",
            f"  Used in:    {('only '+result['project']) if result.get('project') else 'every project on this computer'}",
            f"  Memory:     {result.get('database','?')}  (stays on this computer)"]
@@ -273,5 +274,6 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
             '  "Remember that blue is my favourite colour."',
             'In a new chat, ask "What is my favourite colour?" It should answer from memory.',
             '',
+            *(['See what your agents save and receive, and control them: atmem dashboard'] if local else []),
             'Full details: run the same command with --json.']
     return '\n'.join(lines)
