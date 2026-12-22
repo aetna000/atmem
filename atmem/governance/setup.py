@@ -113,6 +113,19 @@ def _verify_mcp(entry: dict, tool: str) -> dict:
     if tool=='memory_capabilities' and (3 not in byid or 'error' in byid.get(3,{}) or byid.get(3,{}).get('result',{}).get('isError') is not False or not byid.get(3,{}).get('result',{}).get('content')):raise RuntimeError('native memory capability verification failed')
     return {'initialized':True,'server':expected_server,'required_tool':tool,'tool_count':len(tools)}
 
+def _encrypt(db: str) -> dict:
+    """Encrypt this workspace's memory file. A readable file from an older AtMem is converted in place."""
+    from atmem.core.keys import ensure_new_household_encrypted,key_status,migrate_plaintext_household,sqlcipher_runtime_status
+    from atmem.core.storage import HouseholdPolicy
+    if not sqlcipher_runtime_status()['available']:return {'encrypted':False,'reason':'the sqlcipher3 package is not available on this system'}
+    if not ensure_new_household_encrypted(db):
+        try:migrate_plaintext_household(db)
+        except (RuntimeError,ValueError,OSError) as error:
+            if HouseholdPolicy.load(db).state!='plaintext':raise
+            busy='another process' in str(error)
+            return {'encrypted':False,'reason':'an open agent is using it. Close every agent, then run this command again' if busy else str(error)}
+    return {'encrypted':True,'key_path':key_status(db)['key_path']}
+
 def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_base: str='https://atmem.ai/api/governance',
           agent: str='coding-agent',scope: str='project:shared',workspace_id: str | None=None,
           new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,project: str | None=None,add_workspace: bool=False,_progress: dict | None=None,progress_callback=None) -> dict:
@@ -179,6 +192,8 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     if management:reserved.append(management)
     if any(target.resolve()==path.resolve() for path in reserved):raise ValueError('MCP configuration must be separate from credentials and memory storage')
     Path(db).parent.mkdir(parents=True,exist_ok=True)
+    stage('encrypt_memory')
+    encryption=_encrypt(db)
     stage('connect_memory')
     with _home(project_home):
         result=connect(scope=scope,token=None if native_credential else client.token,api_base=client.api_base,credential_file=native_credential,database=db)
@@ -197,7 +212,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     stage('complete')
     return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':agent if manager else identity['agentId'],'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
-            'memory_location':'user','database':db,'agent_home':str(project_home),'mcp_config':str(target),
+            'memory_location':'user','database':db,'encryption':encryption,'agent_home':str(project_home),'mcp_config':str(target),
             'host_configuration':published,'verification':checks,'management_credential_file':str(management) if management else None,
             'next_steps':['Use the generated MCP entries in your host; reload MCP if your host requires it.','Use CLI/API immediately and MCP after the host loads its configuration.','Discover context providers with atmem provider capabilities --json.'],
             'billing_access':False,'entitlements':entitlements}
@@ -233,6 +248,9 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
            f"  Workspace:  {(result['workspace_name']+' · ') if result.get('workspace_name') else ''}{result.get('workspace_id','?')}",
            f"  Used in:    {('only '+result['project']) if result.get('project') else 'every project on this computer'}",
            f"  Memory:     {result.get('database','?')}  (stays on this computer)"]
+    encryption=result.get('encryption') or {}
+    if encryption.get('encrypted'):lines.append(f"  Encrypted:  yes. Key: {encryption.get('key_path')} (back it up: without it the memory cannot be read)")
+    elif encryption:lines.append(f"  Encrypted:  NO, {encryption.get('reason')}.")
     published=result.get('host_configuration') or {}
     if published.get('path'):
         state='updated' if published.get('changed') else 'already up to date'

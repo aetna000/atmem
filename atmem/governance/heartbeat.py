@@ -25,12 +25,12 @@ INTERVAL_SECONDS = 60.0
 ACTIVITY_DELAY_SECONDS = 0.3
 CLAIM_SECONDS = 120.0
 MAX_EVENT_AGE_SECONDS = 6 * 86400
-SAVED_TOOLS = frozenset({"add_memory", "memory_remember"})
+SAVED_TOOLS = frozenset({"add_memory", "memory_remember", "update_memory"})
 SEARCHED_TOOLS = frozenset({"search_memory", "memory_recall", "memory_recall_block", "memory_context_pack",
                             "get_profile", "list_memories"})
 CHAT_SEARCH_TOOLS = frozenset({"search_history"})
 CHAT_READ_TOOLS = frozenset({"read_history"})
-DELETED_TOOLS = frozenset({"delete_memory", "memory_forget"})
+DELETED_TOOLS = frozenset({"forget_memory", "delete_memory", "memory_forget"})
 MAX_QUEUE = 200
 MAX_EVENTS_PER_REPORT = 50
 MAX_RECORDS_PER_EVENT = 50

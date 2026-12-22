@@ -132,6 +132,10 @@ def _connect(path: Path) -> Any:
     policy = None
     try:
         policy = HouseholdPolicy.load(default_database_path())
+        home = path.expanduser().resolve(strict=False).parent.parent
+        if policy.state != "encrypted" and home.parent.parent.name == "agents":
+            # An agent set up from atmem.ai: its memory file is the workspace's, in the main home.
+            policy = HouseholdPolicy.load(home.parents[2] / "memory" / home.parent.name / "memories.db")
     except (OSError, ValueError):
         policy = None
     if policy is not None and policy.state == "encrypted":

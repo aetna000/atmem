@@ -8,12 +8,15 @@ import sqlite3
 from atmem.home.layout import resolve_home
 
 
-def databases(home: Path | None = None) -> list[Path]:
-    """Every local memory file: one per atmem.ai workspace, then the personal one."""
+def main_home(home: Path | None = None) -> Path:
     base = home or resolve_home()
     # An agent's own home sits inside the main one: <home>/agents/<workspace>/agent-…
-    if base.parent.parent.name == "agents":
-        base = base.parent.parent.parent
+    return base.parent.parent.parent if base.parent.parent.name == "agents" else base
+
+
+def databases(home: Path | None = None) -> list[Path]:
+    """Every local memory file: one per atmem.ai workspace, then the personal one."""
+    base = main_home(home)
     found = [*sorted((base / "memory").glob("*/memories.db")), base / "memory" / "memories.db", base / "memories.db"]
     return [path for path in found if path.is_file()]
 
@@ -144,7 +147,8 @@ def render(value: dict) -> str:
         if not value["blocked"]:
             lines += [f"  See how far it spread:  atmem incident open --record {value['id']}",
                       f"  Block it everywhere:    atmem incident open --record {value['id']} --contain"]
-        lines.append(f"  Delete it for good:     tell your agent \"Delete memory {value['id']}\"")
+            lines.append(f"  Correct it:             atmem edit {value['id']} \"the right text\"")
+        lines.append(f"  Forget it for good:     atmem forget {value['id']}")
     return "\n".join(lines)
 
 

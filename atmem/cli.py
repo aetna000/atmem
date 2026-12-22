@@ -1723,6 +1723,16 @@ or input errors.""",
     show_parser.add_argument("--db", help="Look in this memory file only (default: every memory file in AtMem Home)")
     show_parser.add_argument("--json", action="store_true")
 
+    edit_parser = subparsers.add_parser("edit", help="Correct one memory by its ID")
+    edit_parser.add_argument("record")
+    edit_parser.add_argument("text", help="The full new text")
+    edit_parser.add_argument("--json", action="store_true")
+    export_parser = subparsers.add_parser("export", help="Export your memories as JSON")
+    export_parser.add_argument("--workspace", help="One workspace ID (default: all)")
+    export_parser.add_argument("--out", help="Write to this new file instead of the screen")
+    api_parser = subparsers.add_parser("api", help="Let programs on this computer read, add, edit, delete and export memories")
+    api_parser.add_argument("--port", type=int, default=8769)
+
     trace_parser = subparsers.add_parser(
         "trace", help="Trace exposure to a memory, quarantine derived notes, or reconstruct an evidence trail",
         description="Trace retained Context Receipts by record ID or search text. Use trace release TRACE_ID to remove a hold. For the audit trail, use DATABASE [CLUE] --subject SUBJECT with the evidence filters."
@@ -1755,11 +1765,13 @@ or input errors.""",
     access_log_parser.add_argument("--subject", required=True)
 
     forget_parser = subparsers.add_parser(
-        "forget", help="Tombstone + purge matching records; prints a deletion receipt"
+        "forget", help="Forget one memory by its ID, or matching ones in a memory file",
+        usage="atmem forget rec_ID [--json]\n       atmem forget PATH SUBJECT (--contains TEXT | --utterance TEXT) [--session ID]",
     )
-    forget_parser.add_argument("path")
-    forget_parser.add_argument("subject_id")
-    forget_group = forget_parser.add_mutually_exclusive_group(required=True)
+    forget_parser.add_argument("path", metavar="rec_ID | PATH")
+    forget_parser.add_argument("subject_id", nargs="?", metavar="SUBJECT")
+    forget_parser.add_argument("--json", action="store_true")
+    forget_group = forget_parser.add_mutually_exclusive_group()
     forget_group.add_argument("--contains", default=None)
     forget_group.add_argument(
         "--utterance", default=None, help='e.g. "Forget my backup email."'
@@ -2195,6 +2207,17 @@ or input errors.""",
     if args.command == "history":
         from atmem.history.cli import run as run_history
         raise SystemExit(run_history(args))
+    if args.command in {"edit", "export", "api"} or (args.command == "forget" and args.subject_id is None):
+        from atmem.local_api import NotFound, run as run_local
+
+        if args.command == "forget" and (not args.path.startswith("rec_") or args.contains or args.utterance):
+            print("atmem forget: give one memory ID, or a memory file, a subject and --contains or --utterance", file=sys.stderr)
+            raise SystemExit(2)
+        try:
+            raise SystemExit(run_local(args))
+        except (NotFound, OSError, RuntimeError, ValueError) as error:
+            print(f"atmem {args.command}: {error}", file=sys.stderr)
+            raise SystemExit(1) from None
     if args.command == "show":
         from atmem.show import run as run_show
         raise SystemExit(run_show(args))
@@ -2764,6 +2787,9 @@ or input errors.""",
             }
         )
     elif args.command == "forget":
+        if not args.contains and not args.utterance:
+            print("atmem forget: add --contains or --utterance", file=sys.stderr)
+            raise SystemExit(2)
         result = memory.forget(
             args.subject_id,
             selector=args.contains,

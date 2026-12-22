@@ -45,6 +45,8 @@ WRITE = frozenset(
         "memory_forget_artifact",
         "memory_log_action",
         "add_memory",
+        "update_memory",
+        "forget_memory",
         "delete_memory",
         "context_write",
         "history_append",
@@ -186,7 +188,7 @@ def write_items(tool, result, store, subject):
         return [json_item(returned, "acknowledgment", source=result["source_id"])]
     if tool == "memory_promote":
         return [record_item(result)]
-    if tool == "add_memory":
+    if tool in {"add_memory", "update_memory"}:
         return [text_item(row["id"], row["memory"]) for row in result["results"]]
     if result.get("records"):
         return [record_item(row) for row in result["records"]]
