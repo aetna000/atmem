@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --from atmem==2.9.1b2 atmem history brief --host claude --format claude-hook --sync 2",
+            "command": "uvx --from atmem==2.9.1b3 atmem history brief --host claude --format claude-hook --sync 2",
             "timeout": 20
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --from atmem==2.9.1b2 atmem history brief --host claude --format claude-hook",
+            "command": "uvx --from atmem==2.9.1b3 atmem history brief --host claude --format claude-hook",
             "timeout": 20
           }
         ]

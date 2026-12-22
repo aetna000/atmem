@@ -132,14 +132,36 @@ def test_reports_retry_after_an_outage_but_never_jam(tmp_path: Path):
 
     beat = Heartbeat(tmp_path / "k", loader=lambda path: (Client(), {"workspaceId": W1}))
     beat.tool_used("delete_memory", {"deleted_ids": ["rec_1"]})
-    assert beat._events[0]["records"] == ["rec_1"]
-    assert beat.beat() is False and len(beat._events) == 1 and not beat.rejected
+    assert beat.beat() is False and beat.outbox.waiting() and not beat.rejected
     Failure.status = 401
-    assert beat.beat() is False and len(beat._events) == 1 and beat.rejected
+    assert beat.beat() is False and beat.outbox.waiting() and beat.rejected
     Failure.status = 400
-    assert beat.beat() is False and beat._events == []
+    assert beat.beat() is False and not beat.outbox.waiting()
     Failure.status = None
     assert beat.beat() is True and not beat.rejected
+
+
+def test_actions_are_reported_even_when_the_agent_closes_at_once(tmp_path: Path):
+    """The owner's empty Activity: the agent closed before the report went out."""
+    from atmem.governance.heartbeat import Heartbeat
+
+    sent = []
+
+    class Client:
+        def request(self, path, *, method, body):
+            sent.extend(body.get("events", []))
+
+    loader = lambda path: (Client(), {"workspaceId": W1})
+    quick = Heartbeat(tmp_path / "k", loader=loader).start()
+    quick.tool_used("add_memory", {"results": [{"id": "rec_1", "memory": "blue"}]})
+    quick.stop()
+    assert [event["records"] for event in sent] == [["rec_1"]]
+    killed = Heartbeat(tmp_path / "k", loader=loader)
+    killed.tool_used("search_memory", {"results": [{"id": "rec_1", "memory": "blue"}]})
+    assert "blue" not in "".join(path.read_text() for path in killed.outbox.folder.iterdir())
+    restarted = Heartbeat(tmp_path / "k", loader=loader)
+    assert restarted.beat() and [event["action"] for event in sent] == ["saved", "searched"]
+    assert restarted.beat() and len(sent) == 2 and list(restarted.outbox.folder.iterdir()) == []
 
 
 def test_a_bad_memory_is_blocked_and_restored_from_its_id_alone(tmp_path: Path):

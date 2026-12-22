@@ -12,15 +12,19 @@ credential is configured or when ATMEM_NO_HEARTBEAT=1.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
+import uuid
 from pathlib import Path
 import threading
 from typing import Callable
 
 INTERVAL_SECONDS = 60.0
-ACTIVITY_DELAY_SECONDS = 5.0
+ACTIVITY_DELAY_SECONDS = 0.3
+CLAIM_SECONDS = 120.0
+MAX_EVENT_AGE_SECONDS = 6 * 86400
 SAVED_TOOLS = frozenset({"add_memory", "memory_remember"})
 SEARCHED_TOOLS = frozenset({"search_memory", "memory_recall", "memory_recall_block", "memory_context_pack",
                             "get_profile", "list_memories"})
@@ -67,6 +71,68 @@ def enabled() -> bool:
     return os.environ.get("ATMEM_NO_HEARTBEAT", "").strip().lower() not in {"1", "true", "yes", "on"}
 
 
+class Outbox:
+    """Memory actions not yet reported, one small private file each.
+
+    An agent often closes seconds after it saves something. Keeping each action on disk until
+    atmem.ai confirms it means the next start of this agent sends whatever was left.
+    Files hold what an event holds: never memory text or search words.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+
+    def add(self, event: dict) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        name = f"{time.time_ns():020d}-{uuid.uuid4().hex[:8]}"
+        draft = self.folder / (name + ".tmp")
+        descriptor = os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(event, stream)
+        os.replace(draft, self.folder / (name + ".json"))
+        for old in sorted(self.folder.glob("*.json"))[:-MAX_QUEUE]:
+            old.unlink(missing_ok=True)
+
+    def take(self) -> list[tuple[Path, dict]]:
+        """Claim waiting actions, so two sessions of one agent never report the same one."""
+        now, taken = time.time(), []
+        for path in sorted(self.folder.glob("*.sending")):
+            try:
+                if now - path.stat().st_mtime > CLAIM_SECONDS:  # Its session ended mid-send.
+                    os.replace(path, path.with_suffix(".json"))
+            except OSError:
+                pass
+        for path in sorted(self.folder.glob("*.json"))[:MAX_EVENTS_PER_REPORT]:
+            claimed = path.with_suffix(".sending")
+            try:
+                os.utime(path)
+                os.replace(path, claimed)
+                event = json.loads(claimed.read_text(encoding="utf-8"))
+            except OSError:
+                continue
+            except ValueError:
+                claimed.unlink(missing_ok=True)
+                continue
+            if now - event.get("at", 0) / 1000 > MAX_EVENT_AGE_SECONDS:
+                claimed.unlink(missing_ok=True)
+                continue
+            taken.append((claimed, event))
+        return taken
+
+    def done(self, taken: list[tuple[Path, dict]], *, keep: bool) -> None:
+        for path, _ in taken:
+            try:
+                if keep:
+                    os.replace(path, path.with_suffix(".json"))
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def waiting(self) -> bool:
+        return next(self.folder.glob("*.json"), None) is not None
+
+
 class Heartbeat:
     def __init__(self, credential: Path, *, interval: float = INTERVAL_SECONDS,
                  loader: Callable | None = None) -> None:
@@ -75,8 +141,8 @@ class Heartbeat:
         self._loader = loader
         self._stop = threading.Event()
         self._news = threading.Event()
-        self._lock = threading.Lock()
-        self._events: list[dict] = []
+        self._sending = threading.Lock()
+        self.outbox = Outbox(credential.parent / "activity-outbox")
         self._thread: threading.Thread | None = None
         self.sent = 0
         self.rejected = False
@@ -92,24 +158,15 @@ class Heartbeat:
                  "records": record_ids(outcome)[:MAX_RECORDS_PER_EVENT]}
         if action in {"searched", "chats_searched"}:
             event["results"] = min(result_count(outcome), 10000)
-        with self._lock:
-            self._events.append(event)
-            del self._events[:-MAX_QUEUE]
+        self.outbox.add(event)
         self._news.set()
-
-    def _take(self) -> list[dict]:
-        with self._lock:
-            taken, self._events = self._events[:MAX_EVENTS_PER_REPORT], self._events[MAX_EVENTS_PER_REPORT:]
-        if self._events:
-            self._news.set()
-        return taken
-
-    def _restore(self, taken: list[dict]) -> None:
-        with self._lock:
-            self._events = (taken + self._events)[-MAX_QUEUE:]
 
     def beat(self) -> bool:
         """Send one heartbeat. Returns False on any failure; never raises."""
+        with self._sending:
+            return self._beat()
+
+    def _beat(self) -> bool:
         try:
             loader = self._loader
             if loader is None:
@@ -120,18 +177,24 @@ class Heartbeat:
                 return False
         except BaseException:  # best effort: a dashboard signal must never affect memory
             return False
-        activity = self._take()
-        body = {"status": "ok", **({"events": activity} if activity else {})}
+        try:
+            taken = self.outbox.take()
+        except OSError:
+            taken = []
+        body = {"status": "ok", **({"events": [event for _, event in taken]} if taken else {})}
         try:
             client.request("/v1/workspaces/" + workspace + "/heartbeat", method="POST", body=body)
         except BaseException as error:
             status = getattr(error, "status", None)
-            if status != 400:  # A report the server calls malformed would block every later one.
-                self._restore(activity)
+            # A report the server calls malformed would block every later one, so it is dropped.
+            self.outbox.done(taken, keep=status != 400)
             self.rejected = status in {401, 403}
             return False
+        self.outbox.done(taken, keep=False)
         self.rejected = False
         self.sent += 1
+        if self.outbox.waiting():
+            self._news.set()
         return True
 
     def _run(self) -> None:
@@ -148,8 +211,16 @@ class Heartbeat:
         return self
 
     def stop(self) -> None:
+        """Stop, sending what is left if there is time; the rest waits for the next start."""
         self._stop.set()
         self._news.set()
+        try:
+            if self.outbox.waiting() or self._sending.locked():
+                last = threading.Thread(target=self.beat, name="atmem-heartbeat-last", daemon=True)
+                last.start()
+                last.join(4.0)
+        except OSError:
+            pass
 
 
 def start_for_mcp(guard, *, interval: float = INTERVAL_SECONDS, loader: Callable | None = None) -> Heartbeat | None:
