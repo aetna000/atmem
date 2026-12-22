@@ -41,6 +41,23 @@ def paths(env: dict[str, str]) -> dict[str, Path]:
             "governance_legacy": root / "governance" / "connection.json"}
 
 
+def stores(env: dict[str, str]) -> list[dict[str, str]]:
+    """The environment to read each memory file with: the personal one, then one per atmem.ai workspace.
+
+    An explicit ``ATMEM_DB`` names the only file to read. With no file yet, the default location is returned.
+    """
+    if env.get("ATMEM_DB"):
+        return [env]
+    from atmem.show import main_home
+
+    base = main_home(paths(env)["root"])
+    main = {**env, "ATMEM_HOME": str(base)}
+    default = paths(main)["db"]
+    found = [default] if default.is_file() else []
+    found += [path for path in sorted((base / "memory").glob("*/memories.db")) if path.is_file()]
+    return [{**main, "ATMEM_DB": str(path)} for path in found] or [main]
+
+
 def receipts_db(database: Path) -> Path:
     """Where the receipt journal for ``database`` lives (see ``receipts.journal.sqlite_directory``)."""
     import hashlib
@@ -193,6 +210,41 @@ def semantic(vectors: Path, subjects: list[str], active_counts: dict[str, int],
 
 
 def summary(home: Path, env: dict[str, str]) -> dict[str, Any]:
+    """Every memory file on this computer as one summary."""
+    parts = [_summary(home, each) for each in stores(env)]
+    out = parts[0]
+    if len(parts) == 1 or not out["present"]:
+        return out
+    files = [part["store"] for part in parts]
+    store = out["store"]
+    records: dict[str, int] = {}
+    for item in files:
+        for status, count in item["records"].items():
+            records[status] = records.get(status, 0) + count
+    secured = sum(bool(item["encrypted"]) for item in files)
+    store.update(
+        files=len(files), encrypted_files=secured, encrypted=secured == len(files), records=records,
+        bytes=sum(item["bytes"] for item in files), subjects=sum(item["subjects"] for item in files),
+        label="observed" if all(item["label"] == "observed" for item in files) else "unknown",
+        last_write=max((item["last_write"] for item in files if item["last_write"]), default=None))
+    out["receipts"].update(journal=any(part["receipts"]["journal"] for part in parts),
+                           bytes=sum(part["receipts"]["bytes"] for part in parts))
+    out["problems"] = list(dict.fromkeys(problem for part in parts for problem in part["problems"]))
+    modes = {part["retrieval"] for part in parts}
+    out["retrieval"] = modes.pop() if len(modes) == 1 else "mixed (" + ", ".join(sorted(modes)) + ")"
+    known = [(index, part["semantic"]) for index, part in enumerate(parts) if part["semantic"]]
+    out["semantic"] = {
+        "index": any(value["index"] for _, value in known),
+        # Workspaces use the same subject names, so each file's subjects are kept apart.
+        "subjects": {f"{index}:{name}": state for index, value in known for name, state in value["subjects"].items()},
+        "configured_models": sorted({model for _, value in known for model in value["configured_models"]}),
+        "retrieval": out["retrieval"],
+        "configured_but_inactive": any(value.get("configured_but_inactive") for _, value in known),
+    } if known else None
+    return out
+
+
+def _summary(home: Path, env: dict[str, str]) -> dict[str, Any]:
     p = paths(env)
     out: dict[str, Any] = {"present": p["root"].is_dir() or p["db"].is_file(), "home": home_label(p["root"], home),
                            "label": "unknown", "store": None, "retrieval": None, "semantic": None,

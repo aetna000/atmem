@@ -48,8 +48,8 @@ def build(*, home: Path, platform: str, env: dict[str, str], projects: list[Path
     }
     if atmem["present"] and atmem.get("store"):
         report["stores"].insert(0, {"provider": "AtMem", "where": atmem["home"], "kind": "memory", "location": "local",
-                                    "label": atmem["store"]["label"], "files": int(atmem["store"]["exists"]),
-                                    "bytes": atmem["store"]["bytes"], "sqlite": int(atmem["store"]["exists"]),
+                                    "label": atmem["store"]["label"], "files": atmem["store"].get("files", int(atmem["store"]["exists"])),
+                                    "bytes": atmem["store"]["bytes"], "sqlite": atmem["store"].get("files", int(atmem["store"]["exists"])),
                                     "records": sum(atmem["store"]["records"].values()) if atmem["store"]["records"]
                                     else None})
     # ---------------------------------------------------------- providers
@@ -92,12 +92,10 @@ def build(*, home: Path, platform: str, env: dict[str, str], projects: list[Path
     if usage_days:
         from . import usage
 
-        active = None
-        if atmem["present"]:
-            active = _active_ids(env)
         report["usage"] = {
             "days": usage_days,
-            "receipts": _drop(usage.receipts(env, usage_days, active)) if atmem["present"] else None,
+            "receipts": _drop(usage.all_receipts([usage.receipts(each, usage_days, _active_ids(each))
+                                                   for each in atmem_home.stores(env)])) if atmem["present"] else None,
             "recalls": usage.recall_events(env, usage_days) if atmem["present"] else None,
             "tool_calls": usage.tool_calls(found["agents"], found["connections"], inventory.raw_names, env, usage_days,
                                            (atmem.get("history") or {}).get("enabled_hosts", []),

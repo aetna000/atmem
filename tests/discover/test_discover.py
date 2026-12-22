@@ -440,3 +440,42 @@ def test_claude_plugin_mcp_servers_are_found(tmp_path, monkeypatch, run, offline
     assert by_provider["AtMem"]["file"] == "Claude Code plugin atmem"
     assert by_provider["AtMem"]["location"] == "local"
     assert by_provider["Supermemory"]["location"] == "leaves this machine"
+
+
+def test_atmem_ai_workspace_memory_is_found(tmp_path, monkeypatch, run, offline):
+    """atmem.ai setup keeps each workspace in its own encrypted file; none may be reported as missing."""
+    from atmem import Memory
+
+    home = tmp_path / "home"
+    root = home / ".atmem"
+    for name, value in (("HOME", home), ("USERPROFILE", home), ("ATMEM_HOME", root)):
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.delenv("ATMEM_DB", raising=False)
+    monkeypatch.setenv("ATMEM_EMBEDDER", "hashing")
+    monkeypatch.chdir(tmp_path)
+
+    def save(path, *texts):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        memory = Memory(str(path), encrypted=True)
+        for text in texts:
+            memory.add(text, user_id="project:shared")
+        memory.close()
+
+    save(root / "memory" / ("a" * 32) / "memories.db", "My favourite colour is blue", "My dog is called Rex")
+    code, out, _ = run("--json", "--health", "--usage")
+    one = json.loads(out)
+    assert code == 0 and one["atmem"]["memory_count"] == 2 and one["atmem"]["store"]["encrypted"]
+    assert one["health"]["atmem"]["active"] == 2 and not one["atmem"]["problems"]
+
+    save(root / "memory" / ("b" * 32) / "memories.db", "My favourite colour is blue")
+    save(root / "memory" / "memories.db", "My cat is called Tom")
+    code, out, _ = run("--json", "--health", "--usage")
+    all_of_them = json.loads(out)
+    assert all_of_them["atmem"]["memory_count"] == 4 and all_of_them["atmem"]["store"]["files"] == 3
+    assert all_of_them["health"]["atmem"]["active"] == 4
+    assert all_of_them["health"]["atmem"]["exact_duplicates"] == 0  # separate workspaces are not duplicates
+    assert "4 memories in 3 memory files" in run()[1]
+
+    # From inside one agent's own home the same memory is found.
+    monkeypatch.setenv("ATMEM_HOME", str(root / "agents" / ("a" * 32) / ("agent-" + "c" * 24)))
+    assert json.loads(run("--json")[1])["atmem"]["memory_count"] == 4
