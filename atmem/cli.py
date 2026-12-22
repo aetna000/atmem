@@ -423,7 +423,13 @@ def _run_incident(args) -> int:
     from atmem.receipts import cloud
     from atmem.receipts.journal import Journal
 
-    db = args.db or DEFAULT_MCP_DB
+    db, subject = args.db, args.subject
+    if db is None and subject is None and (getattr(args, "record", None) or getattr(args, "incident_id", None)):
+        # Setup keeps one memory file per workspace; find the right one from the ID.
+        from atmem.show import locate
+
+        db, subject = locate(getattr(args, "record", None), incident=getattr(args, "incident_id", None)) or (None, None)
+    db, args.subject = db or DEFAULT_MCP_DB, subject or "default"
     if str(db).startswith(("postgresql://", "postgres://")):
         print("atmem incident supports local SQLite memory in this release.", file=sys.stderr)
         return 2
@@ -2179,7 +2185,7 @@ or input errors.""",
     incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")
     incident_release.add_argument("incident_id")
     for sub in (incident_open, incident_release):
-        sub.add_argument("--subject", default="default", help="Memory scope (default: default)")
+        sub.add_argument("--subject", help="Memory scope (default: found from the ID, otherwise default)")
         sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB or AtMem Home)")
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)

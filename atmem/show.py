@@ -18,6 +18,31 @@ def databases(home: Path | None = None) -> list[Path]:
     return [path for path in found if path.is_file()]
 
 
+def locate(record: str | None = None, *, incident: str | None = None) -> tuple[str, str] | None:
+    """The memory file and scope that hold a record, or an incident's holds. None when neither is here."""
+    from atmem.memory import Memory
+
+    queries = ([("SELECT subject_id FROM records WHERE id=?", record)] if record else
+               [("SELECT subject FROM receipt_trace_holds WHERE trace=?", incident),
+                ("SELECT subject FROM incident_freezes WHERE incident=?", incident)])
+    for path in databases():
+        try:
+            memory = Memory(str(path), auto_vectors=False)
+        except (OSError, RuntimeError, ValueError, sqlite3.Error):
+            continue
+        try:
+            for sql, value in queries:
+                try:
+                    row = memory.store._conn.execute(sql, (value,)).fetchone()
+                except sqlite3.OperationalError:  # That table is created by the first incident.
+                    continue
+                if row is not None:
+                    return str(path), row[0]
+        finally:
+            memory.close()
+    return None
+
+
 def _clock(value) -> str:
     if isinstance(value, (int, float)):
         return datetime.fromtimestamp(value / 1000).strftime("%d %b %Y %H:%M")
@@ -86,8 +111,10 @@ def find(record: str, *, database: str | None = None) -> dict:
                 events = _people(journal, subject, record)
             finally:
                 journal.db.close()
+            blocked = memory.store._conn.execute(
+                "SELECT 1 FROM retrieval_exclusions WHERE subject_id=? AND record_id=?", (subject, record)).fetchone() is not None
             workspace = path.parent.name if len(path.parent.name) == 32 else None
-            return {"kind": "memory", "id": record, "text": value.get("content"), "status": value.get("status"),
+            return {"kind": "memory", "id": record, "text": value.get("content"), "status": value.get("status"), "blocked": blocked,
                     "saved_at": value.get("created_at"), "scope": subject, "workspace_id": workspace,
                     "database": str(path), "events": events}
         finally:
@@ -101,7 +128,7 @@ def render(value: dict) -> str:
         return "\n".join(["Past chat " + value["id"], *(f"  {turn.get('ts', '')}  {turn.get('role') or turn.get('kind', '')}: {turn.get('content', '')}" for turn in turns)])
     text = value["text"] or "(the text was deleted)"
     lines = [f"Memory {value['id']}", "", f"  {text}", "",
-             f"  Status:     {'in use' if value['status'] == 'active' else value['status']}",
+             f"  Status:     {'blocked: agents no longer get it' if value['blocked'] else 'in use' if value['status'] == 'active' else value['status']}",
              f"  Saved:      {_clock(value['saved_at'])}"]
     if value["workspace_id"]:
         lines.append(f"  Workspace:  {value['workspace_id']}")
@@ -113,7 +140,11 @@ def render(value: dict) -> str:
     else:
         lines.append("  No record of this on this computer.")
     if value["text"]:
-        lines += ["", f"Wrong or unwanted? Tell your agent: \"Delete memory {value['id']}\"."]
+        lines += ["", "If this memory is wrong or malicious"]
+        if not value["blocked"]:
+            lines += [f"  See how far it spread:  atmem incident open --record {value['id']}",
+                      f"  Block it everywhere:    atmem incident open --record {value['id']} --contain"]
+        lines.append(f"  Delete it for good:     tell your agent \"Delete memory {value['id']}\"")
     return "\n".join(lines)
 
 

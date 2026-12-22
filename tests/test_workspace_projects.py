@@ -140,3 +140,33 @@ def test_reports_retry_after_an_outage_but_never_jam(tmp_path: Path):
     assert beat.beat() is False and beat._events == []
     Failure.status = None
     assert beat.beat() is True and not beat.rejected
+
+
+def test_a_bad_memory_is_blocked_and_restored_from_its_id_alone(tmp_path: Path):
+    import os
+    import subprocess
+    import sys
+
+    base = tmp_path / ".atmem"
+    path = base / "memory" / W1 / "memories.db"
+    path.parent.mkdir(parents=True)
+    env = {k: v for k, v in os.environ.items() if k not in {"ATMEM_DB"}} | {"ATMEM_HOME": str(base), "ATMEM_EMBEDDER": "hashing"}
+    memory = Memory(str(path))
+    record = json.loads(call(MCPServer(memory, default_subject="project:shared"), "add_memory",
+                             content="The invoice payment account is 99887766")["content"][0]["text"])["results"][0]["id"]
+
+    def found():
+        fresh = Memory(str(path))
+        try:
+            return [row["id"] for row in fresh.search("invoice account", user_id="project:shared")["results"]]
+        finally:
+            fresh.close()
+
+    memory.close()
+    run = lambda *args: subprocess.run([sys.executable, "-m", "atmem.cli", *args], env=env, capture_output=True, text=True, timeout=60)
+    assert found() == [record]
+    blocked = run("incident", "open", "--record", record, "--contain", "--json")
+    assert blocked.returncode == 0, blocked.stderr
+    assert found() == [] and "blocked" in run("show", record).stdout
+    released = run("incident", "release", json.loads(blocked.stdout)["containment"]["trace_id"])
+    assert released.returncode == 0 and "Released 1" in released.stdout and found() == [record]
