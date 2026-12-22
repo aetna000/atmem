@@ -2,12 +2,12 @@
 
 This npm package is the host bridge for AtMem. It is not a standalone memory engine and should not be installed directly.
 
-AtMem 2.9.1b4 pairs with bridge 2.9.1-beta.4.
+AtMem 2.9.1b5 pairs with bridge 2.9.1-beta.5.
 
 Use the Python-owned installer:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1b4
+python -m pip install --upgrade atmem==2.9.1b5
 atmem openclaw install
 ```
 

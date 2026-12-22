@@ -1730,6 +1730,18 @@ or input errors.""",
     export_parser = subparsers.add_parser("export", help="Export your memories as JSON")
     export_parser.add_argument("--workspace", help="One workspace ID (default: all)")
     export_parser.add_argument("--out", help="Write to this new file instead of the screen")
+    serve_parser = subparsers.add_parser("serve", help="Share this computer's memory with agents on other computers of your network")
+    serve_parser.add_argument("action", nargs="?", choices=("start", "invite", "agents", "revoke"), default="start")
+    serve_parser.add_argument("name", nargs="?", help="The agent to invite or revoke, such as claude-laptop")
+    serve_parser.add_argument("--workspace", help="The workspace to share (default: the only one on this computer)")
+    serve_parser.add_argument("--port", type=int, default=8770)
+    serve_parser.add_argument("--bind", default="0.0.0.0", help="Listen on this address only")
+    serve_parser.add_argument("--address", help="This computer's address or name as other computers see it")
+    join_parser = subparsers.add_parser("join", help="Use the memory of another computer that runs atmem serve")
+    join_parser.add_argument("code", help="The code from atmem serve invite")
+    join_parser.add_argument("--agent", default="claude")
+    join_parser.add_argument("--host-config", help="The agent's MCP settings file")
+    join_parser.add_argument("--project", help="Use it in this project folder only")
     api_parser = subparsers.add_parser("api", help="Let programs on this computer read, add, edit, delete and export memories")
     api_parser.add_argument("--port", type=int, default=8769)
 
@@ -1897,6 +1909,7 @@ or input errors.""",
         default=DEFAULT_MCP_DB,
         help=f"SQLite path (default: $ATMEM_DB or {DEFAULT_MCP_DB})",
     )
+    mcp_parser.add_argument("--remote", help="Use the memory computer this agent joined (written by atmem join)")
     mcp_parser.add_argument(
         "--subject",
         default="default",
@@ -2216,6 +2229,14 @@ or input errors.""",
         try:
             raise SystemExit(run_local(args))
         except (NotFound, OSError, RuntimeError, ValueError) as error:
+            print(f"atmem {args.command}: {error}", file=sys.stderr)
+            raise SystemExit(1) from None
+    if args.command in {"serve", "join"}:
+        from atmem.network import run as run_network
+
+        try:
+            raise SystemExit(run_network(args))
+        except (OSError, RuntimeError, ValueError) as error:
             print(f"atmem {args.command}: {error}", file=sys.stderr)
             raise SystemExit(1) from None
     if args.command == "show":
@@ -2564,6 +2585,18 @@ or input errors.""",
     if args.command == "mcp":
         from atmem.mcp import MCPServer
 
+        if args.remote:
+            from atmem.governance.heartbeat import start_for_mcp
+            from atmem.network import RemoteMCPServer, load_link
+
+            remote = RemoteMCPServer(load_link(args.remote))
+            remote.activity = start_for_mcp(remote.governance_guard)
+            try:
+                remote.serve()
+            finally:
+                if remote.activity is not None:
+                    remote.activity.stop()
+            return
         memory = Memory(args.db, retain_query_text=args.retain_query_text)
         server = MCPServer(
             memory,

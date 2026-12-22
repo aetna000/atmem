@@ -159,7 +159,7 @@ def run(args) -> int:
     try:
         value = find(args.record, database=args.db)
     except LookupError as error:
-        print(f"{args.record} is {error}. Run this on the computer where the agent saved it." if str(error).startswith("not on")
+        print(f"{args.record} is {error}. Run this on the computer that holds the memory: where the agent saved it, or where atmem serve runs." if str(error).startswith("not on")
               else f"{args.record}: {error}", file=sys.stderr)
         return 1
     print(json.dumps(value, indent=2, ensure_ascii=False, default=str) if args.json else render(value))

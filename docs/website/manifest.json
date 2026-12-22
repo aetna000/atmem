@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.1b4",
+  "version": "2.9.1b5",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -12,9 +12,9 @@
   },
   "pages": [
     {
-      "slug": "releases/2.9.1b4",
-      "title": "AtMem 2.9.1b4 \u2014 Your agent uses memory without being told",
-      "source": "docs/releases/v2.9.1b4.md"
+      "slug": "releases/2.9.1b5",
+      "title": "AtMem 2.9.1b5 \u2014 Your agent uses memory without being told",
+      "source": "docs/releases/v2.9.1b5.md"
     },
     {
       "slug": "releases/2.9.0",
