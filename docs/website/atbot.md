@@ -9,7 +9,7 @@ atmem atbot setup
 atmem atbot --help
 ```
 
-AtBot is an optional add-on: `pip install "atmem[atbot]==2.9.1"` installs atmem-atbot 0.1.3, including source-state
+AtBot is an optional add-on: `pip install "atmem[atbot]==2.9.1b1"` installs atmem-atbot 0.1.3, including source-state
 assessment interfaces. It does not activate a provider or remote egress.
 See the [evidence discovery guide](../evidence-discovery.md).
 Choose the model provider deliberately. A remote provider can receive authorized

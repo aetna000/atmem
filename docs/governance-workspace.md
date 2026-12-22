@@ -8,7 +8,7 @@ web forms. The dashboard offers the same workspace/policy/key management as an
 optional alternative.
 
 ```sh
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.1b1
 atmem setup --token-stdin --agent coder --json
 ```
 

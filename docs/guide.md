@@ -10,7 +10,7 @@ its handoff instructions to your agent. No workspace or policy forms are require
 The web dashboard remains an alternative for management and subscription decisions.
 
 ```sh
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.1b1
 atmem setup --token-stdin --agent my-coding-agent --json
 ```
 
@@ -33,15 +33,15 @@ scopes, injects, corrects and deletes memory.
 
 ## Start here
 
-These commands install **2.9.1**. Read the
-[release note](releases/v2.9.1.md) for compatibility and opt-ins.
+These commands install **2.9.1b1**. Read the
+[release note](releases/v2.9.1b1.md) for compatibility and opt-ins.
 Installation does not automatically enable the new RAG/feedback services or
 qualify a learning policy.
 
 ### 1. Install AtMem and choose memory intelligence
 
 ```bash
-python -m pip install --upgrade 'atmem[atbot]==2.9.1'
+python -m pip install --upgrade 'atmem[atbot]==2.9.1b1'
 atmem atbot setup
 atmem atbot doctor
 atmem init
@@ -135,7 +135,7 @@ median of 35 to 62 ms encrypted against 30 to 36 ms plain, and recall 27 to
 54 ms against 23 to 26 ms, well inside the release limits (p50 150 ms,
 p95 400 ms).
 
-For AtFlows telemetry, install `python -m pip install "atmem[atflows]==2.9.1"`
+For AtFlows telemetry, install `python -m pip install "atmem[atflows]==2.9.1b1"`
 and run `atmem init --with-atflows`. Managed startup reuses compatible Bun or
 downloads and verifies a private copy. Connect telemetry clients explicitly.
 [AtFlows setup](website/atflows.md)
@@ -172,7 +172,7 @@ package yourself.
 Already using AtMem with OpenClaw? Upgrade in place:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.1b1
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -185,7 +185,7 @@ For Pydantic AI, LangGraph, or another non-OpenClaw integration, finish an
 upgrade by restarting a background dashboard directly:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.1b1
 atmem dashboard daemon restart
 ```
 
@@ -195,7 +195,7 @@ selected by `python`, rather than an unrelated `pip` executable on `PATH`.
 #### Pydantic AI — native capability
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]==2.9.1'
+python -m pip install 'atmem[pydantic-ai]==2.9.1b1'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -220,7 +220,7 @@ agent = Agent("openai:gpt-5-mini", capabilities=[memory])
 #### LangChain/LangGraph — native middleware
 
 ```bash
-python -m pip install 'atmem[langgraph]==2.9.1'
+python -m pip install 'atmem[langgraph]==2.9.1b1'
 atmem control shadow --host generic --memory-db ~/.atmem/memories.db
 ```
 
@@ -348,15 +348,15 @@ AtMem also ships provider-side adapters, each as an independent optional extra:
 
 ```bash
 # Mem0 chooses context; AtMem verifies and records delivery
-python -m pip install 'atmem[mem0]==2.9.1'
+python -m pip install 'atmem[mem0]==2.9.1b1'
 atmem provider init mem0-local --kind mem0 --mode oss --port 8788
 
 # Or use an application-owned LangGraph / Pydantic AI factory
-python -m pip install 'atmem[langgraph-provider]==2.9.1'
+python -m pip install 'atmem[langgraph-provider]==2.9.1b1'
 atmem provider init graph-context --kind langgraph \
   --factory myapp.memory_graph:build_graph --port 8789
 
-python -m pip install 'atmem[pydantic-provider]==2.9.1'
+python -m pip install 'atmem[pydantic-provider]==2.9.1b1'
 atmem provider init ai-context --kind pydantic-ai \
   --factory myapp.memory_agent:build_agent --port 8790
 ```
@@ -380,7 +380,7 @@ and restores it exactly.
 ## Installation details
 
 ```bash
-python -m pip install atmem==2.9.1
+python -m pip install atmem==2.9.1b1
 atmem --version
 ```
 
@@ -417,7 +417,7 @@ paraphrase matching. The sentence-transformers extra adds alternative local
 models:
 
 ```bash
-python -m pip install 'atmem[semantic]==2.9.1'
+python -m pip install 'atmem[semantic]==2.9.1b1'
 ```
 
 For repository development, install both workspace packages:
@@ -605,7 +605,7 @@ atmem control restore
 Existing 2.1 installations upgrade without starting a new migration:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.1b1
 atmem openclaw upgrade
 atmem control verify
 ```
@@ -828,7 +828,7 @@ AtMem and its separately packaged AtBot companion share this repository. They
 remain separate processes and communicate only through the loopback companion
 protocol; neither package imports the other's runtime code.
 
-The `atbot` extra (`atmem[atbot]==2.9.1`) installs `atmem-atbot==0.1.3`; `atmem atbot setup` also installs it on demand. Model setup is optional.
+The `atbot` extra (`atmem[atbot]==2.9.1b1`) installs `atmem-atbot==0.1.3`; `atmem atbot setup` also installs it on demand. Model setup is optional.
 
 ```bash
 atmem atbot setup       # interactive local, hosted API, custom, or skip choice
@@ -860,12 +860,12 @@ npm run smoke
 
 ## This release
 
-AtMem **2.9.1** pairs with OpenClaw bridge **2.9.1**, the optional AtBot companion **0.1.3**
+AtMem **2.9.1b1** pairs with OpenClaw bridge **2.9.1b1**, the optional AtBot companion **0.1.3**
 and optional AtFlows **0.1.8**. Context Receipts are on by default. Run
 `atmem receipts timeline --since 2h` to see recent activity or
 `atmem trace RECORD_ID` to investigate a memory. A receipt shows exposure.
 Whether the model relied on that memory is a separate question.
-[Context Receipts guide](website/context-receipts.md) · [2.9.1 release notes](releases/v2.9.1.md)
+[Context Receipts guide](website/context-receipts.md) · [2.9.1b1 release notes](releases/v2.9.1b1.md)
 
 Out of the box, AtMem 2.9 ranks the right past session first for **90.5%** of
 470 LongMemEval questions; Mem0 OSS reaches 86.7% with the same embedding model
