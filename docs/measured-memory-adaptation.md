@@ -15,14 +15,10 @@ Use Python 3.10 to 3.15 in a separate environment:
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install 'atmem[code]==2.9.1'
+python -m pip install 'atmem[code]==2.9.2'
 python -m pip check
 atmem-memory-study --help
 ```
-
-On Python 3.15, install `atmem==2.9.1` without the `code` extra. The extra pins an
-SQLCipher version that has no Python 3.15 build, and the default install already
-includes encryption.
 
 `--help`, `report` and `inspect` never call a model. The release source also has a
 [contract example](../examples/memory_adaptation_contract.py) that runs without a

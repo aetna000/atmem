@@ -1,6 +1,10 @@
 # Releases
 
-## 2.9.1, current release
+## 2.9.2, current release
+
+AtMem 2.9.2 installs with every extra on Python 3.15 and has clearer documentation. It includes everything in 2.9.1. [AtMem 2.9.2 release notes](../releases/v2.9.2.md)
+
+## 2.9.1
 
 AtMem 2.9.1 gives Claude Code, Codex, GitHub Copilot and Antigravity your current memory with each message, so an open chat knows what you changed in another one. `atmem setup` connects more agents with one command, a Windows installer works without an administrator, Python or PowerShell, and you can see, correct or forget any memory by its ID. Workspace memory is encrypted. [AtMem 2.9.1 release notes](../releases/v2.9.1.md)
 
