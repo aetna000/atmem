@@ -162,7 +162,7 @@ def installed() -> list[dict[str, str]]:
 def connect(*, agent: str, host_config: str | None = None, project: str | None = None, workspace: str | None = None,
             add_workspace: bool = False, lookup: bool = True) -> dict[str, Any]:
     from atmem.governance.host_files import host_kind, host_targets, project_folder, user_targets
-    from atmem.governance.setup import _encrypt, _publish_all, _verify_mcp
+    from atmem.governance.setup import _encrypt, _publish_all, _publish_inside, _verify_mcp
     from atmem.local_api import write_private
     from atmem.private_paths import protect_private_path
     from atmem.prompt_hook import install
@@ -187,6 +187,7 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
     targets = targets or [(base / "mcp" / selected / (home.name + ".json"), ("mcpServers",))]
     target = targets[0][0]
     published = _publish_all(targets, {"atmem": entry}, base / "locks" / "mcp-configuration", label=name, add=add_workspace)
+    published = _publish_inside(published, agent, project, host_config, entry, base / "locks" / "mcp-configuration")
     return {"ready": True, "local": True, "agent_id": agent, "workspace_id": selected, "workspace_name": name,
             "project": str(project_folder(project)) if project else None, "database": str(database),
             "encryption": encryption, "lookup": install(target, base, enabled=lookup), "agent_home": str(home),

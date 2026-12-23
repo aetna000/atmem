@@ -117,18 +117,51 @@ def host_target(agent: str, host_config: str | None, project: str | None) -> tup
     return (host_targets(agent, host_config, project) or [(None, SERVERS)])[0]
 
 
+# Outside a Git repository these agents read a folder's settings only when they are opened in exactly that
+# folder. A second entry in the user's own settings covers the folders inside it and is empty anywhere else.
+ONLY_INSIDE = "ATMEM_ONLY_INSIDE"
+_FOLDER_ONLY = {"claude", "codex", "copilot", "grok"}
+
+
+def out_of_reach(env, cwd: str) -> bool:
+    """True for that second entry, except in the folders inside its folder."""
+    limit = env.get(ONLY_INSIDE)
+    if not limit:
+        return False
+    folder, here = Path(limit).resolve(), Path(cwd).resolve()
+    # In the folder itself, and anywhere in a repository, the folder's own settings already apply.
+    return folder not in here.parents or (folder / ".git").exists()
+
+
+def inside_target(agent: str, folder: Path) -> tuple[str, Path, tuple[str, ...]] | None:
+    """The name and settings file of that second entry, or None when the agent does not need one."""
+    kind = host_kind(agent)
+    if kind not in _FOLDER_ONLY or (folder / ".git").exists():
+        return None
+    slug = re.sub(r"[^a-z0-9]+", "-", folder.name.lower()).strip("-")[:24] or "folder"
+    return (f"atmem-{slug}-{sha256(str(folder).encode()).hexdigest()[:6]}", *user_targets(kind)[0])
+
+
+def reaches_inside(agent: str, folder: Path) -> bool:
+    """Whether the folder's own settings already apply in the folders inside it."""
+    return (folder / ".git").exists() and host_kind(agent) in _FOLDER_ONLY
+
+
 def host_entry(entry: dict, target: Path, container: tuple[str, ...]) -> dict:
     """The same server in the form this app reads."""
     if container == VSCODE:
         return {"type": "stdio", **entry}
     if target.name == "mcp-config.json" or target.parent.name == ".github":
-        return {"type": "local", **entry, "tools": ["*"]}
+        # Copilot otherwise hides tools behind a tool search, and its agent never thinks of memory.
+        return {"type": "local", **entry, "tools": ["*"], "deferTools": "never"}
     return entry
 
 
 def _is_ours(entry, expected) -> bool:
     """An entry an earlier ``atmem setup`` wrote for the same kind of server."""
     if not isinstance(entry, dict) or not isinstance(entry.get("args"), list) or not isinstance(entry.get("env"), dict):
+        return False
+    if ONLY_INSIDE in entry["env"]:
         return False
     wanted = 3 if expected["args"][2:3] == ["mcp"] else 4
     return entry["args"][:wanted] == expected["args"][:wanted] and linked_workspace(entry["env"].get("ATMEM_HOME")) is not None
@@ -139,6 +172,10 @@ def merge_servers(servers: dict, entries: dict, *, label: str | None, add: bool,
     names, replaced = [], []
     slug = re.sub(r"[^a-z0-9]+", "-", (label or "").lower()).strip("-")[:32]
     for name, value in entries.items():
+        if ONLY_INSIDE in (value.get("env") or {}):
+            servers[name] = value
+            names.append(name)
+            continue
         home = (value.get("env") or {}).get("ATMEM_HOME")
         workspace = linked_workspace(home)
         ours = [key for key, entry in servers.items() if workspace and _is_ours(entry, value)]

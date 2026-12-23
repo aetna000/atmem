@@ -10,7 +10,7 @@ Open Command Prompt. PowerShell works too: these commands run no scripts, so its
 scripts is disabled on this system" setting does not matter.
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.1b9/atmem-setup-windows-x64.exe
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.1b10/atmem-setup-windows-x64.exe
 ```
 
 Then run one of these:
@@ -32,7 +32,7 @@ info**, then **Run anyway**, if your company allows it. If `.exe` files are bloc
 plain folder. It runs the Python Software Foundation's signed `python.exe`:
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.1b9/atmem-windows-x64.zip
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.1b10/atmem-windows-x64.zip
 mkdir .atmem-app
 tar.exe -xf atmem-windows-x64.zip -C .atmem-app
 .\.atmem-app\atmem.cmd --version
@@ -42,7 +42,7 @@ With Python 3.10 or newer you can use pip instead:
 
 ```bat
 py -m venv .atmem-app
-.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.1b9
+.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.1b10
 .\.atmem-app\Scripts\python.exe -m atmem.cli --version
 ```
 
@@ -78,5 +78,9 @@ install keeps its memory in `.atmem-app/data`, so copy that first if you want it
 | Antigravity | `agy` | yes |
 | Grok (Grok Build) | `grok` | yes |
 
-For one project, open its folder and add `--project .`. For another agent, `atmem setup` prints
+For one project, open its folder and add `--project .`. Then open the agent in that folder
+or in a folder inside it; it has this memory only there. (Cursor and Antigravity: open the folder
+itself.) Outside a Git repository, setup also adds an entry named `atmem-FOLDER-…` to the agent's
+own settings, which is how the folders inside are covered. Remove that entry if you delete the folder.
+ For another agent, `atmem setup` prints
 what to add. ChatGPT cannot reach your computer; it has [its own memory](https://atmem.ai/account/).

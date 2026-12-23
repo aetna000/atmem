@@ -103,6 +103,19 @@ def _publish_all(targets: list, entries: dict, lock_root: Path, *, label: str | 
                              container=container,label=label,add=add) for path,container in targets]
     return {**results[0],'also':[item['path'] for item in results[1:]],'changed':any(item['changed'] for item in results)}
 
+def _publish_inside(published: dict, agent: str, project: str | None, host_config: str | None, entry: dict, lock_root: Path) -> dict:
+    """Make a one-folder setup work in the folders inside it too. A problem here never undoes the setup."""
+    from atmem.governance.host_files import ONLY_INSIDE,inside_target,project_folder,reaches_inside
+    if project is None or host_config is not None:return published
+    folder=project_folder(project);second=inside_target(agent,folder)
+    if second is None:return {**published,'inside':reaches_inside(agent,folder)}
+    name,path,container=second
+    try:
+        done=_publish_all([(path,container)],{name:{**entry,'env':{**entry['env'],ONLY_INSIDE:str(folder)}}},lock_root,label=None,add=True)
+    except (OSError,ValueError,RuntimeError) as error:return {**published,'inside':False,'inside_problem':str(error)}
+    return {**published,'inside':True,'inside_server':name,'also':[*published['also'],done['path']] if done['path']!=published['path'] else published['also'],
+            'changed':published['changed'] or done['changed']}
+
 def _verify_mcp(entry: dict, tool: str) -> dict:
     requests=[{'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'atmem-setup-verifier','version':'1'}}},
               {'jsonrpc':'2.0','method':'notifications/initialized'},
@@ -218,6 +231,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
     stage('publish_host_configuration')
     published=_publish_all(targets or [(target,container)],entries,base/'locks'/'mcp-configuration',label=label,add=add_workspace)
+    published=_publish_inside(published,agent,project,host_config,entries['atmem'],base/'locks'/'mcp-configuration')
     kept=None
     if scope=='project:shared':
         # When the workspace's memory is also on atmem.ai, a new computer starts with all of it.
@@ -295,7 +309,11 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
     restart=('Restart '+host) if host!='your agent' else 'Restart your agent'
     if not published.get('path') and result.get('mcp_config'):
         restart='Add the AtMem server from that file to your agent’s MCP settings, then restart it'
+    if result.get('project') and published.get('path'):
+        restart=f"Close {host} and open it in this folder{', or in a folder inside it' if published.get('inside') else ''}: {result['project']}"
     lines+=['',
+            *([f"{host} has this memory only there"+('.' if published.get('inside') else ', not in another folder or a folder inside it.'),
+               'To have it in every folder, run the same command again without --project.',''] if result.get('project') and published.get('path') else []),
             f"Next: {restart}, then tell it something to remember, for example",
             '  "Remember that blue is my favourite colour."',
             'In a new chat, ask "What is my favourite colour?" It should answer from memory.',

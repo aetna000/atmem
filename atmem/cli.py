@@ -2607,6 +2607,11 @@ or input errors.""",
         return
 
     if args.command == "mcp":
+        from atmem.governance.host_files import out_of_reach
+        if out_of_reach(os.environ, os.getcwd()):
+            from atmem.mcp.silent import serve
+            serve()
+            return 0
         from atmem.mcp import MCPServer
 
         if args.remote:

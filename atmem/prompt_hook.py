@@ -172,8 +172,13 @@ def answer(event: dict, *, agent: str, config: Path, home: Path) -> dict:
     if not isinstance(prompt, str) or len(prompt.strip()) < 4 or prompt.lstrip().startswith("/"):
         return {}
     sources = []
-    for entry in _servers(agent, config, str(event.get("cwd") or os.getcwd())).values():
+    from atmem.governance.host_files import out_of_reach
+
+    cwd = str(event.get("cwd") or os.getcwd())
+    for entry in _servers(agent, config, cwd).values():
         source = _ours(entry, home)
+        if source and out_of_reach(entry["env"], cwd):
+            continue
         if source and source not in sources:
             sources.append(source)
     rows: list[dict] = []
