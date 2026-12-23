@@ -482,8 +482,8 @@ def run(args: Any) -> int:
         raise ValueError(f"add the agent's name: atmem serve {args.action} claude-laptop")
     if args.action == "invite":
         code = invite_code(args.name, address=args.address, port=args.port)
-        print(f"On the other computer, run:\n\n  atmem join {code} --agent claude --host-config ~/.claude.json\n\n"
-              "For Codex use: --agent codex\nThe code works once, within one hour. Keep atmem serve running here.")
+        print(f"On the other computer, run:\n\n  atmem join {code} --agent claude\n\n"
+              "Other agents: codex, copilot, cursor, agy, grok or cowork.\nThe code works once, within one hour. Keep atmem serve running here.")
     elif args.action == "revoke":
         agents.revoke(args.name)
         print(f"{args.name} can no longer use this memory. That takes effect at once.")

@@ -17,6 +17,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Stable releases
 
+### [2.9.1b9](v2.9.1b9.md) · 2026-12-23
+
+Install on a company computer: a Windows installer that needs no administrator, Python or PowerShell. `atmem setup` also connects GitHub Copilot, Claude Cowork, Antigravity and Grok.
+
 ### [2.9.1b8](v2.9.1b8.md) · 2026-12-23
 
 Keep a workspace's memory on atmem.ai, if you turn it on, and use it on every computer you connect.

@@ -1,8 +1,8 @@
 # Releases
 
-## Current stable release 2.9.1b8
+## Current stable release 2.9.1b9
 
-AtMem 2.9.1b8 makes the first ten minutes work. Your agent searches its memory before asking you about your preferences or earlier decisions, and saves a lasting preference without being asked. The atmem.ai dashboard shows a connected agent as running instead of "Not reporting". `atmem setup` ends with a short plain summary; `--json` keeps the full result. [AtMem 2.9.1b7 release notes](../releases/v2.9.1b7.md)
+AtMem 2.9.1b9 installs on a company computer: the Windows installer needs no administrator, Python or PowerShell. Your agent searches its memory before asking you about your preferences or earlier decisions, and saves a lasting preference without being asked. The atmem.ai dashboard shows a connected agent as running instead of "Not reporting". `atmem setup` ends with a short plain summary; `--json` keeps the full result. [AtMem 2.9.1b9 release notes](../releases/v2.9.1b9.md)
 
 ## Previous stable release 2.9.0
 

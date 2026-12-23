@@ -11,7 +11,7 @@ workspace's memory on atmem.ai, to:
 1. Update AtMem on each computer, then restart your agents:
 
    ```bash
-   python -m pip install --upgrade atmem==2.9.1b8
+   python -m pip install --upgrade atmem==2.9.1b9
    ```
 
 2. Open <https://atmem.ai/account/#hosted-memory>, choose the workspace and select

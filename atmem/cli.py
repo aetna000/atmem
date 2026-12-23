@@ -599,7 +599,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     setup_parser.add_argument("--token-stdin", action="store_true")
     setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
     setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
-    setup_parser.add_argument("--agent", default="coding-agent", help="Distinct identity for this agent")
+    setup_parser.add_argument("--agent", default="coding-agent", help="claude, cowork, codex, copilot, cursor, agy or grok; or your own name for another agent")
     setup_parser.add_argument("--scope", default="project:shared")
     setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
     setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
