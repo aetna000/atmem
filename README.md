@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="./docs/releases/v2.9.1b10.md"><img alt="Version 2.9.1b10" src="https://img.shields.io/badge/version-2.9.1b10-873B50?style=flat-square&labelColor=172033"/></a>
+  <a href="./docs/releases/v2.9.1b11.md"><img alt="Version 2.9.1b11" src="https://img.shields.io/badge/version-2.9.1b11-873B50?style=flat-square&labelColor=172033"/></a>
   <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=pypi"/></a>
   <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=downloads"/></a>
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-5F6A7C?style=flat-square&labelColor=172033"/>
@@ -128,7 +128,7 @@ No Python, or a company computer without administrator rights? Use the
 [Windows installer or the Mac and Linux script](docs/install.md).
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1b10
+python -m pip install --upgrade atmem==2.9.1b11
 atmem init
 ```
 
@@ -327,7 +327,7 @@ themselves.
 - [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
-- [2.9.1b10 release notes](docs/releases/v2.9.1b10.md)
+- [2.9.1b11 release notes](docs/releases/v2.9.1b11.md)
 - [2.9.0 release notes](docs/releases/v2.9.0.md)
 - [Switch from Mem0](docs/mem0-compatibility.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)

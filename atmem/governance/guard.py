@@ -14,6 +14,7 @@ class GovernanceGuard:
         self.path = path
         self.ttl = ttl_seconds
         self.expires = 0.0
+        self.fetched = 0  # wall clock, ms
         self.policy: dict[str, Any] = {}
         self.binding: dict[str, Any] = {}
 
@@ -26,7 +27,10 @@ class GovernanceGuard:
         return cls(path) if binding.get("enforce") else None
 
     def check(self, scope: str, *, provider: str = "atmem") -> int:
-        if time.monotonic() >= self.expires:
+        # A key renews on atmem.ai while it is used, so the end date saved at sign-in may be out of date.
+        # Once that date has passed, only an answer fetched after it counts.
+        end = self.binding.get("expiresAt")
+        if time.monotonic() >= self.expires or (type(end) is int and self.fetched < end <= int(time.time() * 1000)):
             client, binding = load_connection(self.path)
             if not binding.get("enforce"):
                 raise PermissionError("governance activation changed; restart the MCP server")
@@ -39,9 +43,7 @@ class GovernanceGuard:
                 raise ValueError("invalid governance context budget")
             self.binding, self.policy = binding, policy
             self.expires = time.monotonic() + self.ttl
-        expiry=self.binding.get("expiresAt")
-        if expiry is not None and (type(expiry) is not int or expiry <= int(time.time()*1000)):
-            raise PermissionError("agent key expired; sign in with a new key")
+            self.fetched = int(time.time() * 1000)
         if self.binding["agentId"] not in self.policy["allowedAgentIds"]:
             raise PermissionError("agent is not allowed by governance policy")
         if scope in self.policy["blockedScopes"] or scope not in self.policy["sharedScopes"]:

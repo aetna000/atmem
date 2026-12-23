@@ -19,7 +19,7 @@ AtMem gives your AI agents one shared memory. It does four things:
 
 Your memory store is encrypted from the first run, and `atmem discover` shows
 what all your agents remember, where it is stored and who shares it
-([discover guide](../discover.md)). What is new: [AtMem 2.9.1b10](../releases/v2.9.1b10.md).
+([discover guide](../discover.md)). What is new: [AtMem 2.9.1b11](../releases/v2.9.1b11.md).
 
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs

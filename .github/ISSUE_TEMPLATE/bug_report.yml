@@ -26,7 +26,7 @@ body:
     attributes:
       label: AtMem version
       description: Output of `atmem --version`
-      placeholder: atmem 2.9.1b10
+      placeholder: atmem 2.9.1b11
     validations:
       required: true
   - type: dropdown

@@ -79,6 +79,7 @@ def _policy_cache(guard: Any) -> None:
         if saved["key"] == key and 0 < left <= POLICY_SECONDS:
             guard.policy, guard.binding = saved["policy"], load_connection(guard.path)[1]
             guard.expires = time.monotonic() + left
+            guard.fetched = int((saved["until"] - guard.ttl) * 1000)
     except (OSError, ValueError, KeyError, TypeError):
         pass
     check = guard.check
