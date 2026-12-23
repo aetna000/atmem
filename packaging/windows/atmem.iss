@@ -34,7 +34,7 @@ SolidCompression=yes
 LicenseFile={#Source}\LICENSE.txt
 OutputDir={#Output}
 OutputBaseFilename=atmem-setup-windows-x64
-UninstallDisplayName=AtMem{code:Label}
+UninstallDisplayName=AtMem{code:NameSuffix}
 WizardStyle=modern
 
 [Tasks]
@@ -80,7 +80,7 @@ begin
   else Result := 'AtMem';
 end;
 
-function Label(Param: String): String;
+function NameSuffix(Param: String): String;
 begin
   if Here then Result := ' in ' + GetCurrentDir else Result := '';
 end;
