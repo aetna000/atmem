@@ -9,7 +9,7 @@
 ## Install
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.2
 atmem --version
 atmem openclaw install
 ```
@@ -36,7 +36,7 @@ Upgrade AtMem first, then refresh the existing bridge without creating a new
 migration or changing the current shadow/active mode:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.1
+python -m pip install --upgrade atmem==2.9.2
 atmem openclaw upgrade
 atmem control verify
 atmem atbot doctor

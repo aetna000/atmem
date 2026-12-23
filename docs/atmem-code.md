@@ -9,14 +9,13 @@ without enabling it. No Laya model, embedding model or GPU is required.
 
 ## 1. Install
 
-Use Python 3.10–3.14 in a virtual environment, with Git available on `PATH`.
-Check `git --version` first. On Python 3.15, install `atmem==2.9.1` without
-`[code]`; it already includes the same packages. On macOS or Linux:
+Use Python 3.10 to 3.15 in a virtual environment, with Git available on `PATH`.
+Check `git --version` first. On macOS or Linux:
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade "atmem[code]==2.9.1"
+python -m pip install --upgrade "atmem[code]==2.9.2"
 ```
 
 On Windows PowerShell:
@@ -24,7 +23,7 @@ On Windows PowerShell:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade "atmem[code]==2.9.1"
+python -m pip install --upgrade "atmem[code]==2.9.2"
 ```
 
 This installs AtMem with encrypted storage and the cryptography for portable bundles.

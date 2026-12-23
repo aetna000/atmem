@@ -17,6 +17,11 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
+### [2.9.2](v2.9.2.md) · 2026-12-24
+
+- The `code`, `encrypted` and `chatgpt` extras install on Python 3.15.
+- Clearer documentation, checked against the code.
+
 ### [2.9.1](v2.9.1.md) · 2026-12-23
 
 - Your agents get your current memory with each message, also in chats that are already open: Claude Code, Codex, GitHub Copilot and Antigravity.
