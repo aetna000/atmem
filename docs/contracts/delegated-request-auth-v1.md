@@ -1,6 +1,6 @@
 # Delegated request authentication v1
 
-Status: Normative AtMem 2.2.6b10 transport profile.
+Status: stable, normative transport profile.
 Applies to any compatible local provider, including the provider from our context-provider user study. Request/result
 JSON and Ed25519 response signatures remain unchanged. Loopback is required;
 HMAC supplies caller authentication, not encryption or isolation from another

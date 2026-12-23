@@ -1,28 +1,31 @@
 # Governed multimodal observations
 
-AtMem stores scoped artifact references and derived observations for images,
-audio, video, files and tool artifacts. In the 2.3.4b1 configured full-fidelity
-Black Box profile, available original bytes are copied into protected AtMem
-evidence and its artifact vault. The host reference remains provenance, not
-a recovery dependency. Metadata-only/off capture keeps no original bytes to
-reconstruct. Derived observations and exact evidence are distinct: a caption
-does not replace the image, audio or video. A thumbnail or transcode must name
-its source and copied-byte digest.
+AtMem can remember what is in images, audio, video, files and tool artifacts. It
+stores a reference to the original and the observations made from it, each with a
+scope. With full evidence capture, AtMem also copies the available original bytes
+into its protected evidence and artifact vault, so recovery does not depend on the
+host's copy. The host reference records where the original came from. With capture
+set to metadata only or off, AtMem keeps no original bytes and cannot reconstruct
+them.
 
-Supported locators are secret-free `host`, `openclaw`, `file` and `tool`
-references resolved through a bounded host callback. Credentials, query
-parameters and fragments are rejected. The host is responsible for access
-control, stable exact-byte digests, malware checks, retention and deletion of
-host-held originals.
+A caption is an observation and does not replace the image, audio or video it
+describes. A thumbnail or transcode must name its source and the digest of the
+copied bytes.
 
-Processors receive only authorized bounded bytes. Hosted processing requires
-explicit egress approval; receipts record local/hosted execution, redaction,
-model/provider/revision, prompt/configuration digest and evidence region.
-Observations are model inferences with confidence and provenance, not ground
-truth.
+Supported locators are `host`, `openclaw`, `file` and `tool` references without
+secrets, resolved through a size-limited host callback. Credentials, query
+parameters and fragments are rejected. The host is responsible for access control,
+stable exact-byte digests, malware checks, and the retention and deletion of the
+originals it holds.
 
-Consent and scope are revalidated before storage, indexing, retrieval and
-delivery. Revocation increments the consent generation, tombstones controlled
-observations and indexes, and prevents late processor output from activating.
-Receipts distinguish controlled copies from host originals and from
-backup copies governed by the declared backup-retention policy.
+Processors receive only authorized bytes, up to a size limit. Hosted processing
+sends data off your computer and needs your egress approval. Receipts record
+whether processing was local or hosted, redaction, model, provider, revision,
+prompt and configuration digest, and the evidence region. Observations are model
+inferences, stored with their confidence and source. They can be wrong.
+
+AtMem checks consent and scope again before storage, indexing, retrieval and
+delivery. When consent is revoked, AtMem marks the observations and indexes it
+controls as removed, and ignores processor output that arrives late. Receipts list
+AtMem's copies separately from host originals and from backup copies, which follow
+your backup-retention policy.

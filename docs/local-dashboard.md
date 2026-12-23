@@ -4,8 +4,8 @@ See and control your agents' memory on your own computer. You need no atmem.ai a
 is sent to atmem.ai.
 
 ```bash
-pip install --upgrade --pre atmem
-atmem setup --local --agent claude    # or codex, or cursor
+python -m pip install --upgrade atmem
+atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
 atmem dashboard
 ```
 

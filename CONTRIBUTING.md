@@ -20,7 +20,7 @@ python -m pip install -e '.[dev]'
 python -m pytest -q
 ```
 
-AtMem supports Python 3.10 to 3.13 on macOS, Linux and Windows. Some tests
+AtMem supports Python 3.10 to 3.15 on macOS, Linux and Windows. Some tests
 need optional extras; install them with
 `python -m pip install -e '.[dev,code,encrypted,post-quantum,context-retrieval]'`.
 
@@ -40,8 +40,8 @@ the approach.
 
 ## Ground rules
 
-- Don't add required dependencies. The default install needs only
-  `cryptography`; anything else goes in an optional extra.
+- Don't add required dependencies without asking in an issue first. Most new
+  packages belong in an optional extra.
 - Code must work on macOS, Linux and Windows.
 - Use synthetic data in tests and examples, never real personal data.
 - Never commit keys, tokens or credentials.

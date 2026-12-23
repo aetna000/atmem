@@ -15,7 +15,7 @@ Every AtMem release, newest first, and what each one does for you.
 - **Aug 2026.** Works with any agent, not only OpenClaw.
 - **Aug 2026.** First stable release under the AtMem name.
 
-## Stable releases
+## Releases
 
 ### [2.9.1](v2.9.1.md) · 2026-12-23
 
@@ -177,7 +177,3 @@ Every AtMem release, newest first, and what each one does for you.
 - First stable release under the AtMem name.
 - Memory for your agents, stored on your own machine.
 - A dashboard to search, review and check what your agents remember.
-
-## Pre-releases
-
-Test versions (`b1`, `b2` and so on) led to the stable releases above and added nothing extra. Their notes are in this folder.

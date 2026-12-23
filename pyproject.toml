@@ -14,7 +14,7 @@ authors = [{ name = "Javad Taghia", email = "taghia.javad@gmail.com" }]
 maintainers = [{ name = "Aetna / AtMem", email = "aetna000@gmail.com" }]
 keywords = ["agent-memory", "memory-poisoning", "incident-response", "access-control", "mcp", "multi-agent"]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
@@ -56,10 +56,12 @@ chatgpt = [
   "uvicorn>=0.35,<1",
   "google-cloud-firestore>=2.21,<3",
   "itsdangerous>=2.2,<3",
-  "sqlcipher3==0.6.2",
+  "sqlcipher3==0.6.2; python_version < '3.15'",
+  "sqlcipher3==0.7.0; python_version >= '3.15'",
 ]
 code = [
-  "sqlcipher3==0.6.2",
+  "sqlcipher3==0.6.2; python_version < '3.15'",
+  "sqlcipher3==0.7.0; python_version >= '3.15'",
   "pqcrypto>=1,<2",
 ]
 atflows = [
@@ -89,7 +91,8 @@ context-retrieval = [
 # Kept so `pip install 'atmem[encrypted]'` from older docs still works; the
 # default install already includes these.
 encrypted = [
-  "sqlcipher3==0.6.2",
+  "sqlcipher3==0.6.2; python_version < '3.15'",
+  "sqlcipher3==0.7.0; python_version >= '3.15'",
 ]
 mem0 = [
   "mem0ai>=2.0.20,<3",

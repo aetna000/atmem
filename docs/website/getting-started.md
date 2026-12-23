@@ -1,8 +1,8 @@
 # Your first memory
 
 ## Prerequisites
-Use Python 3.10–3.13 in a virtual environment. This exercise uses sample data,
-does not contact a model, and does not enable agent injection.
+Use Python 3.10 to 3.15 in a virtual environment. This example uses sample data and
+needs no model and no network.
 
 ```bash
 python -m venv .venv
@@ -35,12 +35,11 @@ with TemporaryDirectory() as directory:
 ```
 
 Expected output: `Memory found; another subject cannot retrieve it.`
-This demonstrates embedded memory retrieval, not proof that a model received context.
-`auto_vectors=False` isolates the basic example; normal persistent use can keep
-the default vector sidecar enabled.
+`auto_vectors=False` keeps this example small. Leave it out in your own code to search
+by meaning.
 
 ## Open the dashboard
-For a persistent local installation, outside this disposable example:
+To keep your memory, set up AtMem on this computer:
 
 ```bash
 atmem init
@@ -48,12 +47,17 @@ atmem dashboard
 ```
 
 Keep the Administrator temporary password printed by initialization, sign in and
-change it. The dashboard is local, not the public documentation website.
-See [accounts and evidence](evidence.md).
+change it. The dashboard runs on your computer. See [accounts and evidence](evidence.md).
 
 ## Connect your agent
-Choose [an integration](integrations.md). For OpenClaw or the generic control adapter, start in shadow mode and verify identity, capture and delivery readiness before activation. Optional intelligence
-setup is explained in [AtBot](atbot.md).
+One command connects a coding agent:
+
+```bash
+atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
+```
+
+Restart the agent afterwards. For OpenClaw, frameworks and your own programs, choose
+[an integration](integrations.md).
 
 For a team, the owner issues a setup key in the governance workspace. The trusted setup agent runs `atmem setup` and enters the key at the private prompt. [Governance workspace setup](../governance-workspace.md)
 
@@ -70,5 +74,5 @@ Use the database path and subject from your MCP configuration. Each row identifi
 ## If it fails
 An import error usually means the active Python environment differs from the one
 where you installed AtMem. Check `python -m pip show atmem`.
-An empty result is not permission to broaden scope: inspect subject identity,
-record lifecycle and [retrieval configuration](../retrieval-quality.md).
+If a search finds nothing, check that you used the same database and subject, and see
+[retrieval quality](../retrieval-quality.md).

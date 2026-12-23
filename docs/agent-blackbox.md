@@ -1,31 +1,35 @@
 # Agent Black Box
 
-AtMem Agent Black Box records a tamper-evident flight
-timeline from lifecycle hooks exposed by a runtime adapter. OpenClaw installs
-those hooks automatically; custom runtimes emit the same events through
+AtMem Agent Black Box records a tamper-evident timeline of each agent run, called
+a flight. The events come from lifecycle hooks in a runtime adapter. OpenClaw
+installs those hooks automatically; custom runtimes send the same events through
 `atmem control mcp`.
 
-It answers a narrow operational question:
+It answers one question:
 
 > What did the host observe the agent and its tools doing during this run?
 
 ## Exact evidence and the compatible projection
 
-In 2.3.4b1, configured recording defaults to encrypted full-fidelity capture:
-available prompt, context, model exchange, tool arguments/results and ordered
-multimodal originals are retained in the protected vault. Supported OpenClaw
-capture includes original media bytes. Other adapters have their own coverage;
-do not infer full multimodal capture from delivery support alone.
+Once recording is configured, full encrypted capture is the default. Each flight
+has two parts:
 
-Investigators can view/play retained evidence inside AtMem; Evidence Collectors
-and Administrators can additionally export plaintext. Viewers see only metadata
-and hashes. Data-off capture is explicitly not reconstructable; recorder-off
-captures no new evidence. See [roles and settings](website/evidence.md).
+- **Exact evidence** in an encrypted vault. For OpenClaw this holds the available
+  prompts, context, model exchanges, tool arguments and results, and original
+  media, in order. The Pydantic AI, LangGraph and callback adapters send digests
+  and metadata, so their flights do not hold the exact text or media.
+- **A timeline** of digests and metadata, described in the table below. It keeps
+  the format that existing tools read.
 
-The following table describes the compatible content-minimizing projection,
-not the exact encrypted evidence document.
+Investigators can view and play retained evidence inside AtMem. Evidence
+Collectors and Administrators can also export plaintext. Viewers see only
+metadata and hashes.
 
-Depending on which hooks the runtime emits, a flight can contain:
+You can change what is captured. With Data off, AtMem keeps encrypted metadata and
+marks new runs as not reconstructable. With Recorder off, it captures no new
+evidence. See [roles and settings](website/evidence.md).
+
+Depending on which hooks the runtime sends, the timeline can contain:
 
 | Event | Retained evidence |
 | --- | --- |
@@ -37,13 +41,12 @@ Depending on which hooks the runtime emits, a flight can contain:
 | `model.output` | assistant-visible-text digest, model-output-bundle digest, provider/model, size and token usage |
 | `turn.ended` | message-bundle digest, success/cancel state and reason |
 
-Raw prompts, responses, tool parameters and tool results are not stored in this
-legacy projection. Available exact values are stored separately inside the
-protected evidence boundary when capture is enabled. The timeline is
-appended to the control evidence store and protected by a migration- and
-kind-scoped hash chain.
+The timeline does not store raw prompts, responses, tool parameters or tool
+results. With full capture on, the exact values the adapter supplies are stored
+only in the encrypted vault. The timeline is appended to the control evidence
+store and protected by a hash chain for each migration and evidence kind.
 
-Digests are fingerprints, not encryption or anonymization. Someone who can guess a low-entropy value can hash that guess and compare it, and bounded metadata such as model and tool names remains visible. Treat the local evidence database and exported reports as sensitive operational records.
+Digests are fingerprints, not encryption or anonymization. Someone who can guess a low-entropy value can hash that guess and compare it, and metadata such as model and tool names remains visible. Treat the local evidence database and exported reports as sensitive operational records.
 
 ## Inspect and export
 
@@ -63,29 +66,27 @@ is correct. It shows plain-language attention points and recommended next
 actions first; healthy flights and the complete evidence timeline remain
 available in the collapsed investigation view.
 
-When recent OpenClaw flights came from an older bridge contract, the dashboard offers
-**Upgrade bridge & run test** once the installed Python release pins a newer
-bridge. The guarded action installs that exact npm version, restarts and
+When recent OpenClaw flights came from an older bridge, the dashboard offers
+**Upgrade bridge & run test** if your AtMem version pins a newer one. It installs that exact npm version, restarts and
 health-checks OpenClaw, runs one fixed no-tools model turn, and opens the new
 flight. It requires typing the host name and warns that the self-test may incur
 a small model charge.
 
 ## What a verified flight means
 
-A structurally complete flight has covered integrity, lifecycle, context, model,
-tools, and response-binding components. In particular:
-
-OpenClaw normally observes `turn.input` at `before_model_resolve`. Execution
-paths such as `claude-cli` that omit that hook use `before_prompt_build` as an
-idempotent fallback. If both hooks fire, the bridge records and stages the
-authenticated input only once.
+A complete flight covers integrity, lifecycle, context, model, tools, and response
+binding:
 
 - the retained Black Box hash chain verifies;
 - the run has `turn.input` and terminal `turn.ended` events;
-- one explicit context disposition records what memory reached the model, or why none did;
+- one context disposition records what memory reached the model, or why none did;
 - both model input and output were observed and the assistant-visible response digest is bound;
 - every observed, correlated `tool.requested` event has a corresponding `tool.completed` event;
 - there are no orphan, uncorrelated, or conflicting duplicate tool events.
+
+OpenClaw normally observes `turn.input` at `before_model_resolve`. Execution paths
+that omit that hook, such as `claude-cli`, use `before_prompt_build` instead. If
+both hooks fire, the bridge records the authenticated input only once.
 
 Failed and cancelled turns have their own lifecycle verdicts. Tool errors remain
 visible and produce a separate verdict. Missing hook events produce
@@ -93,6 +94,8 @@ visible and produce a separate verdict. Missing hook events produce
 
 ## What it does not mean
 
-A verified flight records what the host observed, not the external real-world outcome. For example, a completed email tool hook proves that the host observed the tool return; proving delivery requires evidence from the mail system. It also does not semantically validate claims in the assistant response.
+A verified flight records what the host observed. A completed email tool hook, for
+example, shows that the tool returned; to confirm delivery, check the mail system.
+AtMem does not check whether statements in the assistant's response are true.
 
-Future system-of-record verifiers can bind independently checked outcomes to the same flight without weakening this claim boundary.
+When an independent system confirms a result, attach its `outcome_id` to the flight.

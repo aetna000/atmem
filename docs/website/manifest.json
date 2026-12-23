@@ -72,29 +72,14 @@
       "source": "docs/releases/v2.3.16.md"
     },
     {
-      "slug": "releases/2.3.16b3",
-      "title": "AtMem 2.3.16b3 \u2014 Opt-in SDK context deduplication beta",
-      "source": "docs/releases/v2.3.16b3.md"
-    },
-    {
-      "slug": "releases/2.3.16b2",
-      "title": "AtMem 2.3.16b2 \u2014 Bounded context packing beta",
-      "source": "docs/releases/v2.3.16b2.md"
-    },
-    {
       "slug": "releases/2.3.15",
       "title": "AtMem 2.3.15 \u2014 Governed memory tools and measured evaluation",
       "source": "docs/releases/v2.3.15.md"
     },
     {
       "slug": "reference/measured-memory-adaptation",
-      "title": "Measured memory adaptation (experimental)",
+      "title": "Measured memory adaptation",
       "source": "docs/measured-memory-adaptation.md"
-    },
-    {
-      "slug": "releases/2.3.15b1",
-      "title": "AtMem 2.3.15b1 \u2014 Governed RAG and verified feedback beta",
-      "source": "docs/releases/v2.3.15b1.md"
     },
     {
       "slug": "integrations/mem0-compatibility",
@@ -122,19 +107,9 @@
       "source": "docs/releases/v2.3.13.md"
     },
     {
-      "slug": "releases/2.3.11b1",
-      "title": "AtMem 2.3.11b1 \u2014 Experimental action routing",
-      "source": "docs/releases/v2.3.11b1.md"
-    },
-    {
       "slug": "releases/2.3.10",
       "title": "AtMem 2.3.10 \u2014 Bounded evidence discovery",
       "source": "docs/releases/v2.3.10.md"
-    },
-    {
-      "slug": "releases/2.3.10b1",
-      "title": "AtMem 2.3.10b1 \u2014 Historical beta",
-      "source": "docs/releases/v2.3.10b1.md"
     },
     {
       "slug": "reference/release-qualification",
@@ -395,16 +370,6 @@
       "slug": "releases",
       "title": "Release overview",
       "source": "docs/website/releases.md"
-    },
-    {
-      "slug": "releases/2.3.7b2",
-      "title": "AtMem 2.3.7 beta 2",
-      "source": "docs/releases/v2.3.7b2.md"
-    },
-    {
-      "slug": "releases/2.3.7b1",
-      "title": "AtMem 2.3.7 beta 1",
-      "source": "docs/releases/v2.3.7b1.md"
     },
     {
       "slug": "releases/2.3.6",

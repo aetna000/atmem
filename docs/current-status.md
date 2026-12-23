@@ -1,80 +1,41 @@
 # Current status
 
-AtMem 2.9.1 pairs with OpenClaw bridge 2.9.1. AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional add-ons. Context Receipts are enabled by default on supported gateway operations. Governed RAG and verified feedback require explicit setup. Memory-policy studies are optional add-ons. [Release notes](releases/v2.9.1.md) · [Context Receipts and Trace](website/context-receipts.md)
+The current release is AtMem 2.9.1, for Python 3.10 to 3.15 on macOS, Linux and Windows. It pairs with OpenClaw bridge 2.9.1.
+AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. [Release notes](releases/v2.9.1.md)
 
-Evidence discovery and research action routing remain explicit opt-ins;
-ordinary governed memory and context defaults are retained. The final routed-v4
-[DolphinBench run](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
-passed 479/600 tasks (79.83%) against Mem0's 424/600 (70.67%) with the same reader
-model. It used the documented frozen research source with the installed 2.3.10b1
-base. The [submission PR](https://github.com/mem0ai/dolphinbench/pull/10) is open
-upstream. Historical artifacts keep their identities.
+## In every install
 
-**Historical integrity evidence:** the stable 2.3.6 wheel has a checksum-verified 700-trial evidence package in
-[upstream PR #1](https://github.com/iluxu/memory-integrity-benchmark/pull/1):
-400 `PASS`, 300 `NOT_REPRESENTABLE`, and no failures or errors.
+- Semantic search with a built-in model. It runs on your computer and needs no API key.
+- Encrypted memory (SQLCipher) and post-quantum key protection.
+- The Mem0-compatible Python API, the memory MCP server and the command line.
+- Session history, `atmem discover`, incidents, and signed
+  [Context Receipts](website/context-receipts.md) for the memory each agent was shown.
+- Setup for Claude Code, Claude Cowork, Codex, GitHub Copilot, Cursor, Antigravity and Grok.
 
-**Retrieval baseline inherited from 2.3.3:** local query expansion, exact-search/index reuse improvements,
-bounded answer-support corrections and responsive session-archive layout.
-The `core-rrf-v1` candidate strategy and scoped graph nominations, with bounded
-paths and canonical revalidation, ship as opt-in developer evaluation options.
-Retrieval defaults are unchanged. See the
-[core hybrid experiment](implementation-evidence/031/core-hybrid-benchmark.md)
-and [graph implementation and four-profile results](implementation-evidence/031/graph-nomination.md)
-for the measured results behind both, and the
-[continuing retrieval research](../specs/031-mem0-head-to-head-retrieval/spec.md).
+## You turn these on
 
-The 2.3.6 Agent Black Box and governed-memory foundation remains in the current
-release. It introduced canonical secret refusal, direct-parent taint propagation,
-issued procedure-review authority, and portable Windows-safe locking. The
-package records exact host-observed text, URLs, tool arguments and
-results plus supported image, audio, video and document bytes when capture mode is
-`full`. New installations use full capture by default. Operators may deliberately
-select encrypted metadata-only capture or turn the recorder off.
+- [Memory on atmem.ai](hosted-memory.md) and [memory on your network](network-memory.md)
+- [Database and other sources](source-gateway.md)
+- [AtMem Code](atmem-code.md), shared memory for one code project
+- [Governed RAG and verified feedback](governed-rag-and-mcp.md)
+- [Evidence discovery](evidence-discovery.md) and [measured memory adaptation](measured-memory-adaptation.md)
 
-## What is verified
+## Where your data lives
 
-- One portable AtMem Home contains memory, encrypted evidence, accounts, keys,
-  configuration, multimodal artifacts, migration receipts and disposable runtime
-  state. `--home` overrides `ATMEM_HOME`, which overrides `~/.atmem`.
-- A copied home can be structurally verified, opened read-only with `atmem restore`,
-  authenticated using its own Administrator account, and adopted without rewriting
-  historical evidence. Copy-first migration and verified quiescent snapshots leave
-  their source untouched.
-- Viewer receives content-free metadata and hashes. Investigator can decrypt and
-  reconstruct in AtMem. Evidence Collector can additionally download/export
-  plaintext. Administrator has the same evidence authority and manages accounts,
-  recovery, restore and adoption.
-- OpenClaw captures exact supported host boundaries, durable replay spooling,
-  governed memory exposure, model/tool lifecycle and current WebChat media bindings.
-  Pydantic AI and LangChain/LangGraph provide governed native and delegated context
-  delivery.
-- Delegated providers use per-instance HMAC request authentication, deadline and
-  replay rejection before provider access, authenticated health and Ed25519 result
-  verification. Delegation stays disabled until an exact registration is enabled.
-- AtMem's default retrieval requires direct query support. Fact-key retrieval covers
-  personal questions such as age even when generic terms are absent, while unrelated
-  personal facts remain withheld.
+- Memory, evidence, accounts, keys and settings are in one folder, the AtMem Home. It is `~/.atmem` unless you set
+  `ATMEM_HOME` or `--home`.
+- You can copy that folder, check it with `atmem home verify`, and open the copy on another computer with
+  `atmem restore`. The copy opens with its own Administrator account, and the original stays as it was.
+- One computer writes to a Home. To use a memory on several computers, choose atmem.ai or your own network, listed above.
+- Four local roles control who can read recorded evidence. See [evidence, accounts and access](website/evidence.md).
 
-## What AtMem proves
+## What the records show
 
-AtMem proves what a connected host supplied and what AtMem stored, authorized and
-delivered. External side effects — a website, a payment, a message — carry their
-own receipt; attach one and it is evidence, otherwise the action is recorded as
-observed rather than confirmed.
+AtMem records what your agent's program reports: the memory it was shown, the model calls and the tools it used. When a
+program does not report a step, AtMem marks the gap. A payment or an email is confirmed by the system that carried it
+out; you can attach that system's receipt.
 
-AtMem never invents evidence. A missing host hook is reported as a gap, never as
-success or failure. Records captured as hash-only or metadata-only stay that way:
-fidelity is a capture-time decision, and no upgrade rewrites history.
+## Measured results
 
-The AtMem home is a local, single-writer design by default: no automatic replication of canonical memory, no
-multi-primary replication, no automatic conflict merging. The artifact vault
-streams and deduplicates content. Post-quantum recipient export activates when
-its optional cryptographic backend is installed; local at-rest payload encryption
-uses the documented authenticated symmetric profile.
-
-See the [2.9.1 release notes](releases/v2.9.1.md) for stable upgrade and migration commands,
-and the [implementation evidence index](implementation-evidence/README.md) for the
-recorded gates.
-
-Spec052 adds an owner-invoked [measured memory-adaptation study](measured-memory-adaptation.md). It compares fixed-agent controls with one training-derived instruction revision. It never activates automatically in production and does not train model weights.
+See [benchmarks](benchmarks.md) for recall, task success and poisoning results, and the
+[evidence index](implementation-evidence/README.md) for test records.

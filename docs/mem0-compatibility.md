@@ -4,8 +4,8 @@
 `get_all`, `update`, `delete`, `delete_all`, `history`, `reset`) with the same
 return shapes, and `atmem.AsyncMemory` mirrors Mem0's `AsyncMemory`. Code
 written for `from mem0 import Memory` runs after changing the import. It needs
-no API key, no vector database and no service: the only runtime dependency
-is `cryptography`.
+no API key, no vector database and no service. The default install includes
+encrypted storage and a local model for search by meaning.
 
 ## Switch in one line
 
@@ -22,7 +22,7 @@ print(hits["results"][0]["memory"])  # I am allergic to peanuts.
 print(sorted(r["memory"] for r in m.get_all(user_id="alex")["results"]))
 ```
 
-`tests/test_mem0_parity.py` executes this exact block.
+The AtMem test suite runs this exact block.
 
 ## API
 
@@ -33,14 +33,14 @@ print(sorted(r["memory"] for r in m.get_all(user_id="alex")["results"]))
 | `get(memory_id)` | memory dict or `None` | Any version's id returns the current version. |
 | `get_all(*, user_id, agent_id, run_id, filters, top_k=100)` | `{"results": [...]}` | Active, unexpired memories, newest first. |
 | `update(memory_id, data, *, metadata=None)` | `{"message", "id", "previous_id", "memory"}` | Supersedes; `id` is the new version. |
-| `delete(memory_id)` | `{"message", "deleted_ids", "receipt"}` | Purges every version. |
+| `delete(memory_id)` | `{"message", "deleted_ids", "receipt"}` | Forgets every version. |
 | `delete_all(*, user_id, agent_id, run_id, filters)` | `{"message", "deleted_count", "deleted_ids", "receipts"}` | |
 | `history(memory_id)` | `[{"memory_id", "old_memory", "new_memory", "event", "audit_event_id", ...}]` | `ADD`, `UPDATE`, `DELETE` entries, each linked to its audit event. |
-| `reset()` | `{"message", "deleted_count", "receipts"}` | Purges all memories; the audit chain is kept. |
+| `reset()` | `{"message", "deleted_count", "receipts"}` | Forgets all memories; the audit chain is kept. |
 
 `search`, `get_all` and `delete_all` require at least one of `user_id`,
-`agent_id` or `run_id`, either as an argument or in `filters`, so a call can
-never touch every user by accident. A call naming only `agent_id` or `run_id`
+`agent_id` or `run_id`, either as an argument or in `filters`, so a call
+cannot touch every user by accident. A call naming only `agent_id` or `run_id`
 spans all users, as in Mem0.
 
 ## Scoping and stored fields
@@ -105,15 +105,14 @@ below `threshold` (default `0.1`, the same default as Mem0):
    lexicon, so "what food should I avoid?" finds "I am allergic to peanuts."
 3. Lexical full-text matches keep their score.
 
-`recall` uses the same fused text score inside its existing
-text/trust/recency ranking and keeps its top-k contract: it applies no floor
-unless `min_score` is given.
+`recall` combines the same text score with trust and recency, and returns the top
+results. It applies no minimum score unless you pass `min_score`.
 
 ## What `add` stores
 
 - A statement the deterministic rules recognise becomes a keyed fact and
   supersedes the previous value of the same slot ("favourite editor").
-- Any other user statement is stored verbatim as a note, never dropped.
+- Any other user statement is stored word for word as a note.
 - Questions, tasks for the assistant ("Write a haiku"), forget requests and
   bare acknowledgements ("ok thanks") are not stored; they appear in
   `skipped` with a reason such as `question_not_stored` or
@@ -133,8 +132,8 @@ unless `min_score` is given.
 
 ## Optional LLM extraction
 
-Extraction is deterministic by default. To let a model propose facts, opt in
-explicitly and configure an OpenAI-compatible endpoint:
+By default AtMem extracts facts with rules and calls no model. To let a model propose
+facts, turn it on and configure an OpenAI-compatible endpoint:
 
 ```bash
 export ATMEM_EXTRACTOR=llm          # or Memory(extractor="llm")
@@ -143,13 +142,13 @@ export OPENAI_BASE_URL=http://127.0.0.1:11434/v1   # optional; default api.opena
 export ATMEM_LLM_MODEL=gpt-4o-mini  # optional
 ```
 
-`add(..., infer=True)` then sends each trusted user message to the model
-using only the Python standard library. Every proposed fact passes the same
+`add(..., infer=True)` then sends each trusted user message to that endpoint. With the
+default endpoint, api.openai.com, those messages leave your computer. Every proposed fact passes the same
 validation as AtBot output (screening, grounding in the message, review
 routing for sensitive claims) and is admitted through `remember`, so
 deduplication, slot supersession, quarantine and audit still apply. Messages
 that fail screening or come from untrusted sources are never sent. If the
-endpoint fails, `add` falls back to the deterministic path and reports
+endpoint fails, `add` falls back to the rules and reports
 `llm.status = "unavailable"`. `remember()` itself never calls a model.
 
 ## Async
@@ -176,8 +175,8 @@ Calls on one instance run in order without blocking the event loop.
 
 - Updates never overwrite: a new version supersedes the old one, and
   `history` shows both. Old ids keep working.
-- Deletion purges content, the source episode, graph and vector rows and
-  returns a receipt bound to the audit chain.
+- Forgetting a memory erases its content, source episode, graph rows and vector rows,
+  and returns a receipt linked to the audit chain.
 - There is no graph-store or reranker configuration; `rerank` is accepted and
   ignored because ranking already fuses every available signal.
 - `memory_type="procedural_memory"` and custom extraction prompts are not

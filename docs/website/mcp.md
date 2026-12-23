@@ -1,6 +1,7 @@
 # MCP profiles
 
-A gateway can attest to the context it returned over MCP. To confirm that the host included those items in a model request, inspect host delivery evidence.
+AtMem gives agents their memory through MCP servers. `atmem setup` adds the right one for you; this page is for
+connecting by hand. Each answer from the memory server gets a signed [Context Receipt](context-receipts.md).
 
 ## Connect governed project memory
 
@@ -11,13 +12,12 @@ atmem connect --scope project:shared --out atmem.mcp.json
 ```
 
 Enter the key privately, then add the generated `mcpServers.atmem` entry to your
-host. The command checks identity and access, activates the guard and generates
-configuration without including the secret. Use `--token-stdin` for automation.
+host. The command checks the key and writes the configuration without the key in it. Use `--token-stdin` for automation.
 
 Give each agent a separate key and Home. For agents on the same infrastructure,
 use `--home /private/agent-a --db /private/project/memory.db` (with a different
-Home for agent B) to share the same store and permitted scope. Separate stores
-are not synchronized by assigning the same scope name.
+Home for agent B) to share one memory. Two databases with the same scope name stay
+separate; to share memory between computers, see [memory on your network](../network-memory.md).
 
 Discover `memory_capabilities`, then use `memory_remember`, `memory_recall` and
 `memory_list`. `governance_workspace` inspects access rules and administers keys
@@ -29,14 +29,13 @@ only when the enrolled key has the relevant delegated permission. See
 atmem mcp --db /path/to/memories.db --subject demo-user
 ```
 
-This process accesses the specified database. Its launcher must authenticate the
-user and select an authorized subject. Do not take the subject from prompt text.
-The native server exposes two read-only tools for Context Receipts:
+The server opens the database you name. The program that starts it chooses the subject; never take the
+subject from the text of a prompt. Two read-only tools show Context Receipts:
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `receipts_status` | `{}` or an authorized `subject_id` | Issuance counts, local retention, failures and cloud sync state |
-| `trace` | `{"record":"RECORD_ID"}` and optional `subject_id` | Recorded local exposures and subsequent notes linked through the same agent sessions. Search text can return candidate IDs. |
+| `trace` | `{"record":"RECORD_ID"}` and optional `subject_id` | Which agents were shown the memory, and what they wrote later in the same sessions. You can also search by text. |
 
 Use the owner CLI for cloud Trace, quarantine and release. The strict argument proxy forwards the upstream tool catalog. The source gateway and the opt-in governed RAG server expose their own tool sets. [Context Receipts](context-receipts.md) · [Native tool inventory](../integration-guide.md#mcp)
 
@@ -45,28 +44,24 @@ Use the owner CLI for cloud Trace, quarantine and release. The strict argument p
 atmem control mcp
 ```
 
-A custom host uses the governed preparation and lifecycle protocol. It must
-report actual model-input delivery, not just that it fetched context.
-See [the generic adapter contract](../generic-adapter.md).
+For your own agent program. It asks AtMem for memory before each model call and reports
+what it gave the model. See [the generic adapter contract](../generic-adapter.md).
 
 ## Operator server
 ```bash
 atmem control operator-mcp
 ```
 
-Reserve this for a trusted operator process. It exposes governance operations;
-do not hand its capabilities to an ordinary agent merely to enable retrieval.
+For administrators only. It can approve memory and change access, so do not give it to an
+agent.
 
 ## Failure boundary
-Identity mismatch, revoked access or an invalid delegated response must not broaden
-scope. Investigate the recorded withholding/failure reason instead.
+When a key is revoked or an identity does not match, the agent gets no memory, and AtMem records why.
 
 ## Official MCP Registry
 
-AtMem publishes native stdio server metadata as `io.github.aetna000/atmem` in
-the official MCP Registry. The manifest pins the matching PyPI package version
-and represents the `atmem mcp`, `--db` and `--subject` launch options. A client
-with `uvx` can launch the pinned release as:
+AtMem is in the official MCP Registry as `io.github.aetna000/atmem`. A client with
+`uvx` starts it like this:
 
 ```sh
 uvx atmem==2.9.1 mcp --db /your/project/atmem.db --subject project:shared
@@ -76,14 +71,6 @@ A registry client accepting the manifest's database default passes `./atmem.db`.
 
 For a governed workspace, first use `atmem setup` with the owner's setup key
 and load the generated MCP entries. They select the correct private agent Home,
-database and authorized scope. The standalone launch above does not enroll an
-agent or activate cloud governance. Each agent needs its own scoped credentials;
-matching scope names alone do not synchronize databases on separate machines.
+database and access. The command above runs on its own, without atmem.ai.
 
-The listing exposes the native memory interface. Administration uses the separate
-credential-bound `atmem-admin` profile configured by setup. Operator-only control
-interfaces are not included in the registry launch configuration.
-
-Releases validate `server.json`, publish PyPI first, authenticate to the registry
-with GitHub OIDC, then verify the exact public version and launch settings through
-the registry API. A registry listing does not configure hosts automatically.
+The registry lists the memory server. Administration uses the separate `atmem-admin` entry that setup creates.

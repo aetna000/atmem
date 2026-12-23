@@ -66,11 +66,11 @@ agent's own connection to AtMem.
 | Mem0, Supermemory | Your API key, and the user ID or container tag |
 | A web API | Its address. It must answer [this request format](#source-connector-contract) |
 
-MySQL, SQL Server and other databases are not supported directly yet. Put a small web API in front of them.
+For MySQL, SQL Server and other databases, put a small web API in front of the database.
 
 The agent sends words, not SQL, and can only search the tables you chose. Databases are read-only.
 Columns that look like passwords, tokens or keys are kept from the agent, and the command lists them.
-For PostgreSQL, a user that can only read those tables is still the safest choice.
+For PostgreSQL, connect with a database user that can only read those tables. That is the safest choice.
 
 ## Put the gateway on another server
 
@@ -119,20 +119,20 @@ The rest of this page is the reference for managed hosting, automation and custo
 | Source data | Existing source service | Existing source service |
 | Access rules and activity | AtMem.ai | AtMem.ai |
 
-A managed region selects processing and credential replication, not a migration
-of existing governance metadata (us-central1) or the provider's own data region.
-Free and trial accounts cannot enable or invoke managed hosting. Payment does
-not expose a private database to the internet: use self-hosting or an explicitly
-secured, reachable source adapter. No per-customer VM or model worker is created.
-Do not put an untrusted coding agent in the gateway's OS account/container: a
-process able to read source credentials or the underlying DB can bypass gateway
-controls. Use a separate gateway service identity and network boundary.
+The managed region sets where requests are processed and where credentials are stored. Your workspace's
+governance metadata stays in us-central1, and your provider's data stays in the region your provider uses. Free and
+trial accounts cannot turn on or use managed hosting. A managed gateway can only reach a source that is reachable
+over the internet. For a private database, host the gateway yourself or put a secured adapter in front of the
+database. Managed hosting does not create a VM or model worker for each customer.
+
+Do not run a coding agent you do not trust under the same OS account or in the same container as the gateway. A
+process that can read the source credentials or the database itself can bypass the gateway's checks. Give the
+gateway its own service account and network boundary.
 
 ## 1. Enroll agents and register access
 
-The owner signs in, subscribes if needed and creates a setup key. The trusted
-setup agent runs `atmem setup` and retains its returned management credential
-file. It creates separate scoped keys for ordinary agents with:
+The owner signs in, subscribes if needed and creates a setup key. The trusted setup agent runs `atmem setup` and
+keeps the management credential file it returns. It then creates a separate scoped key for each ordinary agent:
 
 ```sh
 atmem workspace create-key --credential-file /private/management.json \
@@ -141,11 +141,11 @@ atmem workspace create-key --credential-file /private/management.json \
 ```
 
 Repeat for B and C, using separate files and identities. The project policy must
-permit those agents and `project:shared`. Do not grant ordinary agents management
-permissions. Source-grant administration requires the owner or an account setup
-key, not a memory agent with policy-write permission.
+allow those agents and `project:shared`. Do not give ordinary agents management
+permissions. Only the owner or an account setup key can change who may use a source. A memory
+agent with policy-write permission cannot.
 
-Register source metadata (no provider secret) using a JSON file:
+Describe the source in a JSON file, without any provider secret:
 
 ```json
 {
@@ -161,13 +161,12 @@ atmem gateway register --credential-file /private/management.json \
   --workspace WORKSPACE_ID --file rag-source.json
 ```
 
-Register the database with `kind: database`, read grants for B/C only. Register
+Register the database with `kind: database` and read grants for B and C only. Register
 memory with `kind: memory`, `operations: [read, write]`, and grants for C only.
-Writes are separate from reads. Updates require the current revision, preventing
-concurrent edits from silently replacing access. Use `gateway list` to inspect
-current revisions. Setup agents can also use the administration MCP tools
-`governance_sources` and `governance_gateway`; provider credentials are never
-accepted in those tool arguments.
+Read and write are granted separately. An update must include the current revision, so two people editing at once
+cannot overwrite each other's access changes. `gateway list` shows the current revisions. Setup agents can also use
+the administration MCP tools `governance_sources` and `governance_gateway`. These tools never accept provider
+credentials.
 
 ## 2a. Self-host AtMem
 
@@ -180,7 +179,7 @@ atmem gateway connect --config /private/gateway.json \
 atmem gateway serve --config /private/gateway.json
 ```
 
-A connection is an owner-only JSON file, for example:
+A connection is a JSON file that only you can read, for example:
 
 ```json
 {
@@ -194,13 +193,13 @@ A connection is an owner-only JSON file, for example:
 not in command arguments, chat, source control or terminal history. On Unix,
 use mode 0600; use equivalent owner-only ACLs on Windows.
 
-The loopback gateway serves `/query` and `/mcp`, using the caller's scoped AtMem
-bearer key. For other computers use a trusted HTTPS proxy or supply `--tls-cert`
-and `--tls-key` with `--host 0.0.0.0`. Remote plaintext listeners are rejected.
+By default the gateway listens on this computer only. It serves `/query` and `/mcp`, and each caller sends its own
+scoped AtMem key as a bearer token. For other computers use an HTTPS proxy you trust, or supply `--tls-cert`
+and `--tls-key` with `--host 0.0.0.0`. AtMem refuses to listen for other computers without TLS.
 
 ## 2b. Activate managed AtMem
 
-An active paid subscription and explicit activation are required:
+You need an active paid subscription, and you turn managed hosting on yourself:
 
 ```sh
 atmem gateway managed-enable --credential-file /private/management.json \
@@ -211,17 +210,16 @@ atmem gateway managed-connect --credential-file /private/management.json \
 ```
 
 Managed connections support `http`, `mem0`, `supermemory` and `atmem-remote`.
-The CLI privately reads a referenced provider credential file and uploads the
-connection over HTTPS after `--consent`. The browser equivalent accepts a private
-JSON with `api_key` directly instead of a local file reference. Credentials are
-stored in Secret Manager, never returned in source lists or MCP configuration.
+With `--consent`, the CLI reads the provider credential file and uploads the connection over HTTPS. In the browser,
+you supply private JSON that contains `api_key` itself instead of a path to a local file. Credentials are stored in
+Secret Manager and never returned in source lists or MCP configuration.
 Supported regions: us-central1, europe-west1, australia-southeast1.
 
 The returned endpoint is
 `https://atmem.ai/api/context/REGION/WORKSPACE_ID`; remote MCP uses `/mcp`.
-The endpoint rejects expired subscriptions and billing holds before provider or
-secret access. It uses existing plan request allowances without overage billing.
-Provider/model charges remain on the customer's provider accounts.
+If the subscription has expired or billing is on hold, requests are refused before AtMem reads a secret or contacts
+the provider. Requests count towards your plan's request allowance, with no overage billing. Your providers charge
+your own accounts for their services and models.
 
 ## 3. Connect each agent through MCP or CLI
 
@@ -230,16 +228,15 @@ atmem gateway mcp-config --endpoint https://your-gateway.example \
   --credential-file /private/agent-a.json --host-config /private/host-mcp.json
 ```
 
-The generated `atmem-context` entry has no raw secret and preserves unrelated
-MCP servers. Hosts without JSON `mcpServers` use their own configuration tooling
-with the returned entry. Reload MCP if the host requires it.
+The generated `atmem-context` entry contains no secret, and your other MCP servers stay in place. If your host does
+not use JSON `mcpServers`, add the returned entry with the host's own configuration tools. Reload MCP if the host
+requires it.
 
 Tools: `context_sources`, `context_read(source_id, query)`,
-`context_write(source_id, text)`. Agents cannot select URLs, SQL or namespaces.
-The selected source connection fixes those values. Provider write responses are
-receipts, not a promise of immediate searchability; surface pending/refused
-statuses instead of claiming persistence. Native AtMem admission remains intact:
-agent-generated notes are recorded for review, not elevated to trusted facts.
+`context_write(source_id, text)`. The source connection fixes the URL, SQL and namespace, so an agent cannot choose
+them. After a write, the provider returns a receipt, and the text may not be searchable immediately. Have your agent
+report a pending or refused status instead of saying the text was saved. AtMem's own rules still apply to writes:
+notes an agent generates are recorded for review and are not treated as trusted facts.
 
 ```sh
 atmem gateway sources --endpoint https://your-gateway.example --credential-file /private/agent-a.json
@@ -247,48 +244,45 @@ atmem gateway read --endpoint https://your-gateway.example --credential-file /pr
 atmem gateway heartbeat --credential-file /private/agent-a.json --status ok
 ```
 
-Heartbeat is an explicit agent report. It is not a scheduler or proof that the
-agent is running continuously. The dashboard labels reports older than two
-minutes as not reporting. No continuous paid health monitor is started.
+A heartbeat is a report the agent sends when you run this command. AtMem does not schedule it or run a paid monitor
+in the background. The dashboard shows an agent as not reporting when its last heartbeat is more than two minutes
+old.
 
 ## Source connector contract
 
 - `http`: POST the configured endpoint with
   `{format: atmem-source-request-v1, operation: read, namespace, query}` or
   `{format: atmem-source-request-v1, operation: write, namespace, text}`.
-  It returns a bounded JSON object. This supports an existing RAG or a database
-  adapter exposing approved queries/views. Arbitrary endpoints are not assumed
-  to implement this contract.
+  It must return a JSON object of at most 256 KiB. Use it for an existing RAG service or a database
+  adapter with approved queries or views. The endpoint has to accept this request format.
 - `sqlite` or `postgres` with `tables`: what `atmem gateway setup` writes. A map of table names to the
   columns an agent may see. PostgreSQL reads its address from `credential_file`.
-- `sqlite`: self-hosted, read-only database path and an operator-owned `SELECT`
-  query. Only a bound `:query` input is available. No arbitrary SQL, PRAGMA,
-  attached databases or extension functions. Responses are limited to 100 rows.
-- `mem0`: fixed shared `user_id`, current Mem0 Platform v3 search and direct-import
-  add endpoints. Uses `Token` authentication. OSS/custom services use an explicit
-  HTTP adapter rather than being mistaken for the Platform API.
-- `supermemory`: fixed container tag, v4 search and memory creation, bearer auth.
-- `atmem`: self-hosted existing AtMem memory database and fixed subject. Existing
-  admission rules remain authoritative for agent-generated writes.
+- `sqlite`: self-hosted, a read-only database path and a `SELECT` query that you write. The agent supplies only the
+  `:query` value. Other SQL, PRAGMA, attached databases and extension functions are blocked. A query
+  that returns more than 100 rows is refused.
+- `mem0`: a fixed shared `user_id` with the Mem0 Platform v3 search and add endpoints. Text is added as it is,
+  and authentication uses `Token`. For open-source Mem0 or a custom service, use an `http` adapter.
+- `supermemory`: a fixed container tag, v4 search and memory creation, bearer auth.
+- `atmem`: self-hosted, an existing AtMem memory database and a fixed subject. AtMem's own rules decide
+  what happens to text written by agents.
 - `atmem-remote`: another AtMem gateway's base URL plus a fixed source ID as
   `namespace` and its own scoped credential. Both gateways enforce their grants.
 
-Mem0/Supermemory protocol mappings are contract-tested; a real provider account
-must be qualified before claiming live acceptance for that account. Providers
-can change APIs or their own rate limits independently.
+Test a Mem0 or Supermemory connection with your own account before you rely on it. These providers can change their
+APIs and rate limits at any time.
 
 ## Activity, failure and cleanup
 
-AtMem.ai records agent, source, operation, timestamp and outcome, not query text
-or returned knowledge. Cloud authorization and managed execution are observed
-by AtMem.ai. Self-hosted outcomes are explicitly gateway-reported. They reference
-a prior authorization receipt; callers cannot relabel them as managed execution.
-An authorized request without a completion remains an incomplete outcome.
+AtMem.ai records the agent, source, operation, time and outcome. It does not record the query text or the returned
+data. AtMem.ai sees the authorization of every request and the outcome of managed requests. For a self-hosted
+gateway, the gateway reports the outcome, and the activity log marks it as gateway-reported. Each report refers to
+the authorization that came before it and cannot be relabelled as a managed request. An authorized request with no
+reported result is shown as incomplete.
 
-Cloud failures withhold access; no direct-source fallback broadens permissions.
-Every data request rechecks authorization. Writes are not automatically retried
-following an uncertain provider/network result. Narrow oversized queries rather
-than returning context beyond the policy's byte budget.
+Every request is authorized again. If atmem.ai cannot be reached, access is refused, and the gateway never goes
+straight to the source instead. If the network or provider fails during a write, AtMem does not retry it
+automatically, so check whether the write arrived. A result larger than the policy's byte limit is refused. Use a
+narrower query.
 
 ```sh
 atmem gateway managed-disable --credential-file /private/management.json --workspace WORKSPACE_ID --region australia-southeast1
@@ -296,7 +290,6 @@ atmem gateway managed-disconnect --credential-file /private/management.json --wo
 atmem gateway remove --credential-file /private/management.json --workspace WORKSPACE_ID --source company-rag
 ```
 
-Disable blocks requests; disconnect destroys stored secret versions. Disconnect
-remains available after subscription expiry. Remove each hosted connection before
-account deletion. Changing region requires disabling and removing old connections
-first; credentials are not silently replicated into another selected region.
+`managed-disable` blocks requests. `managed-disconnect` destroys the stored secret versions, and you can still run it
+after your subscription expires. Remove each hosted connection before you delete your account. To change region,
+disable and remove the old connections first. AtMem does not copy credentials to another region.

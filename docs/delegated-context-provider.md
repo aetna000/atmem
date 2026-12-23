@@ -1,15 +1,15 @@
 # Optional delegated context authority
 
-Native AtMem retrieval remains the default. Delegated mode is for a deployment
-where a compatible local provider must remain the sole context-decision
-authority for selected users, agents, and workspaces. AtMem
-then verifies the signed decision, passes the exact context to the host once,
-and records authorization and delivery as separate evidence.
+Native AtMem retrieval remains the default. Use delegated mode when another
+local provider must choose the context for selected users, agents and
+workspaces. AtMem verifies the provider's signed decision, passes that exact
+context to the host once, and records authorization and delivery as separate
+evidence.
 
-Delegation changes only who selects context for a matching turn. It does not
-move canonical memory into AtMem, import the provider's database, or give AtMem
-access to the provider's internals. The provider is not bundled with AtMem; the
-operator runs a compatible provider separately on the same computer.
+Delegation changes who selects context for a matching turn. The provider keeps
+its own memory: AtMem does not import its database or read its internals.
+The provider is not bundled with AtMem; you run a compatible provider
+separately on the same computer.
 
 ## Choose the authority mode
 
@@ -19,19 +19,19 @@ operator runs a compatible provider separately on the same computer.
 | Delegated provider | The registered provider signs one exact `inject` or `withhold` decision | AtMem verifies the contract; the host adapter delivers it and records what reached model input | No context |
 | Delegated with explicit native fallback | Provider normally decides; AtMem may prepare a new native result only after provider failure | The fallback is labeled `atmem_fallback`, never provider-authorized | Native AtMem context |
 
-Use native mode unless another product must remain the context authority.
-Delegated mode is not required to use AtBot, semantic retrieval, OpenClaw,
-Pydantic AI, or LangGraph.
+Use native mode unless another product must choose the context. AtBot, semantic
+retrieval, OpenClaw, Pydantic AI and LangGraph all work without delegated mode.
 
 ## Requirements
 
 - AtMem and the relevant host adapter must already be installed and verified.
 - Context injection requires AtMem control mode to be active; shadow mode never
   injects context.
-- The provider must implement the closed v1 request/result contracts and hold
+- The provider must implement the v1 request and result contracts and hold
   the private half of an Ed25519 signing key.
-- AtMem receives the base64 public key, a request key ID/private secret-file reference, and a numeric loopback HTTP endpoint
-  such as `127.0.0.1`. Remote endpoints and wildcard scopes are rejected.
+- AtMem needs the base64 public key, a request key ID, the path of a private
+  request-secret file, and a numeric loopback HTTP endpoint such as `127.0.0.1`.
+  Remote endpoints and wildcard scopes are rejected.
 - The host must supply an authenticated `user_id`. Prompt text, a memory subject,
   or an agent-generated claim is never accepted as user identity.
 
@@ -57,7 +57,7 @@ atmem delegated register \
   --user local-owner
 ```
 
-Registration does not activate delegation. Check it, then opt in:
+Registration leaves delegation off. Check it, then enable it:
 
 ```bash
 atmem delegated status
@@ -66,18 +66,18 @@ atmem delegated enable context-provider:local
 atmem delegated doctor
 ```
 
-`self-test` verifies local signature/configuration primitives and runs doctor.
-`doctor` checks the configured scope and authenticated provider health. Its state is one of:
+`self-test` checks signatures and configuration on this computer, then runs
+`doctor`. `doctor` checks the configured scope and the provider's authenticated
+health. Its state is one of:
 
 - `unconfigured`: no trust registration exists;
-- `registered_disabled`: trust exists, but native AtMem remains authoritative;
+- `registered_disabled`: trust exists, but native AtMem still chooses the context;
 - `migration_required`: configure request credentials before enabling or making delegated calls;
 - `ready`: an enabled provider passed authenticated health for its registered identity;
 - `degraded`: delegation is enabled, but the provider cannot be reached.
 
-The dashboard exposes the same state and actions under **Settings → Context
-authority**. The dashboard and CLI modify the same private configuration file;
-neither is a separate source of truth.
+The dashboard has the same state and actions under **Settings → Context
+authority**. The dashboard and CLI change the same private configuration file.
 
 For OpenClaw, map the opaque authenticated user in the bridge configuration:
 
@@ -90,19 +90,18 @@ For OpenClaw, map the opaque authenticated user in the bridge configuration:
 }
 ```
 
-This mapping does not enable delegation. The AtMem registration is the single
-activation switch. If OpenClaw cannot confirm the sender is the owner, AtMem
+This mapping does not enable delegation. You turn it on and off
+only through the AtMem registration. If OpenClaw cannot confirm the sender is the owner, AtMem
 withholds delegated context.
 
-### Isolated local CLI identity (2.2.6)
+### Isolated local CLI identity
 
-`requireOwner: false` alone no longer grants a user identity. Existing users of
-that bypass must restore the default owner gate or configure a dedicated local
-mapping. This is an intentional fail-closed tightening; it does not change the
-HMAC profile or delegated payload. Native-only installations are unaffected.
+`requireOwner: false` does not grant a user identity by itself. If your
+configuration relies on it alone, restore the default owner gate or add the
+dedicated local mapping below. Native-only installations need no change.
 
 For a dedicated single-operator CLI process, with shared channels disabled and
-no untrusted users able to submit turns, an operator may explicitly configure:
+no untrusted users able to submit turns, you can configure:
 
 ```json
 {
@@ -124,25 +123,28 @@ no untrusted users able to submit turns, an operator may explicitly configure:
 
 Use actual host identifiers, not model text. Agent, absolute workspace, session
 key/generation and run ID must match, with no channel/account/chat/sender metadata.
-An explicit non-owner result always refuses. Session reset requires rebinding.
+A turn the host marks as non-owner is always refused. After a session reset,
+update the mapping with the new session values.
 
 When `messageProvider: "cli"` is absent, set `OPENCLAW_STATE_DIR` to the configured
 `stateDir`: an absolute, non-symlink directory owned by the current OS user with
 mode 0700. Run `openclaw agent --local` with no delivery/channel/recipient flags;
 the effective host configuration must have no configured channels. The mapping
-is a deliberate local trust assertion and cannot protect against a hostile
-process running as the same OS user. Never configure it on a shared gateway.
-Missing scope or unverified process origin fails closed. `requireOwner: false`
-and the complete mapping are both required; the default owner gate is unchanged.
+trusts this computer's OS user and cannot protect against a hostile process
+running as that same user. Never configure it on a shared gateway.
+If the scope is missing or the process origin cannot be verified, AtMem withholds
+context. You need both `requireOwner: false` and the complete mapping; otherwise
+the default owner gate applies.
 
-This origin-metadata-absent exception requires POSIX ownership and permissions.
-It is unavailable on Windows, where POSIX permission bits do not represent ACL isolation.
-Windows integrations must supply authenticated owner metadata or an explicitly
-supported host-origin binding; absence continues to withhold delegated context.
+Running without `messageProvider` metadata requires POSIX ownership and
+permissions, so it is unavailable on Windows, where POSIX permission bits do not
+represent ACL isolation. Windows integrations must supply authenticated owner
+metadata or a supported host-origin binding. Without either, AtMem withholds
+delegated context.
 
 Logs distinguish identity failures from provider authentication failures.
-Real Mem0/Claude CLI acceptance passes on OpenClaw 2026.9.2 and 2026.9.3; see the
-[compatibility matrix](context-provider-adapters.md#226-delegated-host-compatibility).
+Mem0 with Claude CLI has been tested on OpenClaw 2026.9.2 and 2026.9.3; see the
+[compatibility matrix](context-provider-adapters.md#delegated-mode-with-openclaw).
 
 After changing the OpenClaw bridge configuration, verify the complete path:
 
@@ -152,8 +154,8 @@ atmem control verify
 atmem delegated doctor
 ```
 
-The `delegatedContext` block only maps authenticated host identity. Do not add
-another delegation enable flag to the host configuration.
+The `delegatedContext` block only maps the authenticated host identity. The host
+configuration needs no separate delegation enable flag.
 
 ## Complete request and return path
 
@@ -182,22 +184,22 @@ delegated memory context to be injected.
 For a matching scope:
 
 1. AtMem sends the query and authenticated turn binding to the loopback provider.
-2. AtMem validates the closed contract, time window, scope, hashes, replay state,
+2. AtMem validates the contract, time window, scope, hashes, replay state,
    and Ed25519 signature.
 3. An `inject` result becomes the only memory-context contribution for the turn.
 4. A `withhold` result contributes nothing.
 5. AtMem confirms the exact segment at model input and records delivery evidence.
 
-AtMem never persists the delegated query or context bytes. It retains bounded
+AtMem never persists the delegated query or context bytes. It keeps
 identifiers, digests, provider attribution, receipt correlation, the decision,
-and delivery state. Provider failure is fail-closed. Native fallback is possible
-only when `--native-fallback` was explicitly set during registration, and the
-result is labeled as AtMem-authorized fallback rather than delegated context.
+and delivery state. If the provider fails, no context is injected. Native
+fallback happens only when `--native-fallback` was set during registration, and
+the result is labeled as AtMem-authorized fallback.
 
 ## Inspect what happened
 
-Use the dashboard **Evidence** view for the human-readable flight story, or use
-the CLI for machine-readable verification:
+Open the dashboard **Evidence** view to read what happened in a flight, or use
+the CLI for output that scripts can check:
 
 ```bash
 atmem blackbox runs
@@ -212,19 +214,19 @@ For a delegated injection, evidence distinguishes:
 3. the OpenClaw adapter observed exactly one matching segment at `llm_input`;
 4. the model produced output afterward.
 
-Authorization alone is not delivery proof. Neither authorization nor delivery shows
-that the model followed the context or that a real-world action succeeded.
+Authorization alone is not delivery proof. To know whether the model
+followed the context or a real-world action succeeded, check the outcome itself.
 
 ## Failure behavior
 
 | Symptom | Meaning | Safe action |
 | --- | --- | --- |
 | `unconfigured` | No provider trust exists | Keep native mode, or register the provider |
-| `registered_disabled` | Registration exists but delegation is off | Review scopes and fingerprint, then enable deliberately |
+| `registered_disabled` | Registration exists but delegation is off | Review scopes and fingerprint, then enable it |
 | `degraded` | Enabled loopback service is unreachable | Start the provider and rerun `atmem delegated doctor` |
 | Missing authenticated user | Host could not establish the registered principal | Correct the host identity mapping; do not derive it from prompt text |
-| Signature, digest, expiry, binding, or replay rejection | Result did not satisfy the closed trust contract | Inspect provider logs and issue a fresh correctly bound result |
-| No memory context | Provider withheld or delegation failed closed | Inspect the flight evidence; enable native fallback only if that policy is intended |
+| Signature, digest, expiry, binding, or replay rejection | The result did not match the trust contract | Inspect provider logs and issue a fresh, correctly bound result |
+| No memory context | The provider withheld context, or delegation failed and nothing was injected | Inspect the flight evidence; enable native fallback only if you want AtMem to answer when the provider fails |
 
 Do not work around a failure by widening user, agent, or workspace scopes. A
 provider response cannot register itself or replace its trusted key.
@@ -241,7 +243,7 @@ atmem delegated remove context-provider:local --yes
 Disabling affects later turns immediately and leaves historical evidence
 unchanged. Removal is allowed only after disabling. To rotate the public key,
 disable the registration, replace it with the new key and key ID, inspect the
-new fingerprint, run the checks, and explicitly enable it again:
+new fingerprint, run the checks, and enable it again:
 
 ```bash
 atmem delegated disable context-provider:local
@@ -261,21 +263,21 @@ atmem delegated doctor
 Implement the [request schema](contracts/delegated-context-request-v1.schema.json)
 and the [signed result contract](contracts/delegated-context-provider-v1.md).
 Implement the [authenticated HTTP profile](contracts/delegated-request-auth-v1.md)
-for context and health before provider memory/model access. That profile also
-defines request-secret rotation and guided migration from beta 3/beta 9 and is
-required by beta 10.
-The contract directory includes signed inject/withhold examples and all
-positive, negative, and stateful conformance vectors. Treat the request
-deadline as a hard bound and return the exact binding unchanged.
+for context and health, and authenticate each request before touching provider
+memory or a model. AtMem requires this profile. It also covers request-secret
+rotation and migration of registrations that have no request credentials yet.
+The contract directory includes signed inject and withhold examples and all
+conformance vectors: positive, negative and stateful. Answer before the request
+deadline and return the exact binding unchanged.
 
-The complete wire format and claim boundary are in the
+The complete wire format, and what each record shows, are in the
 [v1 contract](contracts/delegated-context-provider-v1.md).
 
 ## Built-in optional provider adapters
 
-AtMem includes a shared provider runtime plus independently installable Mem0,
-LangGraph, and Pydantic AI adapters. They emit this same v1 contract and do not
-receive special trust or bypass verification. Start with the
+AtMem includes a shared provider runtime and separate optional Mem0, LangGraph
+and Pydantic AI adapters. They use this same v1 contract, and AtMem verifies them
+like any other provider. Start with the
 [context-provider adapter guide](context-provider-adapters.md), or inspect all
 commands locally:
 

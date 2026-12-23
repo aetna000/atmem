@@ -8,11 +8,11 @@ atmem audit memories.db user-1
 python tools/verify_audit.py memories.db --subject user-1
 ```
 
-The built-in and independent verifier check the same hash-chain invariants. Keep the verifier with exported evidence when another party must reproduce the check.
+The built-in and independent verifiers apply the same hash-chain checks. Keep the verifier with exported evidence when another party must reproduce the check.
 
 ## Investigate influence
 
-Start with ordinary words, a time window, session, actor, event type or record ID. Then follow the record drawer from source and interpretation through admission, recall, context injection and response binding. A signed Context Receipt records the items a gateway returned. For model-input delivery, inspect the host’s delivery confirmation. Use Trace to find subsequent notes to investigate. [Context Receipts and Trace](website/context-receipts.md)
+Start with ordinary words, a time window, session, actor, event type or record ID. Then open the record to follow it from its source and interpretation to admission, recall, context injection and the response. A signed Context Receipt records the items a gateway returned. For model-input delivery, inspect the host’s delivery confirmation. Use Trace to find subsequent notes to investigate. [Context Receipts and Trace](website/context-receipts.md)
 
 ## Export
 

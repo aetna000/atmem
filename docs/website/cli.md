@@ -5,7 +5,18 @@ agent connections, source structure, memory search and deletion. See the
 [Code structure reference](../atmem-code-structure.md) for advanced interfaces.
 
 Use `atmem --help` and `atmem COMMAND --help` for the installed version's
-complete argument reference. Select the same AtMem Home and database as the process you want to inspect.
+full list of options. Use the same AtMem Home and database as the agent you want to inspect.
+
+## Connect a coding agent
+```bash
+atmem setup --local --agent claude    # no account
+atmem setup --agent codex             # with an atmem.ai key
+atmem show rec_ID
+atmem edit rec_ID "new text"
+atmem forget rec_ID
+```
+
+Other agent names: `cursor`, `copilot`, `cowork`, `agy` and `grok`.
 
 ## Setup and inspection
 ```bash
@@ -18,13 +29,12 @@ atmem home status
 atmem home verify
 ```
 
-Initialization creates local identity/state. Dashboard sign-in is separate from
-agent/API credentials. `atmem status` shows installed AtMem, AtBot and AtFlows
+`atmem init` creates your memory and your local sign-in. The dashboard sign-in is separate from
+agent and API keys. `atmem status` shows installed AtMem, AtBot and AtFlows
 versions and available local dashboard links; `atflows status` checks the
-separately managed AtFlows server. Neither status command reveals an existing
-password. Status and verify are inspection operations.
+AtFlows server. Status and verify change nothing and never show a password.
 
-## Connect and govern
+## Connect OpenClaw
 ```bash
 atmem openclaw install
 atmem control activate
@@ -33,7 +43,7 @@ atmem control restore
 
 Installation and activation change host configuration. Review
 [OpenClaw setup](../openclaw-setup.md) first. Restore reinstates preserved native
-state; it cannot undo an email, purchase or prior model output.
+settings and memory. Emails, purchases and earlier answers stay as they were.
 
 ## Inspect Context Receipts and Trace
 
@@ -65,8 +75,8 @@ atmem blackbox show RUN_ID
 atmem blackbox verify RUN_ID
 ```
 
-Replace RUN_ID with a recorded run. Exact evidence inspection/export requires the
-corresponding evidence privilege; a legacy hash projection is not the plaintext vault.
+Replace RUN_ID with a recorded run. To read or export the full text you need the matching
+[evidence role](evidence.md).
 
 ## Optional AtFlows review
 Use the run and session IDs from the recorded run. Set `START_MS` and `END_MS` to the start and end of its time window in Unix epoch milliseconds.
@@ -82,9 +92,8 @@ Confirm AtFlows is running before reviewing a run. The command
 requires an authorized AtMem evidence token from `ATMEM_EVIDENCE_TOKEN` or an
 interactive prompt. Standalone AtFlows asks for its Administrator password;
 delegated AtFlows asks for an AtMem username and password. It prints a versioned JSON report by
-default; add `--human` for a concise terminal view. The report contains
-read-only, exact-session trace-error leads, not causal conclusions. See the
-[AtFlows guide](atflows.md) for limits and setup.
+default; add `--human` to read it in the terminal. The report lists the errors AtFlows recorded in
+that session. See the [AtFlows guide](atflows.md) for setup.
 
 ## Upgrade and recovery
 Follow the [2.9.1 release commands](../releases/v2.9.1.md) and

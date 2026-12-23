@@ -1,10 +1,12 @@
 # User-powered AtBot command provider
 
-Run AtBot with a trusted, owner-supplied command wrapper around the user's selected model or CLI. It receives one
-JSON request on stdin and must return one JSON object on stdout. This is a generic
-transport; native Codex/Claude command syntax and login have not been qualified.
+AtBot can run your own model or CLI through a wrapper command that you supply. AtBot sends the wrapper one JSON
+request on stdin, and the wrapper returns one JSON object on stdout. The wrapper handles the command syntax and
+login of the CLI it calls, such as Codex or Claude. AtMem does not include or test wrappers for them.
 
-A provider configuration can select the transport explicitly
+AtBot is optional. Install it with `atmem[atbot]`.
+
+A provider configuration selects the command like this:
 
 ```json
 {
@@ -17,28 +19,24 @@ A provider configuration can select the transport explicitly
 }
 ```
 
-Use remote classification when the wrapper or underlying CLI sends data to a
-hosted model. Existing AtBot remote-egress authorization, sensitivity checks and
-explicit remote invocation still apply. User-funded processing can still be
-remote. Local classification requires an actual local-only
-wrapper/model. The operator configures this boundary; AtBot cannot sandbox or
-verify arbitrary executables.
+Use `remote` when the wrapper or the CLI behind it sends data to a hosted model, even if you pay for that model
+yourself. AtBot's permission for remote use and its sensitivity checks then apply. Use `local` only when both the
+wrapper and the model run on your computer. You set this value, and AtBot relies on it: it cannot sandbox a
+program or check where it sends data.
 
-The request contains format `atbot-command-request-v1`, system, prompt, schema and
-model. Prompt content is passed as data, never interpolated into an argv or shell
-command. The process executes in a disposable directory. Requests are capped at
-256 KiB and output at 1 MiB with a configurable deadline up to 300 seconds.
-Diagnostics are not echoed into service results. POSIX process groups are stopped
-on completion or failure. On Windows only the direct process is terminated; use a
-wrapper that owns child cleanup before qualifying that platform.
+The request contains the format `atbot-command-request-v1`, system, prompt, schema and model. The prompt is passed
+as data and never becomes part of a command line. The process runs in a temporary directory. A request can be up to
+256 KiB and the output up to 1 MiB. You can set a time limit of up to 300 seconds. Error output from the command is
+not copied into results.
 
-The process inherits the user's environment for existing CLI login and model
-configuration. Configure only trusted commands. The wrapper must enforce its own
-tool and network restrictions. AtBot's existing proposal validation remains in
-place, and AtMem retains authority over memory admission and changes.
+On macOS and Linux, AtBot stops the whole process group when the command finishes or fails. On Windows it stops only
+the process it started, so your wrapper must stop any child processes itself.
 
-Availability reports executable presence, not authenticated model health. No
-real model or paid CLI call was used in the command transport's fixture tests.
+The process inherits your environment so that your CLI login and model settings work. Configure only commands you
+trust. The wrapper must enforce its own tool and network restrictions. AtBot checks every proposal that comes back,
+and AtMem decides what is stored or changed.
+
+The availability check confirms that the program exists. It does not check your login or call the model.
 
 ## Configure from AtMem CLI
 
@@ -47,8 +45,6 @@ atmem atbot configure --provider user-cli --model user-selected-model \
   --command-json '["/absolute/path/to/trusted-wrapper"]' --command-egress remote
 ```
 
-Use `--command-egress local` only for a local-only model. Configuration files stay
-owner-private. The profile defaults to remote egress because a locally launched CLI
-can still send data to a hosted provider. Existing remote invocation and sensitivity
-rules continue to control what the companion may submit. Use environment-based CLI
-login and credentials; never embed secrets in command arguments.
+`--command-egress` defaults to `remote`, because a CLI started on your computer can still send data to a hosted
+provider. Use `--command-egress local` only for a model that runs locally. Only you can read the configuration
+files. Log in through your CLI or environment variables, and never put secrets in command arguments.

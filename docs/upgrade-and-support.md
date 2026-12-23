@@ -1,7 +1,11 @@
 # Upgrade, compatibility and support
 
-Upgrade the local packages and restart connected clients. Cloud access rules do
-not change your local package versions or start an automatic upgrade job.
+```bash
+python -m pip install --upgrade atmem==2.9.1
+```
+
+Then run your `atmem setup` command again for each agent and restart the agents. AtMem never upgrades itself: signing
+in to atmem.ai leaves the version on your computer as it is.
 
 ## Preserve a recoverable installation
 
@@ -15,41 +19,26 @@ atmem home verify --json
 atmem home snapshot /private/backups/atmem-before-upgrade --json
 ```
 
-Use your configured Home and a new private snapshot destination. Existing Home
-snapshot/migration checks refuse unsafe active or incompatible state; resolve
-those checks rather than copying a live database and assuming it is consistent.
-Keep encryption keys through their supported recovery path. Never publish a
-snapshot or place credentials in agent prompts or repository artifacts.
+Use your own Home and a new private folder for the snapshot. The snapshot stops with an error when an agent is still
+writing: close it and try again, instead of copying a database in use. The snapshot contains your encryption keys, so
+keep it private.
 
-After a release is published and qualified for your selected host, install its
-exact version in the intended environment, run `python -m pip check`, restart
-local MCP/companion processes and verify remember/recall and a denied private
-scope with test data. Use a separately identified agent for each key.
-AtBot compatibility is pinned by the `atbot` extra; bridge pins are explicit.
-No unattended upgrade is enabled by login or signup.
+After the upgrade, run `python -m pip check`, restart your agents, and try saving and finding a test memory.
 
-Rollback requires both a compatible package version and a compatible data
-generation. Installing an older package is not a reverse migration. Preserve the
-original generation until validation succeeds. Existing `atmem home migrate`
-supports prepared/committed generations and explicit rollback of an uncommitted
-destination; follow its own contract for the selected source format.
+To go back to an older version you need the snapshot too. Installing an older package does not convert the data back,
+so keep the snapshot until you are happy with the new version. `atmem home migrate` can also be rolled back until you
+commit it.
 
 ## Governance interface compatibility
 
-The optional cloud connection and response/policy formats are versioned v1.
-Unsupported formats fail closed. A service may add optional fields without
-changing existing meanings; incompatible semantics need a new version and a
-documented migration. A read-byte budget or scope denial cannot become permission
-because another host or package version omits a field. Restart hosts after a
-credential/enforcement change; active policy caching is bounded to five minutes; key expiry still applies inside
-that cache window.
+The connection to atmem.ai uses versioned formats, now v1. AtMem refuses a format it does not know. New optional
+fields keep their old meaning, and a change in meaning gets a new version with migration steps. Restart your agents
+after changing a key or an access rule. Agents keep a rule for up to five minutes, and a key's end date applies at once.
 
 ## Release support
 
-AtMem 2.9.1 pairs with the optional AtBot 0.1.3 and the OpenClaw bridge 2.9.1. Persisted-data
-upgrade checks include 2.3.12 stable and 2.3.11b1. After upgrading OpenClaw, run `atmem openclaw memory status` and `atmem control verify`. On a gateway, use `atmem receipts status` to check issuance. Select a compatible version for
-each host/provider and preserve the supported backup path when updating agents.
-
+AtMem 2.9.1 pairs with the optional AtBot 0.1.3 and the OpenClaw bridge 2.9.1. Every stable release is
+tested by upgrading real data from earlier versions, from 2.1.0 to 2.9.0. After upgrading OpenClaw, run `atmem openclaw memory status` and `atmem control verify`. On a gateway, use `atmem receipts status` to check issuance. 
 For installation or commercial support, contact hello@atmem.ai with the AtMem,
 companion and host versions, OS, selected integration and a redacted diagnostic.
 Keep credentials and private memory out of reports. Commercial maintenance terms

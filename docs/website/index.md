@@ -23,37 +23,31 @@ what all your agents remember, where it is stored and who shares it
 
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs
-without an API key. Then [connect an agent](integrations.md)
-and follow its setup and activation instructions.
+without an API key. Then [connect an agent](integrations.md).
 
-## Source-backed discovery
+## Memory for one code project
 
-Use source-backed, read-only discovery in explicitly configured SDK or host
-integrations. [Evidence discovery guide](../evidence-discovery.md)
+AtMem Code lets your coding agents search a project's structure, earlier decisions
+and test results. You can inspect what it keeps and move it, encrypted, to another
+clone. Start with the [Code guide](../atmem-code.md).
 
-## Shared coding memory
-
-Optional AtMem Code connects source-backed project structure with searchable
-coding experience. Share authorized project memory across agents, inspect what
-was retained, and move encrypted project memory between clones. Start with the
-[Code guide](../atmem-code.md).
+To let an agent look up original source passages while it works, see
+[evidence discovery](../evidence-discovery.md).
 
 ## Explore the documentation
-- [Product portfolio](portfolio.md): AtMem, AtBots, AtFlows, AI Architect and AtSys roles, source repositories and integration boundaries.
+- [Product portfolio](portfolio.md): AtMem, AtBots, AtFlows, AI Architect and AtSys, and where to find each one.
 - [Getting started](getting-started.md): installation, first memory and troubleshooting.
-- [AtBot](atbot.md): optional model-assisted memory proposals governed by AtMem.
-- [AtFlows](atflows.md): local observability, optional shared login and evidence-review leads.
+- [AtBot](atbot.md): an optional helper that suggests and ranks memories.
+- [AtFlows](atflows.md): see your model calls, tokens and costs on your own computer.
 - [Integrations](integrations.md): OpenClaw, frameworks, MCP and delegated providers.
 - [Reference](reference.md): commands, HTTP, retrieval, evidence and storage.
-- [Examples](examples.md): small runnable workflows and expected results.
+- [Examples](examples.md): small workflows you can run.
 - [Releases](releases.md): changes, compatibility and upgrade instructions.
 
-## Know what the evidence proves
-AtMem retains what supported host boundaries supply. A successful tool return shows
-what the host observed; confirming an external purchase or message needs evidence
-from that system.
-Missing historical content cannot be reconstructed from a hash.
-Read [evidence and roles](evidence.md) before choosing a capture profile.
+## What the records show
+AtMem records the memory each agent was shown and what its program reported. A payment
+or a message is confirmed by the system that sent it. See
+[evidence and roles](evidence.md) to choose what is recorded.
 
-Guides describe stable package behavior and mark opt-in features. For older installations, read that version's release
-notes and upgrade instructions; full historic guide sets are not published here.
+These pages describe AtMem 2.9.1. For an older version, read
+[its release notes](releases.md).

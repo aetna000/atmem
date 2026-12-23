@@ -10,7 +10,7 @@ In the [three-agent receipt walkthrough](context-receipts.md#try-it-with-three-a
 
 ## Connect a real runtime
 These examples require the corresponding installed host and configured model.
-They can incur model costs and are not run by this website.
+Your model provider may charge for them.
 - [OpenClaw onboarding](../examples/onboarding/openclaw.md)
 - [Pydantic AI lifecycle](../framework-adapters.md#pydantic-ai)
 - [LangGraph lifecycle](../framework-adapters.md#langgraph-and-langchain)
@@ -25,14 +25,14 @@ Authorization: Bearer <local-credential>
 ```
 
 The response describes the local service health. Without a valid credential the
-request is rejected; a listening TCP port alone is not authenticated access.
+request is refused.
 Use the [HTTP reference](../http-api.md) for the actual response contract and
 [troubleshooting](troubleshooting.md) for authentication failures.
 
 ## Verify what reached a model
 After a supported host turn, inspect Sessions in the local dashboard. Follow the
-request, context disposition, model input/output and tool timeline. Prepared context
-is not confirmed delivery. See [Black Box interpretation](../agent-blackbox.md).
+request, the memory the agent got, the model's answer and the tools it used. See the
+[Agent Black Box](../agent-blackbox.md).
 
 ## Cleanup and side effects
 The first-memory example deletes its temporary files automatically. Agent examples
@@ -41,6 +41,5 @@ Return to shadow to stop future injection; this does not undo past tool actions.
 
 ## Measured memory adaptation (opt-in)
 
-The [study guide](../measured-memory-adaptation.md) includes a model-free contract
-example and an explicitly paid, cost-bounded public database study. The paid study
-keeps exact exchanges encrypted and never activates a production policy.
+The [study guide](../measured-memory-adaptation.md) has an example that needs no model, and a
+study on a public database that uses a paid model, with a spending limit.

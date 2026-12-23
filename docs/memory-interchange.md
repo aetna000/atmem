@@ -1,22 +1,24 @@
 # Neutral memory interchange and Mem0 migration
 
-AtMem's line-delimited JSON archive begins with an
-`atmem-memory-archive-v1` manifest followed by individually digested neutral
-records. Each record carries an explicit tenant, subject, workspace and agent
-scope, lifecycle state, source metadata, evidence and supported history.
+AtMem exports memories to a line-delimited JSON archive. The file starts with an `atmem-memory-archive-v1` manifest,
+followed by one record per line, each with its own digest. Every record carries its tenant, subject, workspace and
+agent scope, its lifecycle state, source metadata, evidence and any supported history.
 
-Mem0 mapping preserves source IDs, content, metadata and source timestamps.
-Unknown vendor fields are counted in `unsupported_fields`; vectors, graphs,
-credentials and undocumented fields are never trusted as canonical data.
-Missing scope is an error, not a broad default.
+## Import
 
-Imports always start with deterministic `dry_run()`. Conflicts and sensitive
-records require explicit review. Commits use atomic batches, stable source IDs,
-canonical generation changes and durable checkpoints. An interruption resumes
-after the last acknowledged batch, while an exact replay returns the same run
-receipt. Rollback tombstones only record IDs created by that run.
+Importing from Mem0 keeps source IDs, content, metadata and source timestamps. Fields AtMem does not recognize are
+counted in `unsupported_fields` and are not imported. That includes vectors, graphs and credentials. You must give a
+complete scope. If any part is missing, the import stops with an error.
 
-Exports reapply current authorization and lifecycle at execution time. Their
-receipt binds the archive bytes and record-set digest. Back up canonical state
-before a large migration; rollback does not restore foreign fields listed as
-unsupported in the mapping report.
+Start with `dry_run()` to see what an import would do. The same input gives the same plan. Conflicts and sensitive
+records need your approval before you can commit. Records are committed in atomic batches with saved checkpoints. If
+an import is interrupted, run it again and it continues after the last completed batch. Importing the same archive
+again returns the receipt from the first run.
+
+Rollback forgets only the records that the run created. It does not restore fields listed as unsupported in the
+mapping report, so back up your memory before a large migration.
+
+## Export
+
+An export reads your memories as they are when it runs, and includes only active ones unless you ask for inactive
+ones too. Its receipt contains digests of the archive file and of the set of records.

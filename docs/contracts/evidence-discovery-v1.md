@@ -1,6 +1,6 @@
 # Evidence discovery v1
 
-Introduced as an opt-in SDK/host contract in AtMem 2.3.10b1.
+Status: stable; you turn it on in the SDK or host.
 
 ## Authority and lifetime
 

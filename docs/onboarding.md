@@ -1,13 +1,10 @@
 # Guided onboarding
 
-Discovery is read-only. The shared state contract turns failed checks into an
-explicit plan; mutating actions require consent. Each successful action is
-checkpointed, so rerunning resumes instead of duplicating it. Activation is
-blocked until test capture, paraphrase, context, evidence, and restore
-readiness are all proven. Rollback applies compensators in reverse receipt
-order and disables activation.
+Onboarding first looks at your setup without changing it, then shows a plan. Nothing changes until you agree.
 
-The CLI and dashboard should render this same JSON contract. Health details and
-memory explanations are evidence-based and redact prompts, memory text, keys,
-and connection strings. Existing users can discover and plan without
-changing their setup, then explicitly apply or roll back.
+Each finished step is saved, so you can run it again after an interruption and it continues where it stopped. AtMem
+becomes active only after test memories were saved, found, shown to the agent and restored correctly. To undo the
+setup, roll back: the steps are reversed in order and AtMem is switched off.
+
+The command line and the dashboard show the same plan. Prompts, memory text, keys and connection strings are left out
+of the health details.

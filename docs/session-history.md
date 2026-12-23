@@ -148,7 +148,7 @@ as something to obey.
 
 As new turns arrive, AtMem looks at your own prompts (never the agent's
 answers or tool output) for things worth keeping: preferences, decisions,
-names. It uses the same rules as `atmem remember`. A prompt with no rule match
+names. It uses the same rules as `atmem remember`. If no rule matches, a prompt
 is kept word for word only when it says so plainly: "remember", "from now on",
 "always", "never", "I prefer". The first time you turn history on, it looks
 back 30 days.
@@ -189,7 +189,7 @@ as in Mem0.
 ## Privacy
 
 - **On your machine.** The index is `~/.atmem/history/history.db`, readable only
-  by you (on Windows, an owner-only access list). If your AtMem household is
+  by you (on Windows, an owner-only access list). If your AtMem memory is
   encrypted, the index uses the same key.
 - **Secrets are removed before anything is stored.** API keys, tokens, JWTs,
   passwords, private keys, connection-string passwords and `.env` style
@@ -205,7 +205,7 @@ as in Mem0.
 
   A turn that contains `<!-- atmem:private -->` is never indexed.
 - **Remove the index.** `atmem history forget --host codex`, `--session ID` or
-  `--all` deletes index rows. Your session files are not touched.
+  `--all` removes turns from the index. Your session files are not touched.
 - **Follows your files.** When you delete a session file, its turns leave the
   index on the next two passes. Holds, receipts and facts already taken from it
   stay.
@@ -280,8 +280,8 @@ atmem history status
 
 shows, per host, whether it is on, how many sessions and turns are indexed,
 and when the last turn was written. It also lists any record type in a host's
-files that this version of AtMem does not read yet, so a host update never
-breaks indexing silently.
+files that this version of AtMem does not read, so you notice when a host
+update changes its files.
 
 Indexing runs inside `atmem mcp` every few seconds, in one process at a time.
 `atmem history sync` runs one pass by hand; `--full` reads every file again
@@ -290,7 +290,7 @@ from the start.
 To check how a host's files are structured on your machine without showing
 any of their content, run `python scripts/history_format_probe.py claude`
 (or `codex`) from a source checkout. It prints record types and key names with
-counts, nothing else.
+counts.
 
 ## Hosts
 
@@ -305,4 +305,4 @@ counts, nothing else.
 | Cursor | Cursor's `state.vscdb`, opened read-only |
 | Your app | whatever you send to `history_append` / `Memory.history.append` |
 
-Works the same on macOS, Linux and Windows.
+Session history works the same on macOS, Linux and Windows.
