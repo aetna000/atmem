@@ -4253,7 +4253,9 @@ class Memory(Mem0CompatibleAPI):
             document = " ".join(
                 (
                     str(record.get("content") or ""),
-                    str(record.get("fact_key") or "").replace("_", " "),
+                    # A label for bookkeeping is not part of what the memory says.
+                    "" if str(record.get("fact_key") or "").startswith("correction-")
+                    else str(record.get("fact_key") or "").replace("_", " "),
                 )
             )
             paraphrase = paraphrase_score(query, document)
@@ -4639,6 +4641,7 @@ class Memory(Mem0CompatibleAPI):
         old_expiry = old_raw.get("expires_at")
         if isinstance(old_expiry, str) and old_expiry <= _now_iso():
             raise ValueError(f"record {record_id} has expired")
+        stated = extract_facts(corrected, source_type="user_message")
         result = self.remember(
             subject_id,
             message=corrected,
@@ -4649,7 +4652,7 @@ class Memory(Mem0CompatibleAPI):
             agent_id=old_raw.get("agent_id"),
             expires_at=old_expiry,
             interpreted_fact=corrected,
-            interpreted_fact_key=old.get("fact_key") or f"correction-{record_id}",
+            interpreted_fact_key=old.get("fact_key") or (stated[0].fact_key if stated else None) or f"correction-{record_id}",
             raw={
                 "interpreter": "agent-correction" if by_agent else "human-correction",
                 "interpretation_assurance": "stated_by_agent" if by_agent else "verified_by_user",

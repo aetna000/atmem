@@ -607,7 +607,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
     setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
     setup_parser.add_argument("--project", help="Use this workspace only in one folder (default: every project on this computer)")
-    setup_parser.add_argument("--no-lookup", action="store_true", help="Do not look up memory on each message in Claude Code and Codex (removes it if it was on)")
+    setup_parser.add_argument("--no-lookup", action="store_true", help="Do not look up memory on each message (removes it if it was on)")
     setup_parser.add_argument("--add-workspace", action="store_true", help="Keep the agent's other workspaces too (default: one agent, one workspace)")
     setup_parser.add_argument("--json", action="store_true")
     setup_parser.add_argument("--quiet", action="store_true", help="Suppress human progress on stderr")

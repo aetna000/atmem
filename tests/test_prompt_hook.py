@@ -155,3 +155,81 @@ def test_access_rules_are_not_fetched_for_every_message(tmp_path, monkeypatch):
     prompt_hook._policy_cache(guard)
     guard.check("s")
     assert len(asked) == 2
+
+
+def test_copilot_gets_the_memory_with_the_message_and_a_reminder_when_it_starts(base, tmp_path, monkeypatch):
+    monkeypatch.setenv("COPILOT_HOME", str(tmp_path / ".copilot"))
+    save(base, WS, "My favourite colour is blue")
+    save(base, OTHER, "My favourite colour is purple")
+    config = tmp_path / ".copilot" / "mcp-config.json"
+    config.parent.mkdir()
+    config.write_text(json.dumps({"mcpServers": {"atmem": entry(base, WS)}}))
+    folder, repo = tmp_path / "it's here", tmp_path / "repo"
+    folder.mkdir(), (repo / "src").mkdir(parents=True), (repo / ".git").mkdir(), (repo / ".github").mkdir()
+    own = repo / ".github" / "mcp.json"
+    own.write_text(json.dumps({"mcpServers": {"atmem": entry(base, OTHER)}}))
+    done = prompt_hook.install(config, base)
+    assert done["enabled"] and done["changed"] and prompt_hook.describe(done) == "yes"
+    assert prompt_hook.install(own, base) == {**done, "changed": False}
+    hooks = json.loads(Path(done["path"]).read_text())["hooks"]
+
+    def fire(event, cwd, **data):
+        hook = hooks[event][0]
+        command = ["powershell", "-NoProfile", "-Command", hook["powershell"]] if os.name == "nt" else ["bash", "-c", hook["bash"]]
+        run = subprocess.run(command, input=json.dumps({"cwd": str(cwd), **data}), capture_output=True, text=True, timeout=60)
+        assert run.returncode == 0, run.stderr
+        return json.loads(run.stdout)["additionalContext"] if run.stdout.strip() else ""
+
+    ask = "build me a calcuator in my fav color"
+    assert "blue" in fire("userPromptSubmitted", folder, prompt=ask)
+    inside = fire("userPromptSubmitted", repo / "src", prompt=ask)
+    assert "purple" in inside and "blue" not in inside
+    assert "search_memory before asking" in fire("sessionStart", folder, source="new")
+    config.write_text("{}")  # AtMem removed from Copilot.
+    assert fire("sessionStart", folder, source="new") == fire("userPromptSubmitted", folder, prompt=ask) == ""
+    assert prompt_hook.install(config, base, enabled=False)["changed"] and not Path(done["path"]).exists()
+
+
+def test_a_preference_inside_a_task_is_searched_by_itself():
+    assert prompt_hook._searches("build me a calculator in my fav colour") == ["build me a calculator in my fav colour", "my fav colour"]
+    assert prompt_hook._searches("Use my editor theme, and our naming rules. Then my editor theme.")[1:] == \
+        ["my editor theme", "our naming rules"]
+    assert prompt_hook._searches("deploy my app to my usual region")[1:] == ["my app", "my usual region"]
+    assert prompt_hook._searches("refactor the parser") == ["refactor the parser"]
+    assert len(prompt_hook._searches("my a, my b, my c, my d, my e")) == 4
+
+
+def test_antigravity_gets_the_memory_once_for_each_message(base, tmp_path):
+    save(base, WS, "My favourite colour is blue")
+    save(base, OTHER, "My favourite colour is purple")
+    config, project = tmp_path / ".gemini" / "config" / "mcp_config.json", tmp_path / "shop"
+    config.parent.mkdir(parents=True), (project / ".agents").mkdir(parents=True)
+    config.write_text(json.dumps({"mcpServers": {"atmem": entry(base, WS)}}))
+    hooks = config.with_name("hooks.json")
+    hooks.write_text(json.dumps({"mine": {"Stop": []}}))
+    assert prompt_hook.install(config, base)["changed"] and prompt_hook.install(config, base)["changed"] is False
+    assert json.loads(hooks.read_text())["mine"] == {"Stop": []}
+
+    def fire(path, cwd, number=0):
+        command = json.loads(path.read_text())["atmem-lookup"]["PreInvocation"][0]["command"]
+        event = {"lastUserInput": "What is my favourite colour?", "invocationNum": number, "cwd": str(cwd)}
+        run = subprocess.run(command, shell=True, input=json.dumps(event), capture_output=True, text=True, timeout=60)
+        return json.loads(run.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"] if run.stdout else ""
+
+    assert "blue" in fire(hooks, tmp_path) and fire(hooks, tmp_path, number=1) == ""
+    own = project / ".agents" / "mcp_config.json"
+    own.write_text(json.dumps({"mcpServers": {"atmem": entry(base, OTHER)}}))
+    prompt_hook.install(own, base)
+    assert "purple" in fire(own.with_name("hooks.json"), project) and fire(hooks, project) == ""
+    prompt_hook.install(config, base, enabled=False)
+    assert json.loads(hooks.read_text()) == {"mine": {"Stop": []}}
+
+
+def test_grok_gets_a_rule_and_a_file_of_the_users_is_left_alone(base, tmp_path, monkeypatch):
+    monkeypatch.setenv("GROK_HOME", str(tmp_path / "grok"))
+    target, rule = tmp_path / "grok" / "config.toml", tmp_path / "grok" / "rules" / "atmem.md"
+    assert prompt_hook.install(target, base)["enabled"] and "search_memory" in rule.read_text()
+    prompt_hook.install(target, base, enabled=False)
+    assert not rule.exists()
+    rule.write_text("mine")
+    assert "NOT on" in prompt_hook.describe(prompt_hook.install(target, base)) and rule.read_text() == "mine"

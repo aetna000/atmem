@@ -17,6 +17,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Stable releases
 
+### [2.9.1b12](v2.9.1b12.md) · 2026-12-23
+
+An open chat uses what you changed in another one, also in GitHub Copilot and Antigravity.
+
 ### [2.9.1b11](v2.9.1b11.md) · 2026-12-23
 
 Keys renew while your agents use them, so agents connected to atmem.ai no longer stop after 90 days.

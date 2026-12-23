@@ -13,7 +13,7 @@ Use Python 3.10–3.13 in a separate environment:
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install 'atmem[code]==2.9.1b11'
+python -m pip install 'atmem[code]==2.9.1b12'
 python -m pip check
 atmem-memory-study --help
 ```

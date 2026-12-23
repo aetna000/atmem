@@ -59,3 +59,16 @@ jobs:
       - name: Install and use it without Python, in three ways
         shell: cmd
         run: call packaging\windows\try.cmd "%CD%\out"
+
+  # Agents run this on every message, through PowerShell or cmd.
+  lookup:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Memory reaches each agent's messages
+        shell: cmd
+        run: python -m pip install --quiet . pytest && python -m pytest -q tests/test_prompt_hook.py tests/test_same_fact.py
