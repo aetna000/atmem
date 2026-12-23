@@ -1,8 +1,8 @@
 # Releases
 
-## Current stable release 2.9.1b12
+## Current stable release 2.9.1
 
-AtMem 2.9.1b12 installs on a company computer: the Windows installer needs no administrator, Python or PowerShell. Your agent searches its memory before asking you about your preferences or earlier decisions, and saves a lasting preference without being asked. The atmem.ai dashboard shows a connected agent as running instead of "Not reporting". `atmem setup` ends with a short plain summary; `--json` keeps the full result. [AtMem 2.9.1b12 release notes](../releases/v2.9.1b12.md)
+AtMem 2.9.1 gives Claude Code, Codex, GitHub Copilot and Antigravity your current memory with each message, so an open chat knows what you changed in another one. `atmem setup` connects more agents with one command, a Windows installer works without an administrator, Python or PowerShell, and you can see, correct or forget any memory by its ID. Workspace memory is encrypted. [AtMem 2.9.1 release notes](../releases/v2.9.1.md)
 
 ## Previous stable release 2.9.0
 

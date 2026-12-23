@@ -17,31 +17,13 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Stable releases
 
-### [2.9.1b12](v2.9.1b12.md) · 2026-12-23
+### [2.9.1](v2.9.1.md) · 2026-12-23
 
-An open chat uses what you changed in another one, also in GitHub Copilot and Antigravity.
-
-### [2.9.1b11](v2.9.1b11.md) · 2026-12-23
-
-Keys renew while your agents use them, so agents connected to atmem.ai no longer stop after 90 days.
-
-### [2.9.1b10](v2.9.1b10.md) · 2026-12-23
-
-GitHub Copilot sees AtMem's memory, and a setup for one folder also works in the folders inside it.
-
-### [2.9.1b9](v2.9.1b9.md) · 2026-12-23
-
-Install on a company computer: a Windows installer that needs no administrator, Python or PowerShell. `atmem setup` also connects GitHub Copilot, Claude Cowork, Antigravity and Grok.
-
-### [2.9.1b8](v2.9.1b8.md) · 2026-12-23
-
-Keep a workspace's memory on atmem.ai, if you turn it on, and use it on every computer you connect.
-
-### [2.9.1b7](v2.9.1b7.md) · 2026-12-22
-
-- Your agent searches memory before asking you, and saves lasting preferences without being asked.
-- The atmem.ai dashboard shows your agent as running instead of "Not reporting".
-- `atmem setup` ends with a short plain summary; `--json` keeps the full result.
+- Your agents get your current memory with each message, also in chats that are already open: Claude Code, Codex, GitHub Copilot and Antigravity.
+- Connect GitHub Copilot, Claude Cowork, Antigravity and Grok with one command, as you already could Claude Code, Codex and Cursor.
+- A Windows installer that needs no administrator, Python or PowerShell, and one line for Mac and Linux.
+- See, correct or forget any memory by its ID. Use AtMem with or without atmem.ai.
+- Workspace memory is encrypted.
 
 ### [2.9.0](v2.9.0.md) · 2026-12-21
 
