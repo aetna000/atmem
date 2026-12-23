@@ -10,7 +10,7 @@ def describe(journal, row):
     return {**dict(row), "title": journal.title(row)}
 
 
-def timeline(journal, subject, since=0, agent=None, receipt_id=None):
+def timeline(journal, subject, since=0, agent=None, receipt_id=None, limit=None):
     sql = """SELECT r.*,g.public FROM receipts r JOIN gateways g ON g.stream=r.stream
              WHERE subject=? AND t>=?"""
     params = [subject, since]
@@ -20,8 +20,12 @@ def timeline(journal, subject, since=0, agent=None, receipt_id=None):
     if receipt_id:
         sql += " AND id=?"
         params.append(receipt_id)
+    sql += " ORDER BY t DESC,r.rowid DESC"
+    if limit:
+        sql += " LIMIT ?"
+        params.append(limit)
     results = []
-    for row in journal.db.execute(sql + " ORDER BY t DESC,r.rowid DESC", params):
+    for row in journal.db.execute(sql, params):
         signed = json.loads(row["signed"])
         commits = json.loads(row["leaves"])
         if row["op"] == "write":
@@ -49,8 +53,42 @@ def timeline(journal, subject, since=0, agent=None, receipt_id=None):
 def failure_count():
     from atmem.home.layout import resolve_home
 
-    path = resolve_home() / "receipts/failures"
-    return path.stat().st_size if path.exists() else 0
+    from atmem.show import agent_homes, main_home
+
+    home = resolve_home()
+    homes = [home, *(agent_homes(home) if main_home(home) == home else [])]
+    paths = [root / "receipts/failures" for root in homes]
+    return sum(path.stat().st_size for path in paths if path.exists())
+
+
+def overview(scopes, connected):
+    """One status for several memory files: ``scopes`` pairs each journal with its subjects (None: all)."""
+    from datetime import datetime
+
+    midnight = int(datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+    count, agents, heads, pending, witnessed, errors = 0, set(), [], 0, 0, []
+    for journal, subjects in scopes:
+        for subject, agent in journal.db.execute("SELECT subject,agent FROM receipts WHERE t>=?", (midnight,)):
+            if subjects is None or subject in subjects:
+                count += 1
+                agents.add(agent)
+        heads += [json.loads(row[0])["sth"] for row in journal.db.execute(
+            "SELECT head FROM heads h WHERE size>0 AND size=(SELECT MAX(size) FROM heads WHERE stream=h.stream)")]
+        for state in journal.db.execute("SELECT * FROM streams"):
+            pending += state["seq"] - state["uploaded"]
+            witnessed = max(witnessed, state["witnessed"] or 0)
+            errors += [state["sync_error"]] if state["sync_error"] else []
+    return {
+        "enabled": all(journal.enabled() for journal, _ in scopes),
+        "receipts_today": count,
+        "agents_seen_today": len(agents),
+        "last_tree_head": max(heads, key=lambda head: head["t"], default=None),
+        "issuance_failures": failure_count(),
+        "cloud": {"connected": connected, "pending": pending if connected else 0,
+                  "last_witnessed_size": witnessed, "error": errors[0] if errors else None},
+        "local_days": scopes[0][0].days,
+        "memory_files": len(scopes),
+    }
 
 
 def status(journal, subject, connected):

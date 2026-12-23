@@ -770,9 +770,11 @@ class SQLiteStore:
         supersedes_id: str | None = None,
         fact_key: str | None = None,
         raw: dict[str, Any] | None = None,
+        record_id: str | None = None,
+        created_at: str | None = None,
     ) -> str:
-        record_id = _new_id("rec")
-        created_at = utc_now()
+        record_id = record_id or _new_id("rec")
+        created_at = created_at or utc_now()
         raw_value = raw or {}
         authority = raw_value.get("authority_scope") or {}
         authority_subject_id = authority.get("subject_id")
@@ -3639,7 +3641,10 @@ class SQLiteStore:
     ) -> list[dict[str, Any]]:
         if not fact_key:
             return []
-        params: list[Any] = [subject_id, fact_key]
+        from atmem.core.fact_keys import same_fact_keys
+
+        keys = same_fact_keys(fact_key)
+        params: list[Any] = [subject_id, *keys]
         exclusion = ""
         if exclude_id is not None:
             exclusion = "AND id != ?"
@@ -3647,7 +3652,7 @@ class SQLiteStore:
         rows = self._conn.execute(
             f"""
             SELECT * FROM records
-            WHERE subject_id = ? AND fact_key = ? AND status = 'active'
+            WHERE subject_id = ? AND fact_key IN ({','.join('?' * len(keys))}) AND status = 'active'
               {exclusion}
             ORDER BY created_at, id
             """,

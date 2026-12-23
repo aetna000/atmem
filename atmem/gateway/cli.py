@@ -12,6 +12,16 @@ from atmem.gateway.client import source_operation
 def main(argv=None):
     parser=argparse.ArgumentParser(prog='atmem gateway',description='Connect sources once; grant each agent its own access.')
     sub=parser.add_subparsers(dest='command',required=True)
+    guided=sub.add_parser('setup',help='Start here: connect a source to an agent by answering a few questions')
+    guided.add_argument('--source',required=True,help='The source ID shown on atmem.ai')
+    guided.add_argument('--agent',default='claude',help='The agent that will use it: claude, codex or cursor')
+    guided.add_argument('--type',choices=['sqlite','postgres','http','mem0','supermemory']);guided.add_argument('--database',help='SQLite file')
+    guided.add_argument('--tables',help='Tables the agent may read, separated by commas, or all');guided.add_argument('--url',help='Address of a web API')
+    guided.add_argument('--namespace',help='User ID in Mem0 or container tag in Supermemory')
+    guided.add_argument('--secret-stdin',action='store_true',help='Read the database address or API key from standard input')
+    guided.add_argument('--workspace');guided.add_argument('--host-config',help="The agent's settings file, when AtMem does not know it")
+    guided.add_argument('--server',action='store_true',help='Prepare a gateway server; agents on other computers connect to it')
+    guided.add_argument('--endpoint',help='Use a gateway that already runs on another server');guided.add_argument('--json',action='store_true')
     init=sub.add_parser('init',help='Create private self-hosted gateway configuration');init.add_argument('--workspace',required=True);init.add_argument('--config',required=True)
     for name in ('list','register','remove'):
         command=sub.add_parser(name,help={'list':'List permitted sources','register':'Register source metadata and per-agent grants','remove':'Remove cloud source authorization'}[name])
@@ -22,7 +32,9 @@ def main(argv=None):
     serve=sub.add_parser('serve',help='Serve authenticated source API and MCP on user infrastructure');serve.add_argument('--config',required=True);serve.add_argument('--host',default='127.0.0.1');serve.add_argument('--port',type=int,default=8766);serve.add_argument('--api-base',default='https://atmem.ai/api/governance',help='Governance control-plane URL; HTTPS or explicit loopback HTTP');serve.add_argument('--tls-cert');serve.add_argument('--tls-key')
     config=sub.add_parser('mcp-config',help='Generate or merge a secret-free gateway MCP host entry');config.add_argument('--endpoint',required=True);config.add_argument('--credential-file',required=True);config.add_argument('--host-config')
     for name in ('mcp','read','write','sources'):
-        command=sub.add_parser(name);command.add_argument('--endpoint',required=True,help='Self-hosted or managed gateway base URL');command.add_argument('--credential-file')
+        command=sub.add_parser(name);command.add_argument('--endpoint',required=name!='mcp',help='Self-hosted or managed gateway base URL')
+        if name=='mcp':command.add_argument('--config',help='Run the gateway in this process, with these settings')
+        command.add_argument('--credential-file')
         if name in {'read','write'}:command.add_argument('--source',required=True);command.add_argument('--text',required=True)
     health=sub.add_parser('heartbeat',help='Report this agent’s health to the dashboard');health.add_argument('--credential-file');health.add_argument('--status',choices=['ok','error'],default='ok');health.add_argument('--error-code')
     for name in ('managed-enable','managed-status','managed-disable','managed-connect','managed-disconnect'):
@@ -31,7 +43,11 @@ def main(argv=None):
         if name=='managed-disconnect':command.add_argument('--source',required=True)
     args=parser.parse_args(argv)
     try:
-        if args.command=='init':result=SourceRegistry(args.config).create(args.workspace)
+        if args.command=='setup':
+            from atmem.gateway.setup import setup,summary
+            result=setup(args)
+            if not args.json:print(summary(result));return 0
+        elif args.command=='init':result=SourceRegistry(args.config).create(args.workspace)
         elif args.command=='connect':result=SourceRegistry(args.config).put(args.source,args.connection_file)
         elif args.command in {'list','register','remove'}:
             spec=json.loads(Path(args.file).read_text(encoding='utf-8')) if args.command=='register' else None
@@ -81,8 +97,10 @@ def main(argv=None):
             finally:http.server_close()
             return 0
         else:
-            from atmem.gateway.http import RemoteGatewayClient
-            client=RemoteGatewayClient(args.endpoint,Path(args.credential_file) if args.credential_file else None)
+            from atmem.gateway.http import LocalGatewayClient,RemoteGatewayClient
+            credential=Path(args.credential_file) if args.credential_file else None
+            if args.command=='mcp' and bool(args.endpoint)==bool(args.config):raise ValueError('choose --endpoint or --config')
+            client=LocalGatewayClient(args.config,credential) if getattr(args,'config',None) else RemoteGatewayClient(args.endpoint,credential)
             if args.command=='mcp':
                 from atmem.gateway.mcp import GatewayMCPServer
                 GatewayMCPServer(client).serve();return 0
@@ -92,5 +110,7 @@ def main(argv=None):
     except Exception as error:
         # Paths and upstream errors may include secrets. Cloud errors have safe,
         # fixed messages and typed codes; everything else gets a fixed boundary.
+        if args.command=='setup' and not args.json:
+            print('Not connected: '+(str(error) if isinstance(error,(ValueError,RuntimeError,PermissionError)) else 'something went wrong ('+type(error).__name__+')')+'.',file=sys.stderr);return 2
         print(json.dumps({'ok':False,'error':getattr(error,'code','gateway_operation_failed'),'message':str(error) if hasattr(error,'code') or isinstance(error,(ValueError,RuntimeError)) and not isinstance(error,UnicodeError) else 'Gateway operation failed; check configuration and access privately.'}),file=sys.stderr)
         return 2

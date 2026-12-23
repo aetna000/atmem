@@ -116,6 +116,33 @@ def receipts(env: dict[str, str], days: int, active_ids: set[str] | None) -> dic
     return out
 
 
+def all_receipts(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """The receipts of every memory file together. Record IDs are unique across files."""
+    found = [part for part in parts if part["available"]]
+    if len(found) < 2:
+        return (found or parts)[0]
+    out = dict(found[0])
+    for key in ("receipts", "verified", "checked", "records_read", "records_shared",
+                "written_then_read_by_another_agent"):
+        out[key] = sum(part[key] for part in found)
+    never = [part["never_read"] for part in found]
+    out["never_read"] = None if None in never else sum(never)
+    out["most_read"] = sorted((row for part in found for row in part["most_read"]),
+                              key=lambda row: (-row["reads"], row["record"]))[:5]
+    agents: dict[str, dict[str, Any]] = {}
+    for row in (row for part in found for row in part["agents"]):
+        seen = agents.get(row["agent"])
+        if seen is None:
+            agents[row["agent"]] = dict(row)
+            continue
+        for key in ("reads", "writes", "records_read"):
+            seen[key] += row[key]
+        seen["last_access"] = max(filter(None, (seen["last_access"], row["last_access"])), default=None)
+    out["agents"] = [agents[name] for name in sorted(agents)]
+    out["label"] = "verified" if out["checked"] and out["verified"] == out["checked"] else "observed"
+    return out
+
+
 def _verified(check: Any, row: Any) -> bool:
     try:
         return bool(check(row))
@@ -124,7 +151,18 @@ def _verified(check: Any, row: Any) -> bool:
 
 
 def recall_events(env: dict[str, str], days: int) -> dict[str, Any] | None:
-    """Recalls the AtMem store itself recorded (count only; queries are never read)."""
+    """Recalls AtMem's memory files recorded (count only; queries are never read)."""
+    from .atmem_home import stores
+
+    parts = [part for part in (_recall_events(each, days) for each in stores(env)) if part]
+    if not parts:
+        return None
+    return {"recalls": sum(part["recalls"] for part in parts),
+            "returned_nothing": sum(part["returned_nothing"] for part in parts),
+            "last": max((part["last"] for part in parts if part["last"]), default=None), "label": "observed"}
+
+
+def _recall_events(env: dict[str, str], days: int) -> dict[str, Any] | None:
     p = atmem_paths(env)
     if not p["db"].is_file():
         return None

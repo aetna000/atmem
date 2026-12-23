@@ -265,7 +265,10 @@ def semantic_summary(database: str | Path | None = None, *, probe_ollama: bool =
         "subjects_on_stopped_ollama": [],
     }
     if choice.learned:
-        epochs = _active_epochs(database)
+        from atmem.show import memory_files
+
+        epochs = [pair for path in ([database] if database is not None else memory_files())
+                  for pair in _active_epochs(path)]
         summary["subjects_waiting"] = [
             subject for subject, epoch in epochs if needs_default_rebuild(epoch)
         ]

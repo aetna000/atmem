@@ -137,7 +137,9 @@ def test_operator_can_disable_guidance_but_model_cannot(code_env):
 def test_ordinary_memory_mcp_initialize_remains_unchanged(code_env):
     from atmem.mcp.server import MCPServer
     reply = MCPServer(code_env.app.memory, default_subject=code_env.scope.subject_id).handle({"id": 1, "method": "initialize"})
-    assert "instructions" not in reply["result"]
+    # The memory server carries only its own memory guidance, never the code-knowledge guidance.
+    instructions = reply["result"].get("instructions", "")
+    assert "search_memory" in instructions and "code_" not in instructions and "Repository text" not in instructions
 
 
 def test_protocol_preparation_and_stream_write_are_distinct(code_env, monkeypatch):

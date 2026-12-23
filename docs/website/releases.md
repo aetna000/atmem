@@ -1,6 +1,10 @@
 # Releases
 
-## Current stable release 2.9.0
+## Current stable release 2.9.1
+
+AtMem 2.9.1 gives Claude Code, Codex, GitHub Copilot and Antigravity your current memory with each message, so an open chat knows what you changed in another one. `atmem setup` connects more agents with one command, a Windows installer works without an administrator, Python or PowerShell, and you can see, correct or forget any memory by its ID. Workspace memory is encrypted. [AtMem 2.9.1 release notes](../releases/v2.9.1.md)
+
+## Previous stable release 2.9.0
 
 AtMem 2.9.0 gives a plain install the strongest AtMem. Learned semantic recall is built in: a local nomic-embed-text model, no API key, and on 470 LongMemEval questions it ranks the right past session first 90.5% of the time against Mem0's 86.7% with the same model. Your coding agents can search their past sessions across Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot and Cursor. The memory store is encrypted by default, search is about 20 times faster, and `atmem discover` shows what your agents remember and who shares it. [AtMem 2.9.0 release notes](../releases/v2.9.0.md)
 

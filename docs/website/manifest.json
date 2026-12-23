@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.0",
+  "version": "2.9.1",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.9.1",
+      "title": "AtMem 2.9.1 \u2014 Your agents use their memory without being told",
+      "source": "docs/releases/v2.9.1.md"
+    },
     {
       "slug": "releases/2.9.0",
       "title": "AtMem 2.9.0 \u2014 Better recall by default, session history, encrypted by default",

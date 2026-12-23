@@ -37,12 +37,12 @@ class GovernanceClient:
             raise ValueError("enter a scoped AtMem API key")
         self.token = token
 
-    def request(self, path: str, *, method: str = "GET", body: dict | None = None):
+    def request(self, path: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15):
         request = Request(self.api_base + path, method=method,
             data=json.dumps(body).encode() if body is not None else None,
             headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json"})
         try:
-            with build_opener(NoRedirect).open(request, timeout=15) as response:
+            with build_opener(NoRedirect).open(request, timeout=timeout) as response:
                 raw = response.read(262145)
         except HTTPError as error:
             from re import fullmatch

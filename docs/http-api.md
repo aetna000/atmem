@@ -1,5 +1,32 @@
 # HTTP API and clients
 
+## Your memories, from any program on this computer
+
+Run `atmem api`. It prints the address and the file that holds the token. It needs
+no local account or migration, and covers every workspace on this computer.
+
+```bash
+TOKEN=$(cat ~/.atmem/config/local-api.token)
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8769/v1/export
+```
+
+| Request | What it does |
+| --- | --- |
+| GET `/v1/workspaces` | Workspaces with memory on this computer |
+| GET `/v1/memories?query=…&limit=…&workspace=…` | List, or search with `query` |
+| POST `/v1/memories` with `{"content": "…", "workspace": "…"}` | Save a memory |
+| GET `/v1/memories/{id}` | Read one |
+| PATCH `/v1/memories/{id}` with `{"content": "…"}` | Correct one; returns the new version's ID |
+| POST `/v1/memories/{id}/forget` | Forget one; returns a receipt |
+| GET `/v1/export?workspace=…` | Every current memory as JSON |
+
+`workspace` can be left out when there is only one. A blocked memory cannot be
+corrected until its block is undone. The API answers programs on this computer
+only, refuses web pages, and is not reported to Activity on atmem.ai.
+The same actions are `atmem edit`, `atmem forget`, `atmem show` and `atmem export`.
+
+The rest of this page describes the API of `atmem dashboard`.
+
 ## Evidence-complete retrieval context (V2)
 
 POST `/v1/retrieval/context` runs the governed typed retrieval path for the

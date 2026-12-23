@@ -17,9 +17,9 @@ from . import cloud
 from .bundle import export_window, verify_window
 from .encoding import loads
 from .extract import record_item
-from .journal import Journal
+from .journal import Journal, switched_off
 from .keys import key_file
-from .queries import failure_count, holds, resolve, status, timeline, trace
+from .queries import failure_count, holds, overview, resolve, status, timeline, trace
 
 
 
@@ -154,6 +154,64 @@ def add_cloud(result, journal, subject, store, client):
     )
 
 
+def _signer(journal):
+    """The agent whose own key signed this file's receipts, when this AtMem Home signed none."""
+    from atmem.show import agent_homes
+
+    known = {row[0] for row in journal.db.execute("SELECT public FROM gateways g JOIN streams s USING(stream) WHERE s.seq>0")}
+    for home in agent_homes():
+        try:
+            key = Ed25519PrivateKey.from_private_bytes((home / "receipts/gateway.key").read_bytes())
+        except (OSError, ValueError):
+            continue
+        if key.public_key().public_bytes_raw().hex() in known:
+            return home
+    return None
+
+
+def everywhere(args, stack, binding, client):
+    """The journals of every memory file, for a command that named none."""
+    from atmem.show import agent_homes, memory_files
+
+    subjects = None if args.subject is None else {args.subject}
+    scopes = []
+    for path in memory_files():
+        journal = Journal(str(path), workspace=binding.get("workspaceId"))
+        stack.callback(journal.db.close)
+        scopes.append((journal, subjects))
+    connected = bool(client) or any((home / "config/governance/connection.json").exists() for home in agent_homes())
+    return scopes, connected
+
+
+def find_scope(args):
+    """The memory file and scope a trace is about, or the choices when its text fits several memories."""
+    from atmem.memory import Memory
+    from atmem.show import locate, memory_files
+
+    query = " ".join(args.query)
+    release = args.query[0] == "release" and len(args.query) == 2
+    if not os.getenv("ATMEM_DB") and args.subject is None and (release or query.startswith("rec_")):
+        found = locate(incident=args.query[1]) if release else locate(query)
+        if found:
+            return found, None
+    if release:
+        return None, None
+    found = {}
+    for path in memory_files():
+        with ExitStack() as stack:
+            memory = Memory(str(path), auto_vectors=False)
+            stack.callback(memory.close)
+            journal = Journal(str(path))
+            stack.callback(journal.db.close)
+            seen = [row[0] for row in journal.db.execute("SELECT DISTINCT subject FROM items")]
+            for subject in [args.subject] if args.subject else dict.fromkeys([*memory.store.subject_ids(), *seen]):
+                for match in resolve(journal, subject, query, memory.store):
+                    found.setdefault(match["id"], ((str(path), subject), match))
+    if len(found) == 1:
+        return next(iter(found.values()))[0], None
+    return None, [match for _, match in found.values()]
+
+
 def execute(args, stack):
     op = getattr(args, "operation", None)
     root = resolve_home() / "receipts"
@@ -163,7 +221,7 @@ def execute(args, stack):
             (root / "off").touch(mode=0o600)
         else:
             (root / "off").unlink(missing_ok=True)
-        enabled = op == "on" and os.getenv("ATMEM_RECEIPTS", "").lower() != "off"
+        enabled = not switched_off()
         return {"enabled": enabled, "message": f"Context Receipts {'on' if enabled else 'off'}."}
     if op == "verify":
         try:
@@ -183,6 +241,45 @@ def execute(args, stack):
         except (OSError, ValueError) as err:
             return {"valid": False, "findings": [{"kind": "INVALID_BUNDLE", "detail": str(err)}]}
     client, binding = cloud.connection()
+    if args.db is None and args.command == "receipts" and op in {None, "status", "timeline", "show"}:
+        scopes, connected = everywhere(args, stack, binding, client)
+        if op in {None, "status"}:
+            return overview(scopes, connected)
+        rows = []
+        for journal, subjects in scopes:
+            for subject in subjects or [r[0] for r in journal.db.execute("SELECT DISTINCT subject FROM receipts")]:
+                with journal.transaction(write=False):
+                    rows += (timeline(journal, subject, args.since, args.agent) if op == "timeline"
+                             else timeline(journal, subject, receipt_id=args.id))
+        if op == "timeline":
+            return {"timeline": sorted(rows, key=lambda row: -row["receipt"]["t_gateway"])}
+        if not rows:
+            raise ValueError("receipt id not found")
+        return rows[0]
+    if args.db is None and args.command == "trace":
+        scope, choices = find_scope(args)
+        if choices and not args.json and sys.stdin.isatty():
+            print(human({"matches": choices, "message": "Choose a record by id."}), file=sys.stderr)
+            chosen = input("Record id: ").strip()
+            if chosen not in {match["id"] for match in choices}:
+                raise ValueError("choose one of the listed record ids")
+            args.query = [chosen]
+            scope, choices = find_scope(args)
+        if scope is None and choices is not None:
+            return {"matches": choices, "message": "Choose a record by id." if choices else "No matching record."}
+        if scope:
+            args.db, args.subject = scope
+            if args.query[0] != "release" and not args.query[0].startswith("rec_"):
+                args.query = [" ".join(args.query)]
+    if args.db is None:
+        from atmem.show import memory_files
+
+        files = memory_files()
+        if len(files) > 1:
+            raise ValueError("this computer has several memory files; choose one with --db:\n  "
+                             + "\n  ".join(map(str, files)))
+        args.db = str(files[0])
+    args.subject = args.subject or "default"
     store = args.db
     if str(store).startswith(("postgresql://", "postgres://")):
         from atmem.store.postgres import PostgreSQLStore
@@ -224,12 +321,16 @@ def execute(args, stack):
             return rows[0]
         if op == "export":
             bundle = export_window(journal, args.since)
+            if not bundle["records"] and (home := _signer(journal)):
+                raise ValueError(f"these receipts are signed by an agent with its own AtMem Home. Export them with: "
+                                 f"atmem --home {home} receipts export --db {args.db} -o {args.output}")
             with args.output.open("x", encoding="utf-8") as out:
                 json.dump(bundle, out)
             return {"message": f"Exported {len(bundle['records'])} receipts to {args.output}."}
         if op == "sync":
             if not client:
-                raise ValueError("no governance connection; run atmem login")
+                raise ValueError("agents set up from atmem.ai send their own receipts; there is nothing to send from here"
+                                 if _signer(journal) else "no governance connection; run atmem login")
             with journal.transaction():
                 journal.checkpoint(force=True)
             return cloud.sync(journal, client, journal.workspace)
@@ -280,8 +381,7 @@ def run(args):
         if args.command == "receipts" and getattr(args, "operation", None) in {None, "status"}:
             value.update(
                 available=False,
-                enabled=os.getenv("ATMEM_RECEIPTS", "").lower() != "off"
-                and not (resolve_home() / "receipts/off").exists(),
+                enabled=not switched_off(),
             )
             value["message"] = (
                 f"Receipt journal unavailable ({error}). Issuance failures: {value['issuance_failures']}."

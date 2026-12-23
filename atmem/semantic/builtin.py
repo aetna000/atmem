@@ -88,7 +88,12 @@ def model_directory(home: str | Path | None = None) -> Path:
     if shared and home is None:
         # One verified copy shared by several AtMem homes (tests, CI, multi-user boxes).
         return Path(shared).expanduser() / MODEL_SLUG / HF_REVISION
-    return resolve_home(home) / "models" / MODEL_SLUG / HF_REVISION
+    from atmem.show import main_home
+
+    own = resolve_home(home)
+    shared, private = (root / "models" / MODEL_SLUG / HF_REVISION for root in (main_home(own), own))
+    # One copy for every agent of this AtMem Home; an agent that already fetched its own keeps using it.
+    return private if not (shared / ONNX_FILE.local_name).exists() and (private / ONNX_FILE.local_name).exists() else shared
 
 
 def model_present(home: str | Path | None = None) -> bool:

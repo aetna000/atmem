@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from . import sqlite_ro
-from .atmem_home import connect as atmem_connect, locked, paths as atmem_paths, receipts_db
+from .atmem_home import connect as atmem_connect, locked, paths as atmem_paths, receipts_db, stores
 
 _WORD = re.compile(r"[\w']+", re.UNICODE)
 
@@ -32,6 +32,27 @@ def _expired(raw: str, now: str) -> bool:
 
 
 def atmem(env: dict[str, str], days: int) -> dict[str, Any]:
+    """The condition of every memory file. Each file is compared only with itself: workspaces are separate."""
+    parts = [_atmem(each, days) for each in stores(env)]
+    checked = [part for part in parts if part["available"]]
+    if len(parts) == 1 or not checked:
+        return parts[0]
+    out = dict(checked[0])
+    for part in checked[1:]:
+        for key, value in part.items():
+            # The session history index is shared by every file, so it is counted once.
+            if type(value) is int and key != "history_holds":
+                out[key] = out.get(key, 0) + value
+    coverage = [part["embedding_coverage"] for part in checked if part["embedding_coverage"]]
+    if coverage:
+        active, hits = sum(c["active"] for c in coverage), sum(c["with_vector"] for c in coverage)
+        out["embedding_coverage"] = {"active": active, "with_vector": hits, "share": round(hits / active, 3),
+                                     "model_vectors": any(c["model_vectors"] for c in coverage)}
+    out["files"], out["files_not_checked"] = len(checked), len(parts) - len(checked)
+    return out
+
+
+def _atmem(env: dict[str, str], days: int) -> dict[str, Any]:
     p = atmem_paths(env)
     out: dict[str, Any] = {"available": False, "label": "unknown", "reason": None}
     if not p["db"].is_file():

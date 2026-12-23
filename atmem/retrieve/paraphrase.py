@@ -249,10 +249,14 @@ _SYNONYMS = """
 _MIN_PREFIX = 5
 
 
+_SPELLINGS = {"colour": "color", "colours": "color", "favourite": "favorite", "favourites": "favorite", "fav": "favorite", "fave": "favorite"}
+
+
 @lru_cache(maxsize=65536)
 def stem(token: str) -> str:
     """Light, deterministic English suffix stripping."""
     value = token.lower().replace("'", "")
+    value = _SPELLINGS.get(value, value)
     if value.endswith("s") and token.lower().endswith("'s"):
         value = value[:-1]
     for suffix, replacement in (

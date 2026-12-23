@@ -245,7 +245,7 @@ def test_connect_copilot_apply_and_restore(agent_homes, monkeypatch, capsys):
     assert code == 0, out
     servers = json.loads(mcp.read_text())["mcpServers"]
     assert servers["other"]["command"] == "x"
-    assert servers["atmem"]["type"] == "local" and servers["atmem"]["tools"] == ["*"]
+    assert servers["atmem"]["type"] == "local" and servers["atmem"]["tools"] == ["*"] and servers["atmem"]["deferTools"] == "never"
     assert servers["atmem"]["command"] == sys.executable and servers["atmem"]["args"][-1] == "mcp"
     hook = json.loads((base / "hooks" / "atmem-history.json").read_text())
     entry = hook["hooks"]["SessionStart"][0]

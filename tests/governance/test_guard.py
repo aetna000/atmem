@@ -60,8 +60,8 @@ def test_endpoint_rejects_credential_leaks_and_plain_http():
         with pytest.raises(ValueError):GovernanceClient(endpoint,'atm_'+'a'*32+'.'+'b'*43)
 
 
-def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_actor(monkeypatch):
-    guard = Mock(binding={'agentId':'bound-agent','workspaceId':'c'*32})
+def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_actor(monkeypatch, tmp_path):
+    guard = Mock(binding={'agentId':'bound-agent','workspaceId':'c'*32}, policy={}, path=tmp_path / 'connection.json')
     guard.check.return_value = 256
     monkeypatch.setattr(GovernanceGuard, 'configured', lambda: guard)
     memory = Mock()
@@ -90,16 +90,21 @@ def test_governed_verify_never_escalates_to_all_subjects_and_writes_keep_bound_a
     assert call('memory_list', {})['isError'] is True
 
 
-def test_cached_policy_never_extends_a_key_past_its_expiry(tmp_path, monkeypatch):
+def test_after_the_saved_end_date_only_a_fresh_answer_counts(tmp_path, monkeypatch):
     client = Mock()
     binding = {'agentId':'main','workspaceId':'c'*32,'enforce':True,'expiresAt':1001000}
-    client.policy.return_value = {'allowedAgentIds':['main'], 'sharedScopes':['shared'],
+    policy = {'allowedAgentIds':['main'], 'sharedScopes':['shared'],
         'blockedScopes':[], 'providerKinds':['atmem'], 'maxContextBytes':8192}
+    client.policy.return_value = policy
     monkeypatch.setattr('atmem.governance.guard.load_connection',lambda path:(client,binding))
     monkeypatch.setattr('atmem.governance.guard.time.time',lambda:1000)
     guard=GovernanceGuard(tmp_path/'connection.json')
     assert guard.check('shared')==8192
     monkeypatch.setattr('atmem.governance.guard.time.time',lambda:1002)
-    with pytest.raises(PermissionError,match='expired'):
+    client.policy.side_effect=PermissionError('invalid_credential')  # atmem.ai says the key expired
+    with pytest.raises(PermissionError):
         guard.check('shared')
-    assert client.policy.call_count==1
+    client.policy.side_effect=None  # the key was renewed
+    assert guard.check('shared')==8192
+    assert guard.check('shared')==8192
+    assert client.policy.call_count==3  # asked again once, then cached as usual

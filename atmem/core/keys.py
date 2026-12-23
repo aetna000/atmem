@@ -31,6 +31,29 @@ def default_key_path() -> Path:
     if DEFAULT_KEY_PATH != _IMPORT_KEY_PATH:
         return DEFAULT_KEY_PATH
     return compatible_home_path("identity/keys/db.key", "keys/db.key")
+
+
+def workspace_home(database_path: str | Path) -> Path | None:
+    """The main AtMem Home of a workspace's memory file, ``<home>/memory/<workspace>/memories.db``."""
+    path = Path(database_path).expanduser().resolve(strict=False)
+    if path.name == "memories.db" and path.parent.parent.name == "memory" and re.fullmatch(r"[a-f0-9]{32}", path.parent.name):
+        return path.parents[2]
+    return None
+
+
+def key_path_for(database_path: str | Path) -> Path:
+    """The key file of one memory file.
+
+    Every agent has its own AtMem Home but the agents of a workspace share its memory file, so that
+    file's key belongs to the main home, never to whichever agent happened to create it.
+    """
+    home = workspace_home(database_path)
+    if home is None or DEFAULT_KEY_PATH != _IMPORT_KEY_PATH:
+        return default_key_path()
+    canonical, legacy = home / "identity" / "keys" / "db.key", home / "keys" / "db.key"
+    return legacy if legacy.exists() and not canonical.exists() else canonical
+
+
 KEYRING_SERVICE = "atmem"
 MINIMUM_CIPHER_INTEGRITY_VERSION = (4, 2, 0)
 
@@ -117,15 +140,16 @@ def initialize_keys(database_path: str | Path, *, backend: str = "file") -> dict
     key = _validate_key(environment_key) if environment_key else secrets.token_hex(32)
     key_id = f"key_{uuid.uuid4().hex}"
     if backend == "file":
-        if default_key_path().exists():
-            stored_key = _read_file_key()
+        key_path = key_path_for(database_path)
+        if key_path.exists():
+            stored_key = _read_file_key(key_path)
             if environment_key and stored_key != key:
                 raise RuntimeError(
                     f"{KEY_ENV} differs from the durable household key file"
                 )
             key = stored_key
         else:
-            _write_file_key(key)
+            _write_file_key(key, key_path)
     else:
         try:
             import keyring
@@ -151,9 +175,9 @@ def resolve_database_key(policy: HouseholdPolicy) -> str:
         return _validate_key(override)
     if policy.backend == "file":
         try:
-            return _read_file_key()
+            return _read_file_key(key_path_for(policy.database_path))
         except FileNotFoundError as exc:
-            raise RuntimeError(f"database key file is missing: {default_key_path()}") from exc
+            raise RuntimeError(f"database key file is missing: {key_path_for(policy.database_path)}") from exc
     if policy.backend == "keyring":
         try:
             import keyring
@@ -176,7 +200,7 @@ def key_status(database_path: str | Path) -> dict[str, Any]:
     elif policy.backend == "file":
         source = "file"
         try:
-            _read_file_key()
+            _read_file_key(key_path_for(database_path))
             available = True
         except (FileNotFoundError, RuntimeError, ValueError):
             available = False
@@ -197,7 +221,7 @@ def key_status(database_path: str | Path) -> dict[str, Any]:
         "source": source,
         "available": available,
         # Where the key lives (never the key itself): users must back it up.
-        "key_path": str(default_key_path()) if policy.backend == "file" else None,
+        "key_path": str(key_path_for(database_path)) if policy.backend == "file" else None,
         "key_exposed": False,
     }
 

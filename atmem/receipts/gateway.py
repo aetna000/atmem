@@ -15,7 +15,7 @@ from atmem.home.layout import resolve_home
 
 from . import cloud
 from .extract import READ, WRITE, read_items, write_items
-from .journal import Journal
+from .journal import Journal, switched_off
 from .queries import resolve, status, trace
 
 log = logging.getLogger(__name__)
@@ -141,10 +141,7 @@ class Recorder:
         if tool not in READ | WRITE:
             return
         try:
-            if (
-                os.getenv("ATMEM_RECEIPTS", "").lower() == "off"
-                or (resolve_home() / "receipts/off").exists()
-            ):
+            if switched_off():
                 return
             journal = self.open(store, workspace)
             agent = actor(self.binding.get("agentId") or self.agent)
@@ -184,8 +181,7 @@ class Recorder:
         try:
             if (
                 str(getattr(store, "path", store)) != ":memory:"
-                and os.getenv("ATMEM_RECEIPTS", "").lower() != "off"
-                and not (resolve_home() / "receipts/off").exists()
+                and not switched_off()
             ):
                 journal = self.open(store)
                 if journal.state()["seq"]:

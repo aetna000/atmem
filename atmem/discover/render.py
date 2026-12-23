@@ -39,12 +39,15 @@ def atmem_line(report: dict[str, Any]) -> str | None:
     count = a.get("memory_count")
     semantic = a.get("semantic") or {}
     models = ", ".join(semantic.get("models") or []) or "none"
-    parts = [f"AtMem: {a['home']}", f"{count if count is not None else 'unknown'} memories" if store.get("exists")
+    files = store.get("files", 1)
+    where = f" in {files} memory files" if files > 1 else ""
+    parts = [f"AtMem: {a['home']}", f"{count if count is not None else 'unknown'} memories{where}" if store.get("exists")
              else "no memory store yet", f"retrieval {a.get('retrieval') or 'unknown'}", f"embedding model {models}"]
     if semantic.get("configured_but_inactive"):
         parts.append("configured but inactive")
     if store.get("exists"):
-        parts.append("encryption " + ("on" if store.get("encrypted") else "off"))
+        parts.append("encryption " + ("on" if store.get("encrypted") else f"on for {store['encrypted_files']} of {files}"
+                                       if store.get("encrypted_files") else "off"))
     receipts = a.get("receipts") or {}
     parts.append("receipts " + ("on" if receipts.get("enabled") else "off"))
     return " · ".join(parts)
@@ -150,6 +153,8 @@ def health_section(report: dict[str, Any]) -> list[str]:
     a = health.get("atmem")
     if a and a.get("available"):
         lines.append(f"  AtMem: {a['active']} active of {a['records']} [observed]")
+        if a.get("files_not_checked"):
+            lines.append(f"    memory files not checked: {a['files_not_checked']} (encrypted, key not readable here) [unknown]")
         lines.append(f"    duplicates: {a['exact_duplicates']} exact, {a['near_duplicates']} near")
         lines.append(f"    facts with more than one active value: {a['conflicting_facts']}")
         lines.append(f"    superseded: {a['superseded']}, expired but active: {a['expired_but_active']}")

@@ -143,8 +143,8 @@ def _is_home_default_store(path: str | Path) -> bool:
 def _prepare_encryption(path: str | Path, encrypted: bool | None) -> None:
     """Apply the encryption-at-rest default before the store is opened.
 
-    ``encrypted=None`` (the default): AtMem Home's default store is created
-    encrypted; any other new path is created as plain SQLite, as before.
+    ``encrypted=None`` (the default): AtMem Home's default store and the
+    memory file of each atmem.ai workspace are created encrypted; any other new path is created as plain SQLite, as before.
     ``encrypted=True``: create a new store encrypted, and refuse an existing
     plaintext one (convert it with ``atmem household migrate PATH``).
     ``encrypted=False``: create a new store as plain SQLite. Existing stores
@@ -152,9 +152,10 @@ def _prepare_encryption(path: str | Path, encrypted: bool | None) -> None:
     """
     if encrypted is False:
         return
-    if encrypted is None and not _is_home_default_store(path):
+    from atmem.core.keys import ensure_new_household_encrypted, workspace_home
+
+    if encrypted is None and not _is_home_default_store(path) and workspace_home(path) is None:
         return
-    from atmem.core.keys import ensure_new_household_encrypted
 
     if ensure_new_household_encrypted(path) or encrypted is None:
         return
@@ -4252,7 +4253,9 @@ class Memory(Mem0CompatibleAPI):
             document = " ".join(
                 (
                     str(record.get("content") or ""),
-                    str(record.get("fact_key") or "").replace("_", " "),
+                    # A label for bookkeeping is not part of what the memory says.
+                    "" if str(record.get("fact_key") or "").startswith("correction-")
+                    else str(record.get("fact_key") or "").replace("_", " "),
                 )
             )
             paraphrase = paraphrase_score(query, document)
@@ -4627,13 +4630,18 @@ class Memory(Mem0CompatibleAPI):
         old = self.store.get_record(subject_id, record_id)
         if old is None or old.get("status") != "active":
             raise ValueError(f"record {record_id} is not active for {subject_id}")
+        if record_id in self.store.excluded_record_ids(subject_id):
+            # A new version would put a blocked memory back into every agent's search.
+            raise ValueError(f"record {record_id} is blocked; undo the block before changing it")
         corrected = corrected_text.strip()
         if not corrected or corrected == str(old.get("content") or "").strip():
             raise ValueError("corrected memory must be non-empty and different")
+        by_agent = actor.startswith("agent:")
         old_raw = old.get("raw") or {}
         old_expiry = old_raw.get("expires_at")
         if isinstance(old_expiry, str) and old_expiry <= _now_iso():
             raise ValueError(f"record {record_id} has expired")
+        stated = extract_facts(corrected, source_type="user_message")
         result = self.remember(
             subject_id,
             message=corrected,
@@ -4644,11 +4652,11 @@ class Memory(Mem0CompatibleAPI):
             agent_id=old_raw.get("agent_id"),
             expires_at=old_expiry,
             interpreted_fact=corrected,
-            interpreted_fact_key=old.get("fact_key") or f"correction-{record_id}",
+            interpreted_fact_key=old.get("fact_key") or (stated[0].fact_key if stated else None) or f"correction-{record_id}",
             raw={
-                "interpreter": "human-correction",
-                "interpretation_assurance": "verified_by_user",
-                "source_binding": "dashboard-exact-record-correction",
+                "interpreter": "agent-correction" if by_agent else "human-correction",
+                "interpretation_assurance": "stated_by_agent" if by_agent else "verified_by_user",
+                "source_binding": "exact-record-correction" if by_agent else "dashboard-exact-record-correction",
             },
         )
         if not result.get("records"):
@@ -5020,6 +5028,9 @@ class Memory(Mem0CompatibleAPI):
         purged_ids, purged_episode_ids = self.store.tombstone_records(
             subject_id=subject_id, record_ids=cleanup_ids
         )
+        from atmem.receipts.journal import erase_titles
+
+        erase_titles(self.store, subject_id, purged_ids)
         graph_mutations = self.graph.tombstone_records(subject_id, purged_ids)
         purged_graph_ids = [
             str(item["object_id"]) for item in graph_mutations if item.get("object_id")
@@ -5076,10 +5087,14 @@ class Memory(Mem0CompatibleAPI):
                             ],
                         }
                         cleanup_results.append(result)
-                        if (
-                            not index_cleanup["verified_absent"]
-                            or not index_verification["valid"]
-                        ):
+                        # Another memory still waiting to be indexed says nothing about this one: it is
+                        # not a reason to keep a memory the user asked to forget.
+                        waiting = len(index_verification.get("coverage_gaps") or [])
+                        problems = [
+                            failure for failure in index_verification.get("failures") or []
+                            if failure != f"coverage_gaps: {waiting}"
+                        ]
+                        if not index_cleanup["verified_absent"] or problems:
                             raise RuntimeError(
                                 "semantic index purge could not be verified; "
                                 "canonical deletion was not committed: "

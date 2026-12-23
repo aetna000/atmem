@@ -55,7 +55,8 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `add_memory` | Mem0-style add: store text or `{role, content}` messages with optional `metadata`, `agent_id`, `run_id` and `expires_at`; reports anything not stored in `skipped`. |
 | `search_memory` | Mem0-style search: relevance-scored memories with a default `threshold` of 0.1 and Mem0 `filters`. |
 | `list_memories` | Mem0-style get_all: a user's active, unexpired memories, newest first, with optional `filters`. |
-| `delete_memory` | Delete one memory by id, including earlier versions, and return a deletion receipt. |
+| `update_memory` | Correct one memory by id. The old version stops being used. |
+| `forget_memory` | Forget one memory by id, with its earlier versions: the text is erased and a receipt stays. Mem0's name `delete_memory` is accepted too. |
 | `get_profile` | Supermemory-style profile: a compact persona built live from active memories. |
 | `search_history` | Search past agent sessions (Claude Code, Codex, other hosts and app conversations); each hit has a ref. |
 | `read_history` | Read a past-session turn by ref with the turns around it. |
@@ -124,7 +125,7 @@ python -m pip install -e './packages/atbot' -e '.'
 atmem atbot setup
 ```
 
-AtBot is an optional add-on: `pip install "atmem[atbot]==2.9.0"` installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
+AtBot is an optional add-on: `pip install "atmem[atbot]==2.9.1"` installs `atmem-atbot==0.1.3`. Users explicitly choose a model and whether it may send data to a remote provider. The packages remain separate
 wheels and processes, and AtMem authority code does not import AtBot.
 
 AtMem discovers and calls AtBot over its loopback companion protocol. AtBot

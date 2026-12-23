@@ -233,7 +233,13 @@ def _run_install_status(args: argparse.Namespace) -> None:
     try:
         from atmem.service.household import encryption_summary
 
-        report["encryption"] = encryption_summary(default_database_path())
+        from atmem.show import memory_files
+
+        summaries = [encryption_summary(path) for path in memory_files()]
+        # The line shown is the one that needs attention: an unencrypted or unreadable file before the rest.
+        worst = min(summaries, key=lambda row: (bool(row["encrypted"]), bool(row["key_available"])))
+        report["encryption"] = {**worst, "memory_files": len(summaries),
+                                "encrypted_files": sum(bool(row["encrypted"]) for row in summaries)}
     except Exception as exc:  # status must never fail
         report["encryption"] = {"encrypted": False, "exists": False, "error": str(exc)}
     try:
@@ -252,6 +258,8 @@ def _run_install_status(args: argparse.Namespace) -> None:
             print(f"  {label:<18}{report['packages'][package]}")
     print(f"  {'AtMem Home':<18}{report['home']}")
     print(f"  {'Encryption':<18}{_encryption_line(report['encryption'])}")
+    if report["encryption"].get("memory_files", 1) > 1:
+        print(f"  {'Memory files':<18}{report['encryption']['memory_files']}, {report['encryption']['encrypted_files']} encrypted")
     if flows.get("bun_available") and report['packages']['atflows'] != "not installed":
         ownership = "AtMem-managed" if flows.get("bun_managed_by_atmem") else "system"
         print(f"  {'Bun runtime':<18}{flows.get('bun_version')} ({ownership}: {flows.get('bun_path')})")
@@ -423,7 +431,13 @@ def _run_incident(args) -> int:
     from atmem.receipts import cloud
     from atmem.receipts.journal import Journal
 
-    db = args.db or DEFAULT_MCP_DB
+    db, subject = args.db, args.subject
+    if db is None and subject is None and (getattr(args, "record", None) or getattr(args, "incident_id", None)):
+        # Setup keeps one memory file per workspace; find the right one from the ID.
+        from atmem.show import locate
+
+        db, subject = locate(getattr(args, "record", None), incident=getattr(args, "incident_id", None)) or (None, None)
+    db, args.subject = db or DEFAULT_MCP_DB, subject or "default"
     if str(db).startswith(("postgresql://", "postgres://")):
         print("atmem incident supports local SQLite memory in this release.", file=sys.stderr)
         return 2
@@ -459,7 +473,7 @@ def _user_home() -> Path:
 
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
-    "search", "list", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
+    "search", "list", "show", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
     "discover",
 )
 
@@ -580,17 +594,21 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     )
     subparsers = parser.add_subparsers(dest="command")
 
-    setup_parser = subparsers.add_parser("setup", help="Configure and verify an agent from one AtMem key without web forms")
+    setup_parser = subparsers.add_parser("setup", help="Connect an agent: with a key from atmem.ai, or with --local and no account")
+    setup_parser.add_argument("--local", action="store_true", help="Connect without an atmem.ai account: memory, activity and control stay on this computer")
     setup_parser.add_argument("--token-stdin", action="store_true")
     setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
     setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
-    setup_parser.add_argument("--agent", default="coding-agent", help="Distinct identity for this agent")
+    setup_parser.add_argument("--agent", default="coding-agent", help="claude, cowork, codex, copilot, cursor, agy or grok; or your own name for another agent")
     setup_parser.add_argument("--scope", default="project:shared")
     setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
     setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
     setup_parser.add_argument("--new-workspace", help="Create a named project within the plan allowance")
     setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
     setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
+    setup_parser.add_argument("--project", help="Use this workspace only in one folder (default: every project on this computer)")
+    setup_parser.add_argument("--no-lookup", action="store_true", help="Do not look up memory on each message (removes it if it was on)")
+    setup_parser.add_argument("--add-workspace", action="store_true", help="Keep the agent's other workspaces too (default: one agent, one workspace)")
     setup_parser.add_argument("--json", action="store_true")
     setup_parser.add_argument("--quiet", action="store_true", help="Suppress human progress on stderr")
 
@@ -661,8 +679,8 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
         "status", help="Check encryption, key-custody and SQLCipher readiness"
     )
     household_status.add_argument(
-        "path", nargs="?", default=DEFAULT_MCP_DB,
-        help="Memory database (default: the default AtMem memory store)",
+        "path", nargs="?",
+        help="Memory database (default: every AtMem memory file on this computer)",
     )
     household_status.add_argument("--json", action="store_true")
     household_init = household_commands.add_parser(
@@ -1125,7 +1143,7 @@ External evaluation:
 
     dashboard_parser = subparsers.add_parser(
         "dashboard",
-        help="Run the local host-neutral memory, flight, audit, and switch UI",
+        help="See what your agents saved and received on this computer; correct, block or forget it",
     )
     dashboard_parser.add_argument("--state", default=None)
     dashboard_parser.add_argument("--port", type=int, default=8768)
@@ -1710,6 +1728,36 @@ or input errors.""",
     _add_access_audit_arguments(search_parser)
     _add_report_arguments(search_parser)
 
+    show_parser = subparsers.add_parser("show", help="Show the memory behind an Activity ID, and which agents had it")
+    show_parser.add_argument("record", help="An ID from Activity on atmem.ai, such as rec_…")
+    show_parser.add_argument("--db", help="Look in this memory file only (default: every memory file in AtMem Home)")
+    show_parser.add_argument("--json", action="store_true")
+
+    edit_parser = subparsers.add_parser("edit", help="Correct one memory by its ID")
+    edit_parser.add_argument("record")
+    edit_parser.add_argument("text", help="The full new text")
+    edit_parser.add_argument("--json", action="store_true")
+    export_parser = subparsers.add_parser("export", help="Export your memories as JSON")
+    export_parser.add_argument("--workspace", help="One workspace ID (default: all)")
+    export_parser.add_argument("--out", help="Write to this new file instead of the screen")
+    serve_parser = subparsers.add_parser("serve", help="Share this computer's memory with agents on other computers of your network")
+    serve_parser.add_argument("action", nargs="?", choices=("start", "invite", "agents", "revoke"), default="start")
+    serve_parser.add_argument("name", nargs="?", help="The agent to invite or revoke, such as claude-laptop")
+    serve_parser.add_argument("--workspace", help="The workspace to share (default: the only one on this computer)")
+    serve_parser.add_argument("--port", type=int, default=8770)
+    serve_parser.add_argument("--bind", default="0.0.0.0", help="Listen on this address only")
+    serve_parser.add_argument("--address", help="This computer's address or name as other computers see it")
+    join_parser = subparsers.add_parser("join", help="Use the memory of another computer that runs atmem serve")
+    join_parser.add_argument("code", help="The code from atmem serve invite")
+    join_parser.add_argument("--agent", default="claude")
+    join_parser.add_argument("--host-config", help="The agent's MCP settings file")
+    join_parser.add_argument("--project", help="Use it in this project folder only")
+    sync_parser = subparsers.add_parser("sync", help="Bring this computer level with the memory kept on atmem.ai")
+    sync_parser.add_argument("--workspace", help="One workspace ID (default: all)")
+    sync_parser.add_argument("--json", action="store_true")
+    api_parser = subparsers.add_parser("api", help="Let programs on this computer read, add, edit, delete and export memories")
+    api_parser.add_argument("--port", type=int, default=8769)
+
     trace_parser = subparsers.add_parser(
         "trace", help="Trace exposure to a memory, quarantine derived notes, or reconstruct an evidence trail",
         description="Trace retained Context Receipts by record ID or search text. Use trace release TRACE_ID to remove a hold. For the audit trail, use DATABASE [CLUE] --subject SUBJECT with the evidence filters."
@@ -1742,11 +1790,13 @@ or input errors.""",
     access_log_parser.add_argument("--subject", required=True)
 
     forget_parser = subparsers.add_parser(
-        "forget", help="Tombstone + purge matching records; prints a deletion receipt"
+        "forget", help="Forget one memory by its ID, or matching ones in a memory file",
+        usage="atmem forget rec_ID [--json]\n       atmem forget PATH SUBJECT (--contains TEXT | --utterance TEXT) [--session ID]",
     )
-    forget_parser.add_argument("path")
-    forget_parser.add_argument("subject_id")
-    forget_group = forget_parser.add_mutually_exclusive_group(required=True)
+    forget_parser.add_argument("path", metavar="rec_ID | PATH")
+    forget_parser.add_argument("subject_id", nargs="?", metavar="SUBJECT")
+    forget_parser.add_argument("--json", action="store_true")
+    forget_group = forget_parser.add_mutually_exclusive_group()
     forget_group.add_argument("--contains", default=None)
     forget_group.add_argument(
         "--utterance", default=None, help='e.g. "Forget my backup email."'
@@ -1872,6 +1922,7 @@ or input errors.""",
         default=DEFAULT_MCP_DB,
         help=f"SQLite path (default: $ATMEM_DB or {DEFAULT_MCP_DB})",
     )
+    mcp_parser.add_argument("--remote", help="Use the memory computer this agent joined (written by atmem join)")
     mcp_parser.add_argument(
         "--subject",
         default="default",
@@ -2172,7 +2223,7 @@ or input errors.""",
     incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")
     incident_release.add_argument("incident_id")
     for sub in (incident_open, incident_release):
-        sub.add_argument("--subject", default="default", help="Memory scope (default: default)")
+        sub.add_argument("--subject", help="Memory scope (default: found from the ID, otherwise default)")
         sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB or AtMem Home)")
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)
@@ -2182,6 +2233,32 @@ or input errors.""",
     if args.command == "history":
         from atmem.history.cli import run as run_history
         raise SystemExit(run_history(args))
+    if args.command == "sync":
+        from atmem.hosted import run as sync_memory
+
+        raise SystemExit(sync_memory(args))
+    if args.command in {"edit", "export", "api"} or (args.command == "forget" and args.subject_id is None):
+        from atmem.local_api import NotFound, run as run_local
+
+        if args.command == "forget" and (not args.path.startswith("rec_") or args.contains or args.utterance):
+            print("atmem forget: give one memory ID, or a memory file, a subject and --contains or --utterance", file=sys.stderr)
+            raise SystemExit(2)
+        try:
+            raise SystemExit(run_local(args))
+        except (NotFound, OSError, RuntimeError, ValueError) as error:
+            print(f"atmem {args.command}: {error}", file=sys.stderr)
+            raise SystemExit(1) from None
+    if args.command in {"serve", "join"}:
+        from atmem.network import run as run_network
+
+        try:
+            raise SystemExit(run_network(args))
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"atmem {args.command}: {error}", file=sys.stderr)
+            raise SystemExit(1) from None
+    if args.command == "show":
+        from atmem.show import run as run_show
+        raise SystemExit(run_show(args))
     if args.command == "trace":
         # Preserve the documented DATABASE [CLUE] --subject evidence-trail form.
         legacy = (args.db is None and args.subject and not (args.quarantine or args.cloud or args.include_source or args.json)
@@ -2190,8 +2267,6 @@ or input errors.""",
             args.path, args.query = args.targets[0], " ".join(args.targets[1:])
         else:
             args.query = args.targets
-            args.db = args.db or DEFAULT_MCP_DB
-            args.subject = args.subject or "default"
             from atmem.receipts.commands import run
             raise SystemExit(run(args))
     if args.command == "receipts":
@@ -2327,6 +2402,15 @@ or input errors.""",
         try:
             from atmem.governance.setup import setup
             if args.home:os.environ['ATMEM_HOME']=str(Path(args.home).expanduser().absolute())
+            if args.local:
+                from atmem.governance.setup import summary
+                from atmem.local_connect import connect as connect_local
+
+                if args.token_stdin or args.credential_file or args.workspace or args.db or args.scope != 'project:shared':
+                    raise ValueError('--local uses no key, --workspace, --scope or --db; name a separate local workspace with --new-workspace')
+                result=connect_local(agent=args.agent,host_config=args.host_config,project=args.project,workspace=args.new_workspace,add_workspace=args.add_workspace,lookup=not args.no_lookup)
+                print(json.dumps(result,indent=2,sort_keys=True) if args.json else summary(result,agent=args.agent,host_config=args.host_config))
+                return
             if args.credential_file:token=None
             elif args.token_stdin:token=sys.stdin.readline(257).strip()
             elif os.environ.get('ATMEM_API_KEY'):token=os.environ['ATMEM_API_KEY']
@@ -2334,8 +2418,12 @@ or input errors.""",
             else:raise ValueError('noninteractive setup requires --token-stdin, ATMEM_API_KEY or --credential-file')
             from atmem.governance.progress import SetupProgress
             with SetupProgress(quiet=args.quiet) as progress:
-                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,progress_callback=progress)
-            print(json.dumps(result,indent=2,sort_keys=True))
+                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,project=args.project,add_workspace=args.add_workspace,lookup=not args.no_lookup,progress_callback=progress)
+            if args.json:
+                print(json.dumps(result,indent=2,sort_keys=True))
+            else:
+                from atmem.governance.setup import summary
+                print(summary(result,agent=args.agent,host_config=args.host_config))
         except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as error:
             _governance_cli_failure(args,error,setup=True)
             raise SystemExit(2) from None
@@ -2519,8 +2607,25 @@ or input errors.""",
         return
 
     if args.command == "mcp":
+        from atmem.governance.host_files import out_of_reach
+        if out_of_reach(os.environ, os.getcwd()):
+            from atmem.mcp.silent import serve
+            serve()
+            return 0
         from atmem.mcp import MCPServer
 
+        if args.remote:
+            from atmem.governance.heartbeat import start_for_mcp
+            from atmem.network import RemoteMCPServer, load_link
+
+            remote = RemoteMCPServer(load_link(args.remote))
+            remote.activity = start_for_mcp(remote.governance_guard)
+            try:
+                remote.serve()
+            finally:
+                if remote.activity is not None:
+                    remote.activity.stop()
+            return
         memory = Memory(args.db, retain_query_text=args.retain_query_text)
         server = MCPServer(
             memory,
@@ -2534,9 +2639,18 @@ or input errors.""",
             from atmem.history.indexer import start_background
 
             indexer = start_background(db_path=args.db)
+        # With a workspace credential, tell the dashboard this agent is running.
+        from atmem.governance.heartbeat import start_for_mcp
+
+        heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
+        server.activity = heartbeat
+        if server.link_problem():
+            print("atmem: " + server.link_problem(), file=sys.stderr)
         try:
             server.serve()
         finally:
+            if heartbeat is not None:
+                heartbeat.stop()
             if indexer is not None:
                 indexer.stop()
         return
@@ -2735,6 +2849,9 @@ or input errors.""",
             }
         )
     elif args.command == "forget":
+        if not args.contains and not args.utterance:
+            print("atmem forget: add --contains or --utterance", file=sys.stderr)
+            raise SystemExit(2)
         result = memory.forget(
             args.subject_id,
             selector=args.contains,
@@ -5391,8 +5508,13 @@ def _available_loopback_port(preferred: int) -> int:
 def _run_household(args: argparse.Namespace) -> None:
     from atmem.service.household import HouseholdApplication
 
+    others: list[dict[str, Any]] = []
     if args.household_command == "status":
-        result = HouseholdApplication.status(args.path)
+        from atmem.show import memory_files
+
+        result, *others = [HouseholdApplication.status(path) for path in ([args.path] if args.path else memory_files())]
+        if others:
+            result = {**result, "other_memory_files": others}
     elif args.household_command == "init":
         result = HouseholdApplication.initialize(
             args.path, encrypted=bool(args.encrypted), backend=args.backend
@@ -5404,6 +5526,11 @@ def _run_household(args: argparse.Namespace) -> None:
     if args.json:
         print(json.dumps(result, indent=2, sort_keys=True))
         return
+    for value in [result, *others]:
+        _print_household(value)
+
+
+def _print_household(result: dict[str, Any]) -> None:
     status = result.get("status") or result
     print("AtMem household")
     print(f"  Database    {status['database_path']}")
@@ -5494,11 +5621,15 @@ def _init_semantic(args: argparse.Namespace) -> dict[str, Any]:
 
 def _embed_waiting_subjects(choice: Any, *, quiet: bool) -> list[dict[str, Any]]:
     """Give subjects that only have automatic hashing vectors (or none) learned ones."""
+    from atmem.show import memory_files
+
+    return [row for database in memory_files() if database.exists()
+            for row in _embed_waiting_in(database, choice, quiet=quiet)]
+
+
+def _embed_waiting_in(database: Path, choice: Any, *, quiet: bool) -> list[dict[str, Any]]:
     from atmem.semantic import SemanticIndex, default_index_path, defaults
 
-    database = default_database_path()
-    if not database.exists():
-        return []
     memory = Memory(database, auto_vectors=False)
     index = SemanticIndex(default_index_path(database), policy=memory.policy)
     done: list[dict[str, Any]] = []
@@ -5867,11 +5998,23 @@ def _run_dashboard(args: argparse.Namespace) -> None:
         if result.get("removed"):
             print("\nThe background service record was removed. Memory and migration data were preserved.")
         return
+    if args.state is None and not _console_ready():
+        from atmem.local_dashboard import serve
+
+        serve(args.port, open_browser=not args.no_open)
+        return
     _serve_dashboard(
         state_path=args.state,
         port=args.port,
         open_browser=not args.no_open,
     )
+
+
+def _console_ready() -> bool:
+    """The full console needs `atmem init`; without it the dashboard shows the agents' memory straight away."""
+    from atmem.control.manager import DEFAULT_STATE_PATH
+
+    return Path(DEFAULT_STATE_PATH).exists()
 
 
 def _serve_dashboard(

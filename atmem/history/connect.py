@@ -456,7 +456,7 @@ def _targets(host: str) -> list[tuple[str, FileAdapter, Callable[[bytes], bytes 
         base = copilot_dir()
         return [("mcp", FileAdapter("copilot", base / "mcp-config.json",
                                     _plan_mcp_servers("mcpServers", "Copilot CLI mcp-config.json", type="local",
-                                                      tools=["*"]), '"atmem"'),
+                                                      tools=["*"], deferTools="never"), '"atmem"'),
                  _unplan_mcp_servers("mcpServers")),
                 ("hook", FileAdapter("copilot", base / "hooks" / COPILOT_HOOK_FILE, plan_copilot_hook, HOOK_MARK),
                  _remove_file),

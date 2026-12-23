@@ -850,9 +850,9 @@ def test_mcp_aliases_are_core_tools_with_mem0_shapes(memory) -> None:
         tool["name"]: tool
         for tool in server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
     }
-    aliases = {"add_memory", "search_memory", "list_memories", "delete_memory", "get_profile"}
+    aliases = {"add_memory", "search_memory", "list_memories", "update_memory", "forget_memory", "get_profile"}
     assert aliases <= set(listed) and aliases <= CORE_TOOLS
-    assert listed["delete_memory"]["annotations"]["destructiveHint"] is True
+    assert listed["forget_memory"]["annotations"]["destructiveHint"] is True
     assert listed["search_memory"]["annotations"]["readOnlyHint"] is True
 
     error, added = _call(server, "add_memory", {"content": "I am allergic to peanuts.",

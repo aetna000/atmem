@@ -4,6 +4,7 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## At a glance
 
+- **Dec 2026.** Your agent uses its memory without being told, and the dashboard shows it running.
 - **Dec 2026.** Your agents can search their past sessions, recall is strongest out of the box, and memory is encrypted by default.
 - **Dec 2026.** A bad memory can be pulled out of every agent in one go, and kept out.
 - **Dec 2026.** You can see which agents were shown a memory.
@@ -15,6 +16,14 @@ Every AtMem release, newest first, and what each one does for you.
 - **Aug 2026.** First stable release under the AtMem name.
 
 ## Stable releases
+
+### [2.9.1](v2.9.1.md) · 2026-12-23
+
+- Your agents get your current memory with each message, also in chats that are already open: Claude Code, Codex, GitHub Copilot and Antigravity.
+- Connect GitHub Copilot, Claude Cowork, Antigravity and Grok with one command, as you already could Claude Code, Codex and Cursor.
+- A Windows installer that needs no administrator, Python or PowerShell, and one line for Mac and Linux.
+- See, correct or forget any memory by its ID. Use AtMem with or without atmem.ai.
+- Workspace memory is encrypted.
 
 ### [2.9.0](v2.9.0.md) · 2026-12-21
 

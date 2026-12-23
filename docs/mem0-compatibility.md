@@ -169,7 +169,7 @@ Calls on one instance run in order without blocking the event loop.
 ## MCP
 
 `atmem mcp` exposes `add_memory`, `search_memory`, `list_memories`,
-`delete_memory` and `get_profile` alongside the `memory_*` tools. See the
+`update_memory`, `forget_memory` and `get_profile` alongside the `memory_*` tools. See the
 [integration guide](integration-guide.md#mcp).
 
 ## Differences from Mem0

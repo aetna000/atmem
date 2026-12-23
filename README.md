@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="./docs/releases/v2.9.0.md"><img alt="Version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-873B50?style=flat-square&labelColor=172033"/></a>
+  <a href="./docs/releases/v2.9.1.md"><img alt="Version 2.9.1" src="https://img.shields.io/badge/version-2.9.1-873B50?style=flat-square&labelColor=172033"/></a>
   <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=pypi"/></a>
   <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=downloads"/></a>
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-5F6A7C?style=flat-square&labelColor=172033"/>
@@ -124,9 +124,11 @@ Mem0's own default needs an OpenAI API key; AtMem's needs none. [Method, per-que
 ## Quick start
 
 You need Python 3.10 or later, on macOS, Linux or Windows.
+No Python, or a company computer without administrator rights? Use the
+[Windows installer or the Mac and Linux script](docs/install.md).
 
 ```bash
-python -m pip install --upgrade atmem==2.9.0
+python -m pip install --upgrade atmem==2.9.1
 atmem init
 ```
 
@@ -148,6 +150,18 @@ finds your coding agents and asks, per agent, before it reads anything.
 
 AtMem only reads these files, never changes them, and `atmem history connect
 <agent> --restore` undoes what it added.
+
+**Without an account.** Connect your agents and see their memory in a dashboard on your own computer. Nothing is sent to atmem.ai:
+
+```bash
+atmem setup --local --agent claude    # or codex, or cursor
+atmem dashboard
+```
+
+See [Local dashboard](docs/local-dashboard.md).
+
+To use one memory on several computers, turn on **Memory** in your atmem.ai account.
+It is off by default. See [Memory on atmem.ai](docs/hosted-memory.md).
 
 **With an AtMem.ai account (recommended for teams).** Create a setup key at
 [atmem.ai/account](https://atmem.ai/account/) and run:
@@ -313,6 +327,7 @@ themselves.
 - [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
+- [2.9.1 release notes](docs/releases/v2.9.1.md)
 - [2.9.0 release notes](docs/releases/v2.9.0.md)
 - [Switch from Mem0](docs/mem0-compatibility.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)

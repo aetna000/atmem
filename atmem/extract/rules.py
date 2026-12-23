@@ -51,9 +51,15 @@ _COPULAR_RE = re.compile(
 # "Sarah's preferred airport is SEA". Named slots use a namespaced fact key
 # so they never supersede the user's slot with the same label.
 _NAMED_COPULAR_RE = re.compile(
-    r"^\s*(?P<owner>[A-Z][A-Za-z0-9 ._-]{0,60}?)'s\s+"
+    r"^\s*(?P<owner>[A-Z][A-Za-z0-9 ._-]{0,60}?)['’]s\s+"
     r"(?P<attr>[a-z][a-z0-9 ]{1,60}?)\s+(?:is|are)\s+"
     r"(?P<value>\S.*?)\s*[.?!]*\s*$"
+)
+
+# "Favorite color is green", "Preferred editor: vim": how agents note a preference without naming the user.
+_BARE_PREFERENCE_RE = re.compile(
+    r"^\s*(?P<attr>(?:favou?rite|fave?|preferred)\s+[a-z][a-z0-9 ]{1,40}?)\s*(?:\s(?:is|are)\s|:\s)\s*(?P<value>\S.*?)\s*$",
+    re.I,
 )
 
 # "use OAK as my preferred airport (going forward)"
@@ -227,6 +233,12 @@ def _parse_slot(text: str) -> tuple[str, str, float, str] | None:
                     0.88,
                     named.group(0).strip(),
                 )
+        bare = _BARE_PREFERENCE_RE.match(line)
+        if bare:
+            attr = _normalize_attr(bare.group("attr"))
+            value = _clean(bare.group("value")).rstrip(" .?!")
+            if value:
+                return f"User's {attr} is {value}.", attr, 0.88, bare.group(0).strip()
     return None
 
 

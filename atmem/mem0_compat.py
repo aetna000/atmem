@@ -268,6 +268,7 @@ class Mem0CompatibleAPI:
         data: str,
         *,
         metadata: dict[str, Any] | None = None,
+        actor: str = "user",
     ) -> dict[str, Any]:
         """Supersede a memory with new text; returns the new version's id."""
         record = self._current_version(memory_id)
@@ -278,6 +279,7 @@ class Mem0CompatibleAPI:
             str(record["id"]),
             data,
             reason="mem0-compatible update",
+            actor=actor,
             metadata=metadata,
         )
         replacement = result["record"]

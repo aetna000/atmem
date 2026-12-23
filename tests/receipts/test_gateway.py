@@ -64,6 +64,8 @@ def test_classification_covers_tools(db):
 
     names.update(t["name"] for t in EvidenceDiscoveryMCP(None)._tool_definitions())
     names.update(t["name"] for t in AdministrationMCPServer("unused")._tool_definitions())
+    # Agents see forget_memory; its earlier name still works for those that call it.
+    names.add("delete_memory")
     # The OpenClaw staging verbs are callable private host handoffs.
     names.update({"memory_stage_user_message", "memory_clear_user_message"})
     assert names == READ | WRITE | NEITHER

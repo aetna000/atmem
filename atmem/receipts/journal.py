@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
 import sqlite3
@@ -116,6 +117,36 @@ def sqlite_directory(path):
     return private / sha(os.fsencode(path.name)).hex()[:24]
 
 
+def switched_off():
+    """``atmem receipts off`` in the main AtMem Home covers every agent set up from it."""
+    from atmem.show import main_home
+
+    home = resolve_home()
+    return os.getenv("ATMEM_RECEIPTS", "").lower() == "off" or any(
+        (root / "receipts" / "off").exists() for root in {home, main_home(home)}
+    )
+
+
+def erase_titles(store, subject, records):
+    """Forgetting a memory also erases the start of its text that receipts keep for display."""
+    path = str(getattr(store, "path", "") or "")
+    if not records or not path or path == ":memory:":
+        return
+    try:
+        place = Path(path).expanduser().resolve()
+        if not (place.parent / "receipts").is_dir():
+            return
+        journal = Journal(path)
+        try:
+            with journal.transaction():
+                journal._erase_titles(subject, records)
+        finally:
+            journal.db.close()
+    except Exception as error:
+        logging.getLogger(__name__).warning(
+            "A forgotten memory's title could not be erased from local receipts (%s)", type(error).__name__)
+
+
 class Journal:
     def __init__(self, store, *, workspace=None):
         path = getattr(store, "path", store)
@@ -146,7 +177,6 @@ class Journal:
         self.public = self.key.public_key().public_bytes_raw().hex()
         self.key_id = sha(bytes.fromhex(self.public)).hex()[:16]
         self.stream = self.workspace + "/" + self.key_id
-        self.flag = root / "off"
         self.days = int(os.getenv("ATMEM_RECEIPTS_LOCAL_DAYS", "7"))
         if self.days <= 0:
             raise ValueError("ATMEM_RECEIPTS_LOCAL_DAYS must be positive")
@@ -207,7 +237,7 @@ class Journal:
         return self.db.execute("SELECT * FROM streams WHERE stream=?", (self.stream,)).fetchone()
 
     def enabled(self):
-        return os.getenv("ATMEM_RECEIPTS", "").lower() != "off" and not self.flag.exists()
+        return not switched_off()
 
     def title(self, row):
         data = row["title"]
@@ -219,6 +249,17 @@ class Journal:
     def _seal_title(self, item, commitment):
         nonce = secrets.token_bytes(12)
         return nonce + self.cipher.encrypt(nonce, item.title[:80].encode(), commitment.encode())
+
+    def _erase_titles(self, subject, records):
+        for rid in records:
+            for row in self.db.execute(
+                "SELECT commitment FROM items WHERE subject=? AND record=?", (subject, rid)
+            ).fetchall():
+                placeholder = Item(rid, b"", "(forgotten record)")
+                self.db.execute(
+                    "UPDATE items SET title=? WHERE subject=? AND commitment=?",
+                    (self._seal_title(placeholder, row[0]), subject, row[0]),
+                )
 
     def issue(self, *, subject, agent, session, request, tool, op, items, policy, forgotten=()):
         if not self.enabled():
@@ -281,15 +322,7 @@ class Journal:
                     [(c, rid) for c in (leaves if written is None else [written])],
                 )
                 self.checkpoint(tree, now)
-            for rid in forgotten:
-                for row in self.db.execute(
-                    "SELECT commitment FROM items WHERE subject=? AND record=?", (subject, rid)
-                ):
-                    placeholder = Item(rid, b"", "(forgotten record)")
-                    self.db.execute(
-                        "UPDATE items SET title=? WHERE subject=? AND commitment=?",
-                        (self._seal_title(placeholder, row[0]), subject, row[0]),
-                    )
+            self._erase_titles(subject, forgotten)
             self.db.executemany(
                 "INSERT OR IGNORE INTO items VALUES(?,?,?,?,?)",
                 [(c, subject, i.record, self._seal_title(i, c), i.kind) for i, c in pairs],
