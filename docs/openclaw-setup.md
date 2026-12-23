@@ -14,7 +14,7 @@ atmem --version
 atmem openclaw install
 ```
 
-Do not install `openclaw-memory-atmem` directly. It is a bridge, not a standalone memory engine. `atmem openclaw install` selects the matching bridge version, pins the exact Python executable, shows staged progress, restarts the gateway and verifies the running plugin.
+AtMem installs the `openclaw-memory-atmem` bridge for you, so do not install it by hand. `atmem openclaw install` selects the matching bridge version, pins the exact Python executable, shows staged progress, restarts the gateway and verifies the running plugin.
 
 The installer also prepares semantic retrieval. In a terminal it asks before
 downloading the default `nomic-embed-text` model. For unattended installation,
@@ -28,8 +28,7 @@ atmem openclaw install --embedding-model mxbai-embed-large --allow-model-downloa
 
 AtMem then builds and verifies a new vector epoch before activation. The same
 model selection is available later under **Dashboard → Settings → Embedding
-model**. Canonical memory remains usable through safe lexical fallback if model
-setup is skipped or fails.
+model**. Without the model, AtMem searches by words.
 
 ## Upgrade an existing installation
 
@@ -79,7 +78,7 @@ atmem blackbox runs
 atmem blackbox verify RUN_ID
 ```
 
-Flight recording stores content digests and bounded lifecycle metadata, not raw prompts, responses, tool parameters or results. See [agent-blackbox.md](agent-blackbox.md) before interpreting a verdict.
+By default AtMem records the full run, encrypted: prompts, answers and tool results. You can switch to metadata only, or turn the recorder off. See [Agent Black Box](agent-blackbox.md).
 
 ## Activate or restore
 
@@ -94,13 +93,12 @@ atmem control restore --drill
 atmem control restore
 ```
 
-Both destructive state transitions require confirmation in an interactive terminal unless `--yes` is supplied deliberately. `control verify` and `restore --drill` are non-destructive. A failed activation reports failure. A restore preserves AtMem evidence and does not undo past agent outputs.
+Both destructive state transitions require confirmation in an interactive terminal unless `--yes` is supplied deliberately. `control verify` and `restore --drill` are non-destructive. If an activation fails, the command says so. A restore keeps the AtMem record, and earlier answers stay as they were.
 
 ## Optional delegated context authority
 
-OpenClaw normally receives context selected and authorized by AtMem. If another
-system must remain the context authority, configure the optional delegated mode
-only after the standard bridge and control-plane checks above pass.
+AtMem normally chooses the memory OpenClaw gets. If another system must choose it, first
+finish the checks above, then set up delegated mode.
 
 The AtMem registration is the only activation switch. OpenClaw's
 `delegatedContext.userId` setting maps an authenticated owner to the exact user

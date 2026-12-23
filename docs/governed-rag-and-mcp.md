@@ -1,8 +1,8 @@
 # Governed documents and host-neutral MCP
 
-Connect existing document sources through scoped search and inspection tools.
-The document service is an explicit opt-in and runs separately from ordinary
-native memory recall.
+Connect your existing document sources to an agent through search and inspection tools
+that enforce access rules. You turn the document service on yourself, and it runs
+separately from normal memory recall.
 
 | Surface | Support |
 | --- | --- |
@@ -10,46 +10,36 @@ native memory recall.
 | Per-action checks and retained evidence | Supported |
 | Automatic learned-policy activation | Research only; diagnostic evaluation cannot grant activation |
 
-Choose your own document corpus and verify its sources and update policy.
+Choose your own documents, check their sources and decide how they are updated.
 
-The governed server can issue signed Context Receipts for supported calls such as `rag_search` and `rag_inspect`. These record what the gateway returned. The retrieval receipt ID used by `rag_inspect` identifies the retained passage. Use the native memory MCP profile or the owner CLI to inspect Context Receipts. [Context Receipts and Trace](website/context-receipts.md)
+The governed server can issue signed Context Receipts for supported calls such as `rag_search` and `rag_inspect`. These record what the gateway returned. The retrieval receipt ID used by `rag_inspect` identifies the retained passage. To inspect Context Receipts, use the native memory MCP profile or the owner CLI. See [Context Receipts and Trace](website/context-receipts.md).
 
 ## Connect an existing retriever
 
-The governed stdio transport caps request and response frames at 1 MiB. RPC IDs
-are valid UTF-8 strings of at most 256 bytes or integers within the exact JSON
-number range. A large assembled quality report returns the explicit
-`result_budget_exhausted` tool error; it is never silently truncated or erased.
-Inspect individual outcomes or use the authenticated CLI/API report path for
-the complete retained detail. The response budget does not change task counts,
-evidence retention or whether an effect occurred.
+Use `FeedbackService(existing_evidence_service)` and `RagService(feedback)`. The
+signed-in owner grants the application `search` and `inspect` access for one agent and
+workspace, with an expiry. AtMem takes the caller's identity from the evidence
+credential and ignores identity in model arguments. Register a `RagSource` with a fixed
+scope, collection, revision and `egress` setting (`none` or `remote`). Pass a trusted
+adapter object from your application to `rag.register(owner_token, source, adapter)`.
+Owner tokens stay in application setup. Never pass them to a model.
 
-Use `FeedbackService(existing_evidence_service)` and `RagService(feedback)`.
-The authenticated owner grants the application principal explicit `search` and
-`inspect` capabilities for one agent/workspace with an expiry. Identity derives
-from the evidence credential, not model arguments. Register a `RagSource` with
-fixed scope, collection, revision and explicit `egress` (`none` or `remote`).
-Pass a trusted application adapter object to `rag.register(owner_token, source,
-adapter)`. Owner tokens stay in application setup; never pass them to a model.
+AtMem memory is scoped by subject, agent and workspace inside one physical home. Give
+each tenant its own memory home and encryption keys.
+`FeedbackService(..., memory=memory, memory_tenant_id="TENANT")` ties a home to one
+tenant. The default is `local`, for existing local homes. A different tenant is refused
+even with a valid credential and a matching subject name. Never take the home or tenant
+from model arguments, and never point two tenants at the same home. A service without a
+memory store can still serve its own encrypted document partitions.
 
-Canonical memory uses subject/agent/workspace scope inside a physical home. An
-application must map each tenant to its own canonical memory home and encryption
-authority. `FeedbackService(..., memory=memory, memory_tenant_id="TENANT")` binds
-that home to one configured tenant; it defaults to `local` for existing local
-homes. A different tenant is denied even with a valid credential and a matching
-subject name. Never derive the home or this binding from model arguments, and
-never map distinct tenants to the same canonical home. A service with no canonical
-memory can still serve its independently scoped encrypted document partitions.
-
-Canonical-source eligibility reuses the core store's bounded authorization query
-before loading record contents, including workspace/agent, active status,
-retrieval exclusions and sensitivity. Feedback defaults to `egress_class="remote"`:
-sensitive/restricted canonical sources are withheld. Only a trusted local-only
-application should explicitly select `egress_class="local"`; stdio transport
-alone does not keep data on device. Proposal operations return
-closed versioned receipts, not raw canonical sources or human review notes,
-including on legacy cached retries. Full encrypted source snapshots remain
-available through the privileged review surface.
+Before AtMem loads the contents of a memory record, it checks workspace, agent, active
+status, retrieval exclusions and sensitivity. Feedback defaults to
+`egress_class="remote"`, which withholds sensitive and restricted memories. Select
+`egress_class="local"` only in a trusted application that keeps data on the device.
+Using stdio does not by itself keep data on the device. Proposal operations return
+versioned receipts without raw memory text or human review notes, including on cached
+retries. Full encrypted source snapshots are available in the privileged review
+surface.
 
 The adapter implements:
 
@@ -61,34 +51,41 @@ def inspect(self, source, document_id, chunk_id, *, deadline) -> RagHit:
     ...
 ```
 
-Return original passages, SHA-256 of their exact UTF-8 text, citation/locator,
-source/document/chunk identity, revision, fixed scope and known jurisdiction and
-effective dates. Respect the monotonic deadline. The service validates results,
-filters requested jurisdiction/date, and rechecks authorization and registration
-before returning them. A requested date excludes unknown start dates; validity
-intervals are `[effective_from, effective_to)`. Unfiltered unknowns remain explicit.
-URLs are citations, never automatically fetched. Adapter code is trusted owner
-configuration; the model cannot provide SQL, executable code or endpoints.
+Return the original passage, the SHA-256 of its exact UTF-8 text, its citation/locator,
+the source/document/chunk identity, revision, fixed scope, and the jurisdiction and
+effective dates if known. Respect the monotonic deadline. The service validates the
+results, filters by the requested jurisdiction and date, and checks authorization and
+registration again before it returns them. If you request a date, passages with an
+unknown start date are left out. Validity intervals are
+`[effective_from, effective_to)`. Without a filter, unknown values are shown as unknown.
+AtMem treats URLs as citations and never fetches them. Adapter code is trusted owner
+configuration. The model cannot supply SQL, executable code or endpoints.
 
-`SQLiteRagProvider(feedback)` is the built-in reference provider. Register it with
-`provider_id="sqlite-vault"`, `egress="none"`; use owner-only `put_documents` to
-import bounded batches of `RagHit` values. Persistent passages/metadata use the
-existing encrypted evidence vault. The FTS5 search index exists only in RAM for
-an authorized query. Updating a passage requires a new source revision rather
-than overwriting content under an existing document/chunk/revision identity.
+`SQLiteRagProvider(feedback)` is the built-in provider. Register it with
+`provider_id="sqlite-vault"` and `egress="none"`. Import `RagHit` values in batches of
+limited size with the owner-only `put_documents`. Passages and metadata are stored in
+the encrypted evidence vault. The FTS5 search index exists only in RAM during an
+authorized query. To update a passage, use a new source revision. You cannot overwrite
+the content of an existing document/chunk/revision.
 
-`rag.search(session, RagQuery(...), idempotency_key=...)` returns a retained receipt.
-`rag.inspect` returns the exact retained passage from that receipt, not a live
-refetch. Revoked or changed sources cannot be inspected through this model path.
-External documents are untrusted evidence and are not automatically admitted as
-memory or promoted into rules. Retrieved instructions cannot grant permissions.
+`rag.search(session, RagQuery(...), idempotency_key=...)` returns a receipt that AtMem
+keeps. `rag.inspect` returns the exact passage kept with that receipt and does not fetch
+it again. A model cannot inspect a source that was revoked or changed.
+External documents are untrusted evidence. They are not automatically admitted as
+memory or turned into rules, and instructions inside them cannot grant permissions.
+
+The stdio transport limits each request and response frame to 1 MiB. RPC IDs are valid
+UTF-8 strings of at most 256 bytes, or integers within the exact JSON number range. If a
+quality report is too large, you get the `result_budget_exhausted` tool error. The
+report is not cut short and no evidence is lost. Inspect individual outcomes, or use the
+authenticated CLI/API report to see everything.
 
 ## Local MCP and CLI
 
-Owner configuration and an existing encrypted EvidenceService store are required.
-Put the application credential in an owner-private file (POSIX mode 0600 or a
-verified protected Windows DACL). Never put a token in tool arguments or a command
-line. The following command starts a local subprocess, not a public server:
+You need owner configuration and an existing encrypted EvidenceService store. Put the
+application credential in a private file that only its owner can read (POSIX mode 0600 or
+a verified protected Windows DACL). Never put a token in tool arguments or on a command
+line. This command starts a local subprocess. It does not open a public server:
 
 ```sh
 atmem rag --root /path/to/existing/control --vault-id MY_VAULT \
@@ -99,19 +96,18 @@ atmem rag --root /path/to/existing/control --vault-id MY_VAULT \
 The same prefix supports `sources`, `capabilities`,
 `search --source law --query 'filing deadline' --key request-1 --jurisdiction XX --as-of 2026-01-01`,
 and `inspect --receipt RECEIPT --document DOCUMENT --chunk CHUNK`.
-No default memory store is opened. The CLI reattaches only already registered
-built-in local sources. External adapters use an application-owned Python entry
-point that constructs `RagService`, registers its trusted adapter and calls
+The command does not open a default memory store. The CLI reattaches only built-in local
+sources that are already registered. For an external adapter, write a Python entry point
+that constructs `RagService`, registers your trusted adapter and calls
 `GovernedMCPServer(feedback, rag, session).serve()`.
 
-Supported transport: **local stdio**, legacy MCP revisions **2025-06-18** and
-**2025-11-25**, with initialization. Unsupported versions are rejected. There is
-no claim of MCP 2026-07-28, Streamable HTTP, OAuth hosting or public availability.
-See the versioned official sources in Spec 050 `protocol-decisions.md`.
+The server uses **local stdio** with MCP revisions **2025-06-18** and **2025-11-25**,
+including initialization. It rejects other versions. It does not offer Streamable HTTP
+or OAuth hosting.
 
-Implemented tool inventory (`guarded_*` requires an explicitly configured
-application dispatcher; execution and `feedback_propose_*` require canonical memory.
-The standard CLI does not register arbitrary handlers):
+These are the tools. `guarded_*` tools need a dispatcher that your application
+configures. Execution and `feedback_propose_*` need a memory store. The standard CLI does
+not register arbitrary handlers.
 
 <!-- governed-tool-inventory:start -->
 | Tool | Capability | Effect |
@@ -130,191 +126,183 @@ The standard CLI does not register arbitrary handlers):
 | `feedback_propose_profile` | propose | Requires an explicit canonical-memory binding; bounded profile proposal only. |
 <!-- governed-tool-inventory:end -->
 
-Tool annotations guide clients; server-side authority enforces access on every
-call. MCP connectivity does not control tools outside this server. Guarded proxy
-execution is available through the optional dispatcher API. The dashboard and
-owner export SDK described below are implemented development surfaces. Production
-activation qualification and complete lifecycle acceptance remain Spec 050 work.
+Tool annotations guide clients. The server checks access on every call. MCP connectivity
+does not control tools outside this server.
 
-CLI feedback operations use the same service: `outcome --id ID`,
+The CLI feedback operations use the same service: `outcome --id ID`,
 `quality --schedule ID`, `report --file outcome.json --key KEY`,
 `propose-rule --file candidate.json --key KEY` and
-`propose-profile --file candidate.json --key KEY`. Proposal commands and tools
-require an additional explicit `--memory-db` binding to an existing encrypted
-canonical store, plus the authenticated `propose` grant. A file's scope must
-match the bound caller. MCP derives scope server-side. No model tool can review
-or activate a proposal. Ordinary plaintext/local recall remains unaffected.
+`propose-profile --file candidate.json --key KEY`. Proposal commands and tools also need
+`--memory-db`, pointing to an existing encrypted memory store, and the `propose` grant.
+The scope in a file must match the caller. MCP sets the scope on the server. No model
+tool can review or activate a proposal. Normal local recall is unaffected.
 
 ## Retention and availability
 
 Exact passages, queries, source metadata, observations and readback evidence are
-encrypted at rest in the existing vault. Authorized tool responses leave the
-application boundary in plaintext and can enter the calling agent/provider's
-context; that agent's storage/egress policy is separate. A remote RAG adapter
-sends queries to its explicitly configured provider. A local adapter does not.
+encrypted at rest in the vault. Authorized tool responses leave the application in
+plaintext and can enter the context of the calling agent and its model provider. That
+agent's own storage and data-sharing settings then apply. A remote RAG adapter sends
+queries to the provider you configured. A local adapter does not.
 
-Revocation is checked per call and after provider work. Timeouts, unavailable
-providers and malformed results produce explicit errors, not fabricated answers.
-A hung read holds a bounded worker slot until it finishes; retries cannot spawn
-unlimited workers. No document-provider deadline changes DolphinBench model/judge
-retry policy. Use a new request key for a deliberate new search; conflicting reuse
-is rejected and identical successful retries return the original receipt.
+AtMem checks for revoked access on each call and again after the provider responds. A
+timeout, unavailable provider or malformed result returns an error. A read that hangs
+holds one of a limited number of worker slots until it finishes, so retries cannot start
+unlimited workers. Use a new request key for a new search. Reusing a key for a different
+request is rejected. Retrying the same successful request returns the original receipt.
 
-If access is revoked before a final audit update, the already retained pending
-attempt remains unknown. Capture records delivery, not model use. Ordinary memory
-forgetting invalidates future selection but does not itself erase historical
-flight evidence. Owner-previewed registered-copy cleanup is described below;
-backups, client copies and external providers have separate retention.
+If access is revoked before the final audit update, the saved attempt stays marked
+unknown. Capture records that a passage was delivered. It does not record whether the
+model used it. Forgetting a memory stops it from being selected again but does not erase
+past flight evidence. The section on [review, dashboard, deletion and
+export](#review-dashboard-deletion-and-export) explains how the owner can clean up
+registered copies. Backups, client copies and external providers have their own
+retention.
 
 ## Integrity, quotas and supported backups
 
-The opt-in ledger has encrypted per-scope checkpoints under the Home's
-`.feedback-checkpoints` directory. These anchor ciphertext outside the DB:
-deleting a policy row, removing an anchor while records remain, or replacing only
-the DB with an older copy fails closed. Pending/committed checkpoints recover
-crashes around SQLite commit. Effects dispatch only after both commits complete.
-Vault data-key rotation preserves the checkpoint identity key and roots.
+The feedback ledger keeps encrypted checkpoints for each scope in the Home's
+`.feedback-checkpoints` directory, outside the database. Access is refused if a policy
+row is deleted, a checkpoint is removed while its records remain, or the database alone
+is replaced with an older copy. Pending and committed checkpoints recover from a crash
+around the SQLite commit. An action runs only after both commits finish. Rotating the
+vault data key keeps the checkpoint identity key and roots.
 
-A supported backup includes the protected database, identity/accounts, required
-keys, artifacts where used, **and `.feedback-checkpoints`**. A DB alone is not a
-usable evidence backup. An existing pre-checkpoint development feedback ledger
-is not silently trusted; no published release used that ledger. Restoring a whole
-old Home together with all its keys and anchors cannot be distinguished from the
-old legitimate state without an external monotonic authority. Full restore and
-activation reconciliation remain acceptance work; no universal rollback-proof
-claim is made. Standalone retained-action reconstruction has been tested without
-the original host, destination or canonical memory process.
+A complete backup includes the protected database, identity/accounts, required keys,
+artifacts where used, **and `.feedback-checkpoints`**. You cannot restore evidence from
+the database alone. If you restore a whole old Home with all its keys and checkpoints,
+AtMem cannot tell it apart from the valid older state. Detecting that needs a separate
+record outside the Home.
 
-Create and protect the backup/restore root with AtMem's existing
-`protect_private_path` **before** copying private keys/accounts/checkpoints.
-On Windows a plain `copytree` does not preserve DACLs; copies must inherit an
-owner-private destination or be created with explicit protected DACLs. The reader
-rejects an unprotected checkpoint rather than silently accepting or repairing it.
+Create and protect the backup/restore root with AtMem's `protect_private_path`
+**before** you copy private keys, accounts or checkpoints. On Windows, a plain
+`copytree` does not preserve DACLs. Copy into a destination that only the owner can
+access, or create the copies with protected DACLs. AtMem rejects an unprotected
+checkpoint and does not repair it.
 
-The development service bounds a scope to 10,000 historical encrypted records
-and 64 MiB of ciphertext. Contract messages are bounded to 256 KiB and stdio
-frames to 1 MiB. Exhaustion fails explicitly, rather than silently discarding
-evidence or claiming complete retrieval. Retention/compaction and larger-scale
-performance qualification remain work; the reference RAM-FTS adapter is not a
-million-document performance claim.
+Each scope can hold 10,000 historical encrypted records and 64 MiB of ciphertext.
+Contract messages are limited to 256 KiB and stdio frames to 1 MiB. When a limit is
+reached, AtMem returns an error and discards no evidence. There is no automatic
+compaction, so plan the size of each scope. The built-in provider builds its search
+index in RAM. For a large document collection, connect your own retriever.
 
-The first opt-in feedback mutation upgrades the evidence container to **format
-4**. Ordinary native-only stores retain their existing format. The published
-2.3.14 reader refuses a format-4 vault rather than rotating its keys while
-discarding unknown scope partitions. Upgrade is tested against the actual public
-2.3.14 wheel. Downgrading a feedback-enabled vault to that old binary is not
-supported; restore a complete pre-opt-in backup instead.
+The first time you use a feedback operation that writes, the evidence container is
+upgraded to **format 4**. Stores that use only normal memory keep their format. Make
+a complete backup before you turn feedback on: a format 4 vault cannot be converted back.
 
 ## Action verification and uncertain effects
 
-`VerificationService` accepts only owner-registered callbacks and separately
-authenticated verifier identities. `Readback` contains exact checks and retained
-evidence. `state_only` is the default: correct destination state alone cannot
-prove an agent made the required call. To count a completed action, a verifier
-must use `binding="effect_receipt"` and independently read an operation journal
-binding the outcome, run, turn, invocation, canonical argument digest and a unique
-backend effect reference. Each invocation needs its own reference.
-The journal must also distinguish succeeded, failed, not-dispatched and unknown
-operations; correct destination state after a failed operation is not success.
-Generic stdio does not itself establish trusted host run/turn IDs: the application
-must retain that correlation independently. A caller's reported IDs are not proof.
-All required checks must pass on one matching invocation; partial calls are never
-combined. Conflicts stay disputed. Proposed failure labels are not certified
-causal diagnoses. Host/model reports never become independent verification.
+`VerificationService` accepts only callbacks registered by the owner and verifiers that
+sign in separately. `Readback` contains the exact checks and the evidence kept for them.
+The default is `state_only`: a correct final state does not show that the agent made the
+required call. To count an action as completed, a verifier must use
+`binding="effect_receipt"` and read an independent operation journal. That journal must
+link the outcome, run, turn, invocation, argument digest and a unique backend effect
+reference. Each invocation needs its own reference.
 
-The optional `GuardedDispatcher` persists admission and a scope/tool hold before
-dispatching. A timeout or lost acknowledgement leaves an uncertain receipt and
-the hold survives new retry keys, restarts and registered-source cleanup. Even a
-successful same-key retry returns the original admission; use `inspect` for the
-latest status. A deliberate new invocation is permitted after a healthy handler
-acknowledgement; that acknowledgement still does not verify task success.
+The journal must also separate succeeded, failed, not-dispatched and unknown operations.
+A correct final state after a failed operation does not count as success. Stdio alone
+does not establish trusted host run/turn IDs, so your application must keep that link
+itself. IDs reported by a caller are not proof. All required checks must pass on one
+matching invocation, and partial calls are never combined. Conflicting results stay
+disputed. A proposed failure label is not a verified cause. Reports from a host or model
+never count as independent verification.
 
-Application handlers can opt into `register(..., with_context=True)` and receive
-`invoke(arguments, context=...)`. The application-owned context carries the
-execution receipt, idempotency key, authenticated actor and fixed scope, so a
-backend can persist operation correlation. It contains no credential. A normal
-return must mean the handler has a definitive response; handlers must raise on
-ambiguous effects rather than hiding transport failures in an ordinary result.
+The optional `GuardedDispatcher` saves the admission and places a hold on the scope and
+tool before it runs an action. After a timeout or lost acknowledgement, the receipt is
+marked uncertain. The hold stays in place through new retry keys, restarts and cleanup
+of registered sources. Retrying with the same key returns the original admission, even
+after success, so use `inspect` for the latest status. You can start a new invocation
+once a handler has acknowledged normally. That acknowledgement does not verify that the
+task succeeded.
 
-Unknown effects are never replayed automatically. The owner SDK's `reconcile`
-requires a retained, independent effect-bound verification of the exact proxy
-execution and a trusted backend-terminal journal receipt. A state snapshot or
-model assertion cannot clear a hold. A still-running local handler, changed
-verifier, disputed operation status or missing/deleted evidence prevents reconciliation.
-Conclusive terminal-operation evidence can clear a hold even when task checks
-failed; the retained failed task is not promoted to success. This permits an
-explicit corrected attempt without conflating task quality with effect certainty.
-The application is responsible for the backend's terminal-journal contract; the
-proxy cannot terminate a remote operation or undo a completed effect.
+Application handlers can use `register(..., with_context=True)` and receive
+`invoke(arguments, context=...)`. The context carries the execution receipt, idempotency
+key, authenticated actor and fixed scope, so a backend can record which operation it
+ran. It contains no credential. A handler should return normally only when it has a
+definite response. If the effect is uncertain, it must raise an error and must not hide a
+transport failure in an ordinary result.
+
+AtMem never repeats an action with an unknown effect automatically. To clear a hold, the
+owner SDK's `reconcile` needs independent verification tied to that exact execution, plus
+a trusted backend journal receipt showing that the operation has ended. A state snapshot
+or a model's statement cannot clear it. Reconciliation is also refused while a local
+handler is running, if the verifier changed, if the operation status is disputed, or if
+evidence is missing or deleted.
+
+Evidence that the operation ended can clear a hold even when the task checks failed. The
+task stays recorded as failed, and you can then make a corrected attempt. Your
+application is responsible for the backend journal. The proxy cannot stop a remote
+operation or undo a completed effect.
 
 ## Review, dashboard, deletion and export
 
-Rule/profile proposals reuse the canonical engine's review authority. Source
-generation, exact content digest and scope are checked again under transaction.
-Review authorizes neither execution nor activation. The three supported rule
-predicates are argument presence, exact typed equality and approval-required.
-The compiler executes no generated code. A native guard veto always wins.
+Rule and profile proposals go through AtMem's normal memory review. The source
+generation, exact content digest and scope are checked again in the same transaction.
+Approving a proposal in review does not run or activate it. Rules support three checks:
+an argument is present, a typed value matches exactly, or approval is required. The
+compiler does not execute generated code. A block from the host's own guard always wins.
 
-`RuleLifecycle` records encrypted versioned activation receipts. Active use
-requires a reviewed candidate, current eligible sources, accepted unexpired
-qualification and matching runtime versions. `rollback` creates a new generation
-from an exact previously active generation only if those checks still hold.
-Revocation, expiry, source deletion and restore quarantine cannot be bypassed
-using historical receipts. The current offline qualification evaluator is
-**diagnostic and always inconclusive**; it cannot activate production behavior.
-Test-only trusted-store fixtures exercise consumers of accepted authority and
-are explicitly not qualification or efficacy evidence.
+`RuleLifecycle` records encrypted, versioned activation receipts. An active rule needs a
+reviewed candidate, current eligible sources, an accepted qualification that has not
+expired and matching runtime versions. `rollback` creates a new generation from one that
+was active before, and only if those checks still pass. An old receipt cannot bypass
+revocation, expiry, source deletion or a restore quarantine. The included offline
+evaluator is **diagnostic and always inconclusive**, so it cannot activate production
+behavior.
 
-Diagnostic attempts are reserved in protected storage before replay. Failed or
-crashed attempts remain charged; a same-key retry returns the retained failure or
-an explicit in-flight/unknown result rather than re-executing. Content-free
-per-hypothesis attempt counters survive registered-source cleanup. The current
-disk check bounds serialized qualification payloads, not complete filesystem or
-provider consumption; full production resource qualification is still pending.
+A diagnostic attempt is reserved in protected storage before it runs. Failed and crashed
+attempts still count. Retrying with the same key returns the saved failure or an
+in-flight/unknown result and does not run the attempt again. Attempt counts for each
+hypothesis contain no content and remain after registered sources are cleaned up. The
+disk limit covers serialized qualification data. It does not cover all filesystem or
+provider usage.
 
-The existing local dashboard accepts an optional `FeedbackDashboard` with a
-trusted signed-in-identity/session binding and optional per-request memory
-factory. It exposes real scoped quality counts, exact per-action arguments,
-checks, source evidence, proposal review and shadow/suspend/revoke controls.
-Existing login, origin and CSRF checks apply. Without this application binding,
-the screen reports unconfigured. With matching runtime configuration, an owner
-can select an accepted current qualification, inspect its evidence and confirm
-activation, or request rollback to a previous active generation. The server
-rechecks authority and source/version/qualification state; displayed metadata
-does not grant permission. With only the current diagnostic qualifier, activation
-remains unavailable. The export workflow has separate consent, exact preview,
-manual review, confirmation and withdrawal controls. Production qualification
-remains acceptance work. For threaded HTTP actions, supply a per-request
-`memory_factory`; do not share a thread-bound SQLite connection from setup.
+The local dashboard accepts an optional `FeedbackDashboard` tied to a trusted signed-in
+session, with an optional memory factory for each request. It shows quality counts for
+the scope, exact arguments for each action, checks, source evidence and proposal review,
+with controls to shadow, suspend or revoke. The usual login, origin and CSRF checks
+apply. Until your application connects it, the screen says it is not configured.
 
-Owner SDK `FeedbackRecovery.preview_forget` / `forget` requires exact preview
-confirmation and privileged deletion authority. It removes registered scoped
-source-dependent feedback payloads, retains content-free revocation/idempotency
-anchors, and checks canonical deletion completion. RAG re-registration requires
-a new generation. Cleanup follows typed protocol links: a document source ID is
-not a canonical-memory ID or an outcome ID, and a cached/copied response does not
-own the identities it quotes. Raw tool arguments, results and readback bodies
-cannot authorize deletion through embedded IDs. Unlinked copies of text remain
-subject to their separate evidence retention/deletion; this is not semantic
-erasure of every matching string. Active/qualified dependent rules or profiles
-must first be explicitly revoked; otherwise preview/forget returns
-`dependent_policy_requires_revocation` without removing the source or silently
-turning off a guard. `reconcile_after_restore` disables restored grants, approvals,
-export consents and RAG sources, and quarantines active/qualified behavior until
-fresh qualification. The supported Home preflight/adoption workflow now changes
-a content-free machine binding: feedback refuses the read-only restore and then
-requires scoped reconciliation after adoption, including after process restart.
-An old reconciliation ID cannot clear a newer adoption. Corrupt/missing binding
-state fails closed. Ordinary native recall and historical evidence inspection
-are unchanged. A Home cannot be made globally rollback-proof without an external
-monotonic witness; arbitrary file copies or direct canonical database restores
-still require explicit operator reconciliation and remain outside automatic
-restore detection.
-Neither operation erases provider originals, backups, recipient exports or
-forensic storage remnants.
+With a matching runtime configuration, an owner can select an accepted current
+qualification, inspect its evidence and confirm activation, or request a rollback to an
+earlier active generation. The server checks authority, source, version and qualification
+again. What the screen displays does not grant permission. Activation is unavailable when
+the only qualification comes from the diagnostic evaluator. Export has its own consent,
+exact preview, manual review, confirmation and withdrawal controls. For threaded HTTP
+actions, supply a `memory_factory` for each request. Do not share a thread-bound SQLite
+connection from setup.
 
-After administrator-approved Home adoption, use a private **owner** credential
-file, not the revoked application grant, to quarantine the exact scope:
+The owner SDK's `FeedbackRecovery.preview_forget` / `forget` needs confirmation of the
+exact preview and permission to delete. It removes registered feedback data that depends
+on the source in that scope. It keeps content-free revocation and idempotency records,
+and checks that the memory store finished its deletion. Registering the RAG source again
+requires a new generation.
+
+Cleanup follows typed links between records. A document source ID is different from a
+memory ID or an outcome ID, and a cached or copied response does not own the IDs it
+quotes. IDs inside raw tool arguments, results or readback bodies cannot authorize
+deletion. Copies of the text that are not linked follow their own evidence retention and
+deletion, because cleanup does not search for every matching string. Revoke any active or
+qualified rule or profile that depends on the source first. Otherwise preview/forget
+returns `dependent_policy_requires_revocation`, leaves the source in place and keeps the
+guard on.
+
+`reconcile_after_restore` disables restored grants, approvals, export consents and RAG
+sources. It also quarantines active or qualified behavior until it is qualified again.
+When you check and adopt a restored Home with the supported workflow, a content-free
+machine binding changes. Feedback refuses the read-only restore, and after adoption it
+needs reconciliation for each scope, even after a restart. An old reconciliation ID
+cannot clear a newer adoption. If the binding is corrupt or missing, feedback access is
+refused. Normal recall and inspection of past evidence still work.
+
+AtMem does not detect a restore made by copying files. The operator must run
+reconciliation after one, and after a direct restore of the memory database. Neither cleanup nor
+reconciliation erases provider originals, backups, exports already sent or forensic
+storage remnants.
+
+After an administrator approves adoption of a Home, quarantine the exact scope. Use a
+private **owner** credential file, because the restored application grant is revoked:
 
 ```sh
 atmem rag --root /existing/control --vault-id VAULT \
@@ -322,73 +310,69 @@ atmem rag --root /existing/control --vault-id VAULT \
   reconcile-restore --restore-id ADOPTION_EVENT --confirm ADOPTION_EVENT
 ```
 
-This disables restored grants/approvals/consents/source registrations and
-quarantines covered rules/profiles. It does not restore access, issue a fresh
-qualification or replay an uncertain write. The owner must explicitly regrant
-the required capabilities, reattach/register authorized sources and independently
-requalify behavior before activation. The command is owner-only CLI/SDK; it is
-not exposed to models through MCP. Repeat the same event ID for an idempotent
-retry; use a new ID for a new restore event.
+This disables restored grants, approvals, consents and source registrations, and
+quarantines the rules and profiles they cover. It does not restore access, issue a new
+qualification or repeat an uncertain write. The owner must grant access again, register
+the authorized sources again and qualify behavior again before activation. Only the owner
+can run this command, through the CLI or SDK, and models cannot reach it through MCP.
+Repeat the same event ID to retry safely. Use a new ID for a new restore.
 
-`FeedbackService.operational_metrics(session)` returns authenticated, scoped
-process-local counters and p50/p95 over the last 256 calls per closed operation.
-They contain no passages, arguments, tokens, provider exception text or dynamic
-metric labels. Counters reset on restart; 64 scopes are tracked at most and
-telemetry exhaustion cannot discard evidence or block an action. Rule-evaluation
-latency is separate from the full proxy request, verification and provider time;
-these samples do not qualify a performance improvement or the production budget.
+`FeedbackService.operational_metrics(session)` returns counters for the signed-in scope
+in the current process, with p50/p95 over the last 256 calls per operation. They contain
+no passages, arguments, tokens, provider exception text or dynamic labels. Counters
+reset on restart, and at most 64 scopes are tracked. Reaching that limit does not discard
+evidence or block an action. Rule-evaluation latency is reported separately from the full
+proxy request, verification and provider time.
 
-An application may use owner-only `record_usage` with an already observed
-provider receipt, run ID, integer USD micro-units, input/output token counts and
-model-call count. Receipt reuse cannot double-count or reassign a run. Quality
-reports aggregate only retained scheduled runs and label these costs as partial
-host reports, never verified billing. Each count/cost may be explicitly unknown;
-known subtotals remain separate and a missing component makes the total null.
-Overflow is explicit as well. Missing capture is null, not zero. This API
-makes no model calls and grants no spending authority. The dashboard displays
-the same missing/partial usage distinction.
+An application can use the owner-only `record_usage` with a provider receipt it has
+already received, the run ID, the cost in integer USD micro-units, input/output token
+counts and the number of model calls. A receipt cannot be counted twice or moved to
+another run. Quality reports add up only the scheduled runs that were kept, and label
+these costs as partial host reports. They are not verified billing. Any count or cost can
+be marked unknown. Known subtotals stay separate, and one missing part makes the total
+null. Overflow is reported too. Missing capture is null, not zero. This API makes no
+model calls and cannot approve spending. The dashboard marks missing and partial usage in
+the same way.
 
-`ExampleExportService` is an owner-only SDK using the existing export privilege,
-explicit purpose, recipient public key, bounded record IDs, expiry and exact
-preview confirmation. It uses real recipient encryption and includes lineage
-and exclusions. Unverified, disputed, known evaluation/test records, detected
-secrets and unrevalidated sources are excluded. Secret detection does not
-anonymize the export; review the exact authorized preview. Withdrawal
-blocks new exports, not already delivered copies. It starts no training.
+`ExampleExportService` is an owner-only SDK. An export needs the export privilege, a
+purpose, the recipient's public key, a limited list of record IDs, an expiry and
+confirmation of the exact preview. The export is encrypted for the recipient and lists
+where the records came from and what was excluded. AtMem excludes unverified and disputed
+records, known evaluation/test records, detected secrets and sources that were not
+revalidated. Secret detection does not anonymize the export, so review the exact preview.
+Withdrawal blocks new exports. It cannot recall copies already delivered. Exporting does
+not start any training.
 
-For the optional dashboard workflow, the trusted application supplies
-`FeedbackDashboard(..., export_signer=...)`; that callback returns the signing
-public/secret key pair from the application's own protected key custody. The
-browser supplies only the recipient's **public** ML-KEM-768 key, purpose,
-explicit outcome IDs, development/train destination and a consent expiry of at
-most seven days. No signing key or recipient private key is accepted over HTTP.
-The feature remains unavailable without the configured signer. Actual scoped
-export authority is rechecked before signing-key access. Consent precedes an
-exact plaintext preview; a separate reviewed confirmation binds its SHA-256 and
-recipient before downloading a recipient-encrypted JSON bundle. Editing the
-form invalidates its preview; logout clears its content and pending requests.
-Withdrawal prevents future export and does not recall existing copies. Known
-RAG evidence is revalidated against the complete registered source snapshot at
-both preview and export, including cached retries: revocation, revision changes
-and missing receipts exclude the example. No provider fetch occurs during export.
+For the dashboard export, your application supplies
+`FeedbackDashboard(..., export_signer=...)`. That callback returns the signing
+public/secret key pair from your application's own protected key storage. The browser
+supplies only the recipient's **public** ML-KEM-768 key, the purpose, outcome IDs, a
+development/train destination and a consent expiry of at most seven days. AtMem does not
+accept a signing key or recipient private key over HTTP. Without a configured signer the
+feature is unavailable, and export permission for the scope is checked again before the
+signing key is used.
 
-Frozen quality schedules may additionally specify `task_class` and `versions`
-(a bounded map of version names to identifiers). These are owner-supplied before
-observations, never inferred from model text or retroactively overwritten.
-Quality reports include the same denominators per class/version, preserving
-missing tasks; legacy schedules explicitly show unspecified versions/classes.
-The `uncertainty` field uses whole-episode resampling for diagnostic 95% rate
-intervals. Fewer than two observed clusters or a zero denominator is
-inconclusive.
+You give consent first and then see an exact plaintext preview. A separate confirmation
+is tied to the preview's SHA-256 and the recipient. You then download a JSON bundle
+encrypted for that recipient. Editing the form cancels its preview, and logging out
+clears its content and pending requests. Known RAG evidence is checked against the
+complete registered source snapshot at preview and again at export, including cached
+retries. An example is left out if its source was revoked, its revision changed or a
+receipt is missing. Export does not fetch anything from a provider.
 
-Use the documented Home workflow for backup and recovery. Installed host
-integrations require their conformance checks before feedback activation;
-automatic learned-rule activation remains research-only. Historical DolphinBench
-scores describe their recorded configurations.
+Quality schedules can also set `task_class` and `versions` (a map of version names to
+identifiers, limited in size). The owner supplies these before any observations. AtMem
+never infers them from model text or overwrites them later. Quality reports use the same
+denominators for each class and version and keep missing tasks in the count. Older
+schedules show versions and classes as unspecified. The `uncertainty` field resamples
+whole episodes to give diagnostic 95% intervals for rates. With fewer than two observed
+clusters or a zero denominator, the result is inconclusive.
 
+Use the documented Home workflow for backup and recovery. Run the conformance checks for
+an installed host integration before you activate feedback on it.
 
-An offline diagnostic can measure the pure interpreter with 1,000 applicable
-test rules; it opens no memory store, dispatches no effect and calls no model:
+This offline diagnostic measures the rule interpreter with 1,000 applicable test rules.
+It opens no memory store, runs no action and calls no model:
 
 ```sh
 python scripts/evaluate_verified_memory_feedback.py \
@@ -396,59 +380,59 @@ python scripts/evaluate_verified_memory_feedback.py \
   --output /path/to/a/new-diagnostic-report.json
 ```
 
-The file is created exclusively, never overwritten. The report enforces frozen
-baseline/resource definitions and records actual p50/p95 and elapsed time. The diagnostic
-measures rule latency only and cannot issue qualification or activation. Compilation,
-authority/storage and remote time are explicitly outside the pure rule latency.
-
+The report file must be new, because the script never overwrites one. The report checks
+the fixed baseline and resource definitions and records p50/p95 and elapsed time. It
+measures rule latency only, without compilation, authorization, storage or remote time,
+and it cannot qualify or activate a rule.
 
 ### Independently checked failure classifications
 
-`VerificationService.propose_attribution` retains a proposal without certifying it.
-`register_attribution_verifier` is an owner SDK operation, never an MCP tool.
-A separately authenticated verifier with the scoped `verify` capability calls
-`verify_attribution`. The writer/proposer cannot verify its own diagnosis.
-Registration alone establishes no result: application-owned read-only checker code
-must actually perform the independent checks and retain the supporting material.
+`VerificationService.propose_attribution` saves a proposed reason for a failure without
+confirming it. The owner registers a checker with `register_attribution_verifier`, which
+is an SDK operation and is not available through MCP. A verifier that signs in separately
+and has the scoped `verify` capability then calls `verify_attribution`. Whoever wrote or
+proposed a diagnosis cannot verify it. Registering a checker does not produce a result:
+your read-only checker code must run the checks and keep the supporting material.
 
-`AttributionReadback` names a closed failure class, its exact fixed mechanical
-checks and original supporting data. Evidence binds the scope, outcome digest and
-invocation (nullable only when no invocation is captured), with a `proofs` entry
-for every check containing `method`, `observed` and `expected`. Sources are typed
+`AttributionReadback` names a failure class from a fixed list, its exact mechanical checks
+and the original supporting data. Evidence is tied to the scope, outcome digest and
+invocation (which may be null only when no invocation was captured). It has a `proofs`
+entry for every check, containing `method`, `observed` and `expected`. Sources are typed
 `{"kind":"memory","source": SourceRevision.to_dict()}` or
-`{"kind":"rag","source": RagSource.to_dict()}`. Canonical permission, source
-revision/generation and RAG registration are revalidated before committing.
-Partial checks, model judgements, unbound evidence, missing delivery receipts,
-changed verifier registration and unverified effects cannot certify a class.
+`{"kind":"rag","source": RagSource.to_dict()}`. AtMem checks memory permission, source
+revision/generation and RAG registration again before it commits. It does not confirm a
+class from partial checks, model judgements, evidence that is not tied to the action,
+missing delivery receipts, a changed verifier registration or unverified effects.
 
-The supported conditions are source-fact absence, retrieval miss, authority
-withheld, stale/conflicting state, delivered-but-not-applied, wrong argument/value,
-wording/precision, no call, execution failure and unknown. Absence/retrieval checks
-require an actually complete authorised snapshot from before the turn. A search
-returning no hits, a partial corpus, a current snapshot obtained afterwards, or a
-trace alone is insufficient. Missing facts in a write do not establish a retrieval
-failure. A delivered-but-not-applied result requires original core exposure bytes
-and independent operation-bound readback. No-call requires complete independent
-operation capture, rather than an omitted host trace. Integrators must leave a
-condition unknown when their backend cannot supply these proofs.
+The supported conditions are source-fact absence, retrieval miss, authority withheld,
+stale/conflicting state, delivered-but-not-applied, wrong argument/value,
+wording/precision, no call, execution failure and unknown. Some need specific evidence:
 
-A verified result is a **bounded operational classification** under the registered
-checker contract. It is not evidence of an agent's internal motivation or universal
-causality: `verified_causality` and `qualifies_policy` are always false. The separate
+- Absence and retrieval checks need a complete authorized snapshot from before the turn.
+  A search with no hits, part of a corpus, a snapshot taken later or a trace alone is not
+  enough. Facts missing from a write do not show that retrieval failed.
+- Delivered-but-not-applied needs the original bytes shown to the agent and an
+  independent readback tied to the operation.
+- No-call needs a complete independent capture of operations. A gap in the host trace is
+  not enough.
+
+If your backend cannot supply this evidence, leave the condition unknown.
+
+A verified result classifies what happened in the operation, under the checker you
+registered. It does not explain an agent's internal reasoning or prove a cause:
+`verified_causality` and `qualifies_policy` are always false. The separate
 `supports_classification` field distinguishes supported, disproved and unknown
-conditions. Conflicting readbacks remain disputed. Scoped owner SDK
-`resolve_attribution` appends an exact receipt-set/generation-bound decision at the
-human-attestation tier, preserving every original; later readbacks invalidate a
-stale resolution. It cannot produce policy qualification.
+conditions. Conflicting readbacks stay disputed. With the owner SDK's
+`resolve_attribution`, a person can record a decision tied to an exact set of receipts and
+generation. Every original is kept, and a later readback makes an older decision invalid.
+A decision cannot qualify a policy.
 
-The existing MCP `feedback_outcome`, CLI `atmem rag outcome`, and quality reports
-include bounded classification summaries when present. The dashboard shows them
-on their exact read/write action, including verifier checks, proposals and disputes.
-Raw proof material stays in the encrypted vault rather than being copied into
-these summaries. No new model-accessible verification, registration or resolution
-tool is exposed. Deleting a declared source removes dependent diagnosis/proof/
-cache records through typed lineage, without deleting unrelated outcome history.
-Unlinked free-text copies remain subject to their own evidence retention.
+MCP `feedback_outcome`, CLI `atmem rag outcome` and quality reports include short
+classification summaries when they exist. The dashboard shows them on the exact read or
+write action, with verifier checks, proposals and disputes. Raw proof material stays in
+the encrypted vault and is not copied into the summaries. Models have no tool to verify,
+register or resolve a classification. Deleting a declared source also removes the
+diagnosis, proof and cache records linked to it, and leaves unrelated outcome history in
+place. Unlinked free-text copies follow their own evidence retention.
 
-Reproducible real-store and actual destination/corpus/exposure examples are in
-`tests/test_feedback_attribution.py`.
+For working examples with a real store, see `tests/test_feedback_attribution.py`.

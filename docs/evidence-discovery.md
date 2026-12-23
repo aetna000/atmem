@@ -1,19 +1,17 @@
 # Evidence discovery
 
-Give an agent a bounded way to look up missing details instead of assuming the
-first memory packet is complete. The new read-only tools return original,
-scoped source passages and provenance. The agent still interprets the evidence
-and chooses its actions; AtMem controls access and memory state.
+Evidence discovery lets an agent look up missing details when the first set of
+memories is not enough. Two read-only tools return original source passages from the
+agent's own scope, together with where each passage came from. The agent interprets
+the evidence and chooses its actions. AtMem controls access and memory state.
 
-This is an **opt-in SDK/host integration**, not a change to ordinary
-`remember`/`recall`, Code hooks, OpenClaw setup, or the default retrieval profile.
+This is an **opt-in SDK/host integration**. Ordinary `remember`/`recall`, Code hooks,
+OpenClaw setup and the default retrieval profile work the same with or without it.
 See the [stable release note](releases/v2.9.1.md) for upgrade and compatibility.
 
 ## 1. Install in a separate environment
 
-Use the stable package versions below; no prerelease installation flag is needed.
-
-Use Python 3.10–3.13. On macOS/Linux:
+AtMem supports Python 3.10 to 3.15. On macOS/Linux:
 
 ```sh
 python3 -m venv .venv
@@ -31,9 +29,13 @@ python -m pip install --upgrade "atmem[encrypted]==2.9.1"
 atmem --version
 ```
 
-The encrypted extra installs SQLCipher alongside AtMem and AtBot 0.1.3. It does not install Torch, download
-a model, enable remote calls, or activate agent injection. Platforms without a
-SQLCipher wheel need its compiler/development prerequisites.
+The default install (`atmem==2.9.1`) already includes SQLCipher. The `encrypted` extra
+is kept so that older commands still work. On Python 3.15, leave the extra out: it
+pins an SQLCipher version that has no Python 3.15 build.
+
+Installing the package does not install Torch or AtBot, download a model, enable remote
+calls or add memory to an agent's context. Platforms without an SQLCipher wheel need a
+compiler and the SQLCipher development files.
 
 ## 2. Run a model-free example
 
@@ -43,98 +45,102 @@ Download [the example](../examples/evidence_discovery.py) from the release sourc
 python evidence_discovery.py --database ./discovery-demo.db --text "Our deployment channel is #engineering." --query "deployment channel"
 ```
 
-Choose a **new** database path on every run. The example creates an encrypted
-household with file-backed keys next to it, imports only the supplied text under
-an explicit local-owner authority, freezes its source generation, and searches.
-Keep that database and its key files out of version control. It does not capture
-an agent conversation or demonstrate full Agent Black Box coverage.
+Choose a **new** database path on every run. The example creates an encrypted household
+with its key files next to it, imports only the text you supply as the local owner,
+freezes that source generation and searches it. Keep the database and its key files out
+of version control. The example does not capture an agent conversation.
 
-The response identifies `format: atmem-evidence-discovery-v1`, includes original
-`evidence[].text` and `source_range`, and declares `sufficiency: not_assessed`.
-An evidence passage is not a verified answer or permission to act.
+The response identifies `format: atmem-evidence-discovery-v1`, includes the original
+`evidence[].text` and `source_range`, and declares `sufficiency: not_assessed`. AtMem
+returns the passage as evidence. It does not check whether the passage answers the
+question, and a passage never gives the agent permission to act.
 
-Add `--mcp` to the same command to expose only `memory_search` and
-`memory_inspect` over standard-input/output MCP. Initialize the server, list its
-tools, then search or inspect a returned unit ID. The example process owns the
-session; restarting it cannot restore or extend the previous session's budget.
+Add `--mcp` to the same command to serve only `memory_search` and `memory_inspect` as
+MCP tools over standard input and output. Initialize the server, list its tools, then
+search or inspect a returned unit ID. The session belongs to the example process.
+Restarting it does not restore or extend the earlier session's budget.
 
 ## 3. Integrate an existing authorized host
 
-Use `Memory.open_evidence_discovery(request, authorize=..., budget=...)` with a
-typed `ContextRequestV3` and `NavigationBudget`. Keep the `Memory` instance open
-for the session. The application supplies and rechecks the authenticated scope;
-never let a model choose tenants, authorization callbacks or provider factories.
-Wrap the session in `EvidenceDiscoveryMCP` when the host uses MCP.
+Use `Memory.open_evidence_discovery(request, authorize=..., budget=...)` with a typed
+`ContextRequestV3` and `NavigationBudget`. Keep the `Memory` instance open for the
+session. Your application supplies the authenticated scope and checks it again on use.
+Never let a model choose tenants, authorization callbacks or provider factories. Wrap
+the session in `EvidenceDiscoveryMCP` when the host uses MCP.
 
-For Hermes, `HermesService.open_discovery(...)` is an administrator-only host
-operation. The binding must already be active, influencing and configured for
-`context-v3`; setup does not silently convert an existing binding. It creates a
-15-minute-or-shorter lease with shared persisted bounds: eight operations,
-96,000 response bytes and 16,000 bytes per response. The authenticated agent
-uses authenticated `POST /v1/hermes/discovery-search` with
+For Hermes, only an administrator can call `HermesService.open_discovery(...)`. The
+binding must already be active, influencing and configured for `context-v3`. Setup does
+not convert an existing binding for you. The call creates a lease of at most 15 minutes
+with saved limits shared across its use: eight operations, 96,000 response bytes in
+total and 16,000 bytes per response. The authenticated agent calls
+`POST /v1/hermes/discovery-search` with
 `{"lease_id":"<host-issued lease>","query":"<focused query>"}` or
 `POST /v1/hermes/discovery-inspect` with
 `{"lease_id":"<host-issued lease>","unit_id":"<returned evidence ID>"}`.
-The host can provision the connection file and scoped credential for
-`python -m atmem.adapters.hermes.discovery_stdio CONNECTION_FILE` to expose
-these operations as MCP tools. `HermesRPCClient` does not have named discovery
-methods. The agent cannot mint or reset its own lease.
-Binding disable/revocation and source-generation changes invalidate access.
 
-These are trusted Python host interfaces. They are not a new dashboard switch or
-a promise that every supported coding CLI automatically uses the tools.
+To offer these operations as MCP tools, the host can provide the connection file and
+scoped credential for `python -m atmem.adapters.hermes.discovery_stdio CONNECTION_FILE`.
+`HermesRPCClient` does not have named discovery methods. The agent cannot create or
+reset its own lease. Access ends when the binding is disabled or revoked, or when the
+source generation changes.
+
+These are Python interfaces for trusted host code. There is no dashboard switch, and
+coding CLIs do not use the tools until a host connects them.
 See the [wire/authority contract](contracts/evidence-discovery-v1.md).
 
 ## Optional meaning-based nominations and source interpretation
 
-For the explicitly configured native vector backend, add:
+To use the native vector backend, which you must configure yourself, add:
 
 ```sh
 python -m pip install "atmem[encrypted,context-retrieval]==2.9.1"
 ```
 
-`context-retrieval` pins `sqlite-vec==0.1.9`; it is not an embedding model.
-The selected connection must support SQLite extension loading. Some macOS
-Python builds omit that capability; use the encrypted SQLCipher backend shown
-here or an extension-enabled Python build. An unsupported runtime fails with
-an explicit capability error, without silently changing retrieval backends.
-`SemanticIndex` provides a bounded persistent LSH index inside the encrypted
-canonical database. `SQLiteExactSemanticIndex` is a separately selected exact
-backend capped at 100,000 vectors. Build the former only in a building generation,
-before verification/freeze, using explicitly authorized IDs and pinned embeddings.
+On Python 3.15, use `atmem[context-retrieval]==2.9.1`.
 
-`SourcePartSemanticIndex` and `SourceCoherentHybridFactory` use a separate
-encrypted, rebuildable cache capped at **10,000 vectors**. Its builder requires an
-explicit local `OllamaEmbedder(..., truncate=False)` with a verified model digest.
-Provide your own authorized source manifest and cache directory, build it before
-querying, and explicitly supply the factory to the host. There is no automatic
-model pull, first-query embedding build, paid fallback or scalable-ANN claim.
+`context-retrieval` pins `sqlite-vec==0.1.9`, which is a vector search extension and
+not an embedding model. The connection must support SQLite extension loading. Some
+macOS Python builds leave that out, so use the encrypted SQLCipher backend shown here
+or a Python build with extensions enabled. If the runtime does not support it, you get
+a capability error and AtMem does not switch to another backend.
 
-The cache registers with the canonical household. Source/generation deletion,
-subject reset and relevant forget operations purge registered derived rows;
-missing/unverifiable caches stop verified deletion instead of reporting success.
-Retired or changed source generations cannot serve a retained cache object.
-Reopening a known pre-registry research cache adopts it; unknown old research
-directories are not discoverable automatically. Inventory or discard those
-disposable caches before relying on a new release's deletion receipts.
+`SemanticIndex` keeps a size-limited LSH index inside the encrypted memory database.
+`SQLiteExactSemanticIndex` is an exact backend that you select separately, with a limit
+of 100,000 vectors. Build `SemanticIndex` only while a generation is being built, before
+it is verified and frozen, using authorized IDs and pinned embeddings.
 
-AtBot's `assess_memory_state` / source-state endpoint can classify exact supplied
-quotations for current, historical, future or conditional applicability.
-Remote providers require explicit configuration and egress permission. Their
-interpretations remain fallible proposals, never canonical truth or mutation
-authority. Initial annotations/dossiers, source bundles and date frames are
-separate host-selected options, not the default or an accepted quality claim.
+`SourcePartSemanticIndex` and `SourceCoherentHybridFactory` use a separate encrypted
+cache of at most **10,000 vectors**, which you can rebuild. Its builder requires a local
+`OllamaEmbedder(..., truncate=False)` with a verified model digest. Provide your own
+authorized source manifest and cache directory, build the cache before querying, and
+pass the factory to the host. AtMem does not pull the model, build embeddings on the
+first query or fall back to a paid service.
+
+The cache is registered with the memory household. When you remove a source or
+generation, reset a subject or forget related memories, AtMem also removes the cached
+rows registered for them. If a cache is missing or cannot be checked, AtMem stops the
+verified deletion and does not report success. A cache cannot serve source generations
+that were retired or changed.
+
+Research caches made before this registry existed are adopted when you reopen them.
+AtMem cannot find old research directories it does not know about. List or discard those
+caches before you rely on deletion receipts.
+
+AtBot's `assess_memory_state` / source-state endpoint can label the exact quotations
+you supply as current, historical, future or conditional. Remote providers need your
+configuration and permission for data to leave your computer. AtBot can be wrong, so its
+labels are proposals. They cannot change memory or become accepted fact on their own.
+Initial annotations/dossiers, source bundles and date frames are separate options that
+the host selects. They are off by default.
 
 ## Compatibility and recovery
 
-- No default profile or Code capture/injection behavior changes. Disable the
-  optional integration to return to the existing deterministic path.
-- Keep a verified, quiescent copy of an existing Home/database **before** an
-  upgrade. Test on the copy first; do not downgrade a live modified Home in place.
-- Existing 2.3.8/2.3.9 data uses the normal schema migration path. Optional cache
-  registration reuses the existing registry; there is no mandatory embedding rebuild
-  for an installation that never enabled semantic discovery.
-- Restore the preserved pre-upgrade copy when rolling back to 2.3.9. Keep original
-  evidence and keys together; optional caches are disposable, not memory authority.
-- Invalid schema, revoked scope, stale generation, budget exhaustion or unavailable
-  providers produce explicit errors/degradation. They do not widen access.
+- The default profile and Code capture/injection stay the same. Disable the optional
+  integration to return to the standard retrieval path.
+- Before an upgrade, stop all writes and keep a verified copy of your existing
+  Home/database. Test on the copy first. Do not downgrade a live, modified Home in place.
+- To go back to an earlier version, restore the copy you made before the upgrade. Keep evidence and keys
+  together. You can discard optional caches.
+- An invalid schema, revoked scope, stale generation, used-up budget or unavailable
+  provider produces an error or a reported reduction in service. None of them widens
+  access.

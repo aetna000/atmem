@@ -265,7 +265,7 @@ def _validate_registration(row: DelegatedRegistration) -> None:
     if parsed.fragment:
         raise ValueError("delegated endpoints cannot contain fragments")
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1"} or parsed.username or parsed.password:
-        raise ValueError("delegated beta endpoints must use loopback HTTP")
+        raise ValueError("delegated endpoints must use loopback HTTP")
     if not parsed.port:
         raise ValueError("delegated endpoint requires an explicit loopback port")
     if not 100 <= row.timeout_ms <= 30_000:
@@ -276,7 +276,7 @@ def _validate_registration(row: DelegatedRegistration) -> None:
         raise ValueError("delegated mode flags must be boolean")
     for values in (row.workspace_ids, row.agent_ids, row.user_ids):
         if not values or len(values) > 64 or "*" in values or len(set(values)) != len(values):
-            raise ValueError("delegated beta scopes must be explicit and unique")
+            raise ValueError("delegated scopes must be explicit and unique")
         if any(not item or item != item.strip() or len(item) > 256 for item in values):
             raise ValueError("invalid delegated scope identifier")
 

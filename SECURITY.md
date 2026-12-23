@@ -10,8 +10,8 @@ python -m pip install --upgrade atmem
 
 | Version | Supported |
 |---|---|
+| 2.9.x | Yes |
 | 2.8.x | Yes |
-| 2.7.x | Until 2.9.0 ships |
 | Older | No |
 
 ## Report a vulnerability

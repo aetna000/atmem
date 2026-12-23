@@ -1,8 +1,7 @@
 # `@atmem/client`
 
-Typed Node 20+ client for AtMem's authenticated `/v1` API. The client preserves
-structured authority, review, deletion, and error outcomes and applies an
-overall abort timeout. It does not activate delivery or provider egress.
+A typed client for AtMem's `/v1` API, for Node 20 and later. It returns AtMem's own
+results and errors, and stops a request that takes too long.
 
 ```ts
 import {AtMemClient} from "@atmem/client";

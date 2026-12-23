@@ -1,34 +1,26 @@
 # AtBot
 
-AtBot 0.1.3 is the optional local intelligence companion for AtMem 2.9.1 (`pip install "atmem[atbot]"`).
-Its providers run on your infrastructure. Command execution and remote egress
-require explicit configuration; AtMem retains authorization and memory ownership.
+AtBot is an optional helper for [AtMem](https://github.com/aetna000/atmem). It uses a model to suggest what to remember,
+find people and things and how they relate, widen a search, and rank the results. AtMem checks each suggestion and decides
+what is stored.
 
-AtBot is the local-first intelligence companion for AtMem.
+It works with models on your computer and with hosted providers. You choose the provider, and nothing is sent to a hosted
+one until you do.
 
-The PyPI distribution is named `atmem-atbot` to keep its ownership explicit.
-It intentionally installs the shorter `atbot` Python package and CLI command:
+```bash
+python -m pip install "atmem[atbot]"
+atmem atbot setup
+```
+
+The package on PyPI is `atmem-atbot`. It installs the `atbot` command:
 
 ```bash
 python -m pip install atmem-atbot==0.1.3
 atbot --version
 ```
 
-> AtBot proposes and ranks; AtMem authorizes and stores.
-
-AtBot supports bounded action review, quoted source dossiers, memory-state
-assessment and a user-owned JSON command provider. Existing proposal and ranking
-interfaces remain compatible. Provider interpretations do not authorize canonical
-memory changes. Version 0.1.3 updates the release identity and installation guidance;
-provider behavior is compatible with 0.1.2.
-
-AtBot provides model-backed memory inference, entity and relationship
-proposals, query expansion, reranking, and bounded memory maintenance. It is
-not an independent customer-facing agent and does not own canonical memory.
-
-The primary product interfaces are the AtMem CLI and MCP; the dashboard is optional. Host agents
-such as OpenClaw, Hermes, and other runtimes integrate through agent-specific
-adapters into the same AtMem authority contracts.
+You use AtBot through AtMem: its command line, MCP server or dashboard. AtBot 0.1.3 works with AtMem 2.9.1. It can also
+review actions, check quoted sources, and call a command you provide.
 
 ## Companion development
 
@@ -45,8 +37,7 @@ atbot serve
 ```
 
 Then open the AtMem dashboard. AtMem discovers the companion and uses it for
-natural-language memory query, extraction, and ranking. If AtBot is unavailable,
-AtMem continues through its deterministic and hybrid-search fallback.
+searching, extracting and ranking memory. If AtBot is not running, AtMem continues without it.
 
 Run the suites from the AtMem repository root:
 
@@ -67,7 +58,3 @@ commercial and internal enterprise use, modification, and distribution,
 subject to the license terms. Apache-2.0 also provides an explicit contributor
 patent grant and does not require an organization to publish private changes
 merely because it runs the software as a service.
-
-AtBot 0.1.0 is the first stable companion release, retaining the existing
-headless proposal/ranking interface. AtMem remains the authorization and storage
-authority.

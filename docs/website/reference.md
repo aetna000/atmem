@@ -25,12 +25,10 @@
 - [Production service profile](../production-service.md)
 - [Benchmark interpretation](../benchmarks.md)
 
-Scope filters and lifecycle checks remain authority boundaries, whatever retrieval
-strategy or intelligence provider is selected.
+Access rules apply with every search method and every provider.
 
 ## Measured memory adaptation (opt-in)
 
 `atmem-memory-study --help` describes the standalone study runner.
-The [SDK and study guide](../measured-memory-adaptation.md) document scope,
-independent grading, fixed policies/memory and encrypted result inspection.
-There is no automatic host integration or production qualification receipt.
+The [study guide](../measured-memory-adaptation.md) explains how to measure whether a change to
+memory instructions helps your agent.

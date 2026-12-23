@@ -1,6 +1,6 @@
 # AtMem full guide
 
-This is the complete reference for every AtMem command, integration and option. Start with the [README](../README.md) for what AtMem does and the quick start.
+Every AtMem command, integration and option. New here? Start with the [README](../README.md).
 
 
 ## Give the key to your coding agent
@@ -26,17 +26,15 @@ keys. It cannot change billing or delete the owner account. Normal memory agents
 use separate constrained keys. See [the complete flow](governance-workspace.md).
 
 
-Install AtMem once and give Pydantic AI, LangChain/LangGraph, OpenClaw or a
-custom agent governed long-term memory. AtBot, the optional intelligence
-companion (`atmem[atbot]`), proposes and ranks; AtMem alone authorizes, stores,
-scopes, injects, corrects and deletes memory.
+Install AtMem once and give Claude Code, Codex, GitHub Copilot, Cursor, OpenClaw, Pydantic AI,
+LangChain/LangGraph or your own agent long-term memory. AtBot (`atmem[atbot]`) is an optional helper
+that suggests and ranks memories. AtMem decides what is stored and what each agent gets.
 
 ## Start here
 
 These commands install **2.9.1**. Read the
-[release note](releases/v2.9.1.md) for compatibility and opt-ins.
-Installation does not automatically enable the new RAG/feedback services or
-qualify a learning policy.
+[release notes](releases/v2.9.1.md) for what is new. You turn on RAG and feedback
+yourself, when you want them.
 
 ### 1. Install AtMem and choose memory intelligence
 
@@ -247,17 +245,16 @@ context injection, exposure proof, and turn/tool evidence. When an enabled
 delegated-provider registration matches the complete scope, they instead carry
 the exact HMAC-authenticated provider workflow through the Pydantic AI or
 LangChain/LangGraph model boundary, without also using native AtMem context.
-This delegated host path is packaged in 2.2.6. The adapters do not replace
-your agent's model, tools, conversation history, or LangGraph checkpoints. See
+Your agent keeps its own model, tools, conversation history and LangGraph
+checkpoints. See
 the [complete framework adapter guide](framework-adapters.md) for async,
 multi-agent, and low-level `StateGraph` integration.
 
-### Spec 007 milestone: govern work in progress
+### Keep track of work in progress
 
-AtMem 2.2.6 includes Governed Task State: a separate, revisioned authority
-plane for what an agent is doing now, what remains, what is blocked, and
-whether completion is allowed. It is **disabled by default** and never turns
-temporary task progress into long-term personal memory.
+Governed Task State records what an agent is doing now, what remains, what is
+blocked, and whether the task may be finished. You turn it on for each agent.
+Task progress is kept apart from long-term memory.
 
 Start one exact scope and inspect it from either the CLI or the dashboard:
 
@@ -277,14 +274,12 @@ The dashboard's **Governed tasks** card shows progress, blockers, recent task
 decisions, context delivery, the current revision, and guarded lifecycle
 actions. Model delivery requires an exact task identity. Pydantic AI may supply
 `atmem_task_id` in run dependencies; LangGraph may supply it through
-`configurable`; construction-time `identity.for_task("release-007")` remains a
-backward-compatible fallback. OpenClaw resolves the owner-authorized current
+`configurable`; construction-time `identity.for_task("release-007")` also works. OpenClaw resolves the owner-authorized current
 conversation binding. AtMem never guesses from prompt text or chooses among
 open tasks. AtBot may propose a change, but AtMem revalidates and commits it.
 
 See the [Governed Task State guide](governed-task-state.md) for lifecycle,
-correction, provenance, expiry, benchmark, and automation examples, and read
-the [2.3.6 release notes](releases/v2.3.6.md) before upgrading.
+corrections, expiry and automation examples.
 
 ### Prove memory quality locally
 
@@ -294,9 +289,8 @@ atmem benchmark run --output benchmark.json
 
 This offline release gate runs 24 isolated extraction, contradiction, recall,
 withholding, injection, privacy, poisoning and fallback cases. Safety must be
-perfect; other quality metrics cannot fall below checked-in baselines. Optional
-local/hosted profiles, LongMemEval import and fair Mem0 OSS comparison are also
-available without adding Mem0 or model SDKs to the base install. See the
+perfect, and the other results must stay at or above the recorded minimum. You
+can also test with your own model, import LongMemEval, or compare with Mem0. See the
 [memory benchmark guide](benchmarks.md) for commands and methodology.
 
 ### 3. Review, then activate
@@ -314,9 +308,7 @@ If AtBot or its selected model is unavailable, AtMem continues with safe local
 capture and hybrid ranking. Memory authority and agent operation do not depend
 on a hosted model.
 
-> **Companion boundary:** AtBot is a separately packaged, headless component
-> installed and managed by AtMem. It is not an independent agent or a second
-> memory authority.
+AtBot runs in the background and is managed by AtMem. Only AtMem can change your memory.
 
 ### Optional: delegate context authority
 
@@ -325,10 +317,8 @@ health. See the
 [shared profile and migration](contracts/delegated-request-auth-v1.md)
 before enabling an older delegated registration.
 
-AtMem uses its own governed retrieval by default. Introduced in 2.2.6, its
-explicit, provider-neutral delegated mode supports deployments where another
-compatible provider must make the context decision while AtMem owns
-host integration and flight evidence.
+AtMem chooses the context itself by default. In delegated mode another provider
+chooses it, while AtMem connects the agent and records what was delivered.
 
 ```bash
 atmem delegated register --help
@@ -365,17 +355,13 @@ atmem provider init ai-context --kind pydantic-ai \
 registration command; it does not enable delegated authority. See the
 [context-provider adapter quick starts](context-provider-adapters.md).
 
-It gives agent runtimes one governed memory source and one tamper-evident record
-of what the host observed: memory considered and injected, model boundaries,
-tool requests and completions, turn termination, and linked external outcome
-receipts. OpenClaw is the first fully automated adapter. Other runtimes connect
-through the generic control MCP contract.
+With the control plane, one tamper-evident record shows the memory an agent was given, its model
+calls, its tools and how the turn ended. OpenClaw connects by itself; other runtimes use the control
+MCP server.
 
-AtMem starts in **shadow mode**. It records memory candidates and flight
-evidence but never authorizes memory injection. An operator can review the
-evidence, activate AtMem explicitly, and return to shadow at any time. The
-OpenClaw adapter additionally copies native memory, freezes it during takeover,
-and restores it exactly.
+The control plane starts in **shadow mode**: it records, and gives the agent no memory yet. Review the
+record, activate it, and return to shadow whenever you want. For OpenClaw, AtMem also copies the existing
+memory, keeps it unchanged while AtMem is active, and restores it exactly.
 
 ## Installation details
 
@@ -427,10 +413,9 @@ python -m pip install -e './packages/atbot[dev]' -e '.[dev]'
 atmem atbot setup
 ```
 
-The authority modules remain model-agnostic and do not import AtBot. The AtMem
-distribution requires the separately packaged, exactly pinned AtBot companion,
-whose built-in Ollama and OpenAI-compatible client uses only the Python standard
-library. Framework SDKs enter the environment only through explicit extras.
+AtMem works without AtBot. AtBot talks to Ollama and OpenAI-compatible servers
+using only the Python standard library. Framework packages are installed only
+with their extras.
 
 ## Integration boundaries
 
@@ -632,9 +617,8 @@ image, audio and video parts are sealed in the protected evidence vault. The
 legacy evidence table retains compatible digests and bounded operational
 projections; it never receives the exact reserved payload. New and migrated control
 stores are application-encrypted as a whole, so those projections and their metadata
-are not readable by opening the file as SQLite. Other historical or external
-plaintext sources must still pass the inventory and verified-cleanup gate before an
-installation claims complete metadata-at-rest protection.
+are not readable by opening the file as SQLite. Plaintext files from old versions or
+other programs stay as they are until you migrate or remove them.
 
 The Settings page presents this as one compact **Evidence protection** row.
 Turning **Data** off retains encrypted metadata and labels new runs not
@@ -674,8 +658,7 @@ atmem restore /path/to/copied-atmem-home
 On another computer, `atmem restore` opens the copied home against a disposable
 runtime binding. Sign in with an Administrator account contained in that copy; the
 source agent, OpenClaw media directory and host logs are not required. Restore/open
-does not silently migrate evidence. Existing 2.3 prerelease layouts use an explicit,
-copy-first conversion:
+leaves the evidence as it is. A Home from an early 2.3 version is converted into a copy:
 
 ```bash
 atmem home migrate --home ~/.atmem /path/to/new-portable-home
@@ -776,8 +759,7 @@ walk-through is in [Session history](session-history.md).
 - Persistent SQLite memory databases normally use a rebuildable local vector sidecar.
   Its active epoch participates in governed candidate nomination, but every
   vector match is checked against canonical scope, status, digest, exclusions,
-  sensitivity, and generation before use. Higher-quality embedding libraries
-  and model downloads remain optional.
+  sensitivity, and generation before use.
 - In full capture mode, available external media bytes are copied into encrypted
   AtMem evidence and its content-addressed artifact vault before capture is reported;
   the host reference is provenance, not a recovery dependency. Metadata/off modes
@@ -786,7 +768,7 @@ walk-through is in [Session history](session-history.md).
 - Rejected, superseded, or tombstoned memory is excluded from ordinary search and recall.
 - Forget cascades through canonical, graph, media, and vector-derived state and returns a receipt.
 - Generic return-to-shadow stops future context injection but does not undo past model outputs or tool actions.
-- OpenClaw restore verifies and reinstates the preserved native configuration and files; it also cannot undo past outputs or external actions.
+- OpenClaw restore checks and puts back the saved native configuration and files. Past outputs and external actions stay as they were.
 
 For backups, permissions, and disaster recovery, read
 [data storage and backup](data-storage-and-backup.md) and the
@@ -797,10 +779,7 @@ system-of-record verification.
 
 ## Documentation map
 
-Official website documentation is maintained through the public
-[documentation inventory](website/manifest.json). See
-[how to contribute and update release docs](website-contributing.md).
-Website publication follows a separate owner-reviewed, main-only deployment.
+To improve these pages, see [how to contribute to the docs](website-contributing.md).
 
 - [Current implementation status](current-status.md)
 - [AtMem Code: shared project memory](atmem-code.md) — optional structure and experience for coding agents
@@ -863,8 +842,7 @@ npm run smoke
 AtMem **2.9.1** pairs with OpenClaw bridge **2.9.1**, the optional AtBot companion **0.1.3**
 and optional AtFlows **0.1.8**. Context Receipts are on by default. Run
 `atmem receipts timeline --since 2h` to see recent activity or
-`atmem trace RECORD_ID` to investigate a memory. A receipt shows exposure.
-Whether the model relied on that memory is a separate question.
+`atmem trace RECORD_ID` to see which agents were shown a memory.
 [Context Receipts guide](website/context-receipts.md) · [2.9.1 release notes](releases/v2.9.1.md)
 
 Out of the box, AtMem 2.9 ranks the right past session first for **90.5%** of
@@ -872,9 +850,8 @@ Out of the box, AtMem 2.9 ranks the right past session first for **90.5%** of
 ([method and results](../benchmarks/recall_parity/results/longmemeval-v1s-470.md)).
 With AtMem's benchmark setup, the
 [DolphinBench result](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)
-is **479/600 (79.83%)**, against Mem0's 424/600 (70.67%) with the same reader model,
-using the frozen routed-v4 artifact on the installed **2.3.10b1** base. Per-action
-outcomes and failing-check evidence are published with that dataset.
+is **479/600 (79.8%)**, against Mem0's 424/600 (70.7%) with the same reader model.
+Every task and grade is published with that dataset.
 
 ## License
 

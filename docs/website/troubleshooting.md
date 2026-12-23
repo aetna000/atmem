@@ -1,24 +1,27 @@
 # Troubleshooting
 
 ## No memory reaches the model
-Check shadow versus active mode, authenticated scope, record lifecycle, support
-checks and provider registration. Memory search can find a record without authorizing
-injection. Inspect the recorded decision and exact delivery confirmation.
+For Claude Code, Codex, GitHub Copilot, Cursor, Antigravity and Grok, run your `atmem setup` command
+again and restart the agent. In Codex, also type `/hooks` once and trust the AtMem hook. If you set up one
+folder, open the agent in that folder or in one inside it.
+
+For OpenClaw, frameworks and other runtimes, check that the control plane is active
+(`atmem control status`): in shadow mode the agent gets no memory. The dashboard shows why a memory was
+used or held back.
 
 ## A valid local bearer credential is required
 The service is reachable but the supplied credential was missing or invalid.
 Dashboard local-account sessions and API credentials are distinct.
-Do not solve this by disabling authentication or exposing the loopback service.
+Keep authentication on, and keep the service on this computer.
 Read [HTTP authentication](../http-api.md).
 
 ## Cannot see exact text or media
 Check [your evidence role](evidence.md) and capture coverage. Viewer access is
-intentionally metadata-only. An uncaptured original cannot be recovered from hashes.
-Other hosts may expose fewer media bytes than OpenClaw.
+metadata only, by design. Text and media that were not recorded at the time cannot be added later.
 
 ## Companion or model unavailable
-Review [AtBot setup](atbot.md), endpoint and selected model. Retrieval fallback must
-not grant additional access. Do not paste provider secrets into issue reports.
+Review [AtBot setup](atbot.md), endpoint and selected model. AtMem keeps
+working without them. Leave provider keys out of issue reports.
 
 ## AtFlows says Bun is missing
 Install `python -m pip install "atmem[atflows]==2.9.1"` and run `atmem init --with-atflows`. If compatible Bun is absent, AtMem

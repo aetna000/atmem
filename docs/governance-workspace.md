@@ -1,38 +1,46 @@
-# Agent-first governance connection
+# Connect agents to your atmem.ai workspace
 
-## Agent-first setup
+Connect AtMem on your computer to the access rules in your atmem.ai workspace. Each agent uses its own key.
 
-The primary interface is CLI/API/MCP. The owner signs in, handles subscription
-choices and issues a setup key. The coding agent completes setup without further
-web forms. The dashboard offers the same workspace/policy/key management as an
-optional alternative.
+With a self-hosted gateway, your memories stay in your own store. The connection brings your access rules down
+and records which agent made each API call. Connected gateways also upload signed Context Receipts. A managed
+source gateway processes source requests and results in the region you select. See [Source gateway](source-gateway.md).
+
+## Let your agent do the setup
+
+You sign in, choose a plan and create a setup key. Your coding agent does the rest from the command line, the
+API or MCP, with no more web forms. You can also manage workspaces, policy and keys in the dashboard.
 
 ```sh
 python -m pip install --upgrade atmem==2.9.1
 atmem setup --token-stdin --agent coder --json
 ```
 
-Supply the key through private stdin, `ATMEM_API_KEY`, a protected credential file,
-or omit `--token-stdin` to use the private interactive prompt. `--home` selects a
-private root. `--scope` defaults to `project:shared`. `--host-config` merges a JSON
-MCP host configuration without replacing unrelated servers; other host formats
-use the returned generated entries and their host's own configuration tooling.
+Supply the key through private stdin, `ATMEM_API_KEY` or a protected credential file. Leave out
+`--token-stdin` to type it at a private prompt.
 
-The setup key has a management-only profile: `workspaces:manage`, `policy:write`
-and `keys:manage`, with no native-memory scopes. Only an authenticated owner can
-issue it. It cannot administer billing, delete the account or mint further account
-setup keys. The CLI creates a separate scoped project credential, activates it and
-verifies the actual MCP processes. With an account setup key, this trusted setup agent receives project-level `policy:write` and `keys:manage` permissions. Issue separate keys with narrower permissions to ordinary memory agents. Keys never appear in generated MCP configuration.
+- `--home` selects a private folder.
+- `--scope` defaults to `project:shared`.
+- `--host-config` adds AtMem to a JSON MCP configuration and leaves your other servers in place. For other
+  formats, add the returned entries with the host's own configuration tools.
 
-Each agent gets a separate Home and identity. Agents sharing a workspace use the
-same user-owned database by default under that private root. Separate machines
-need the same user-hosted service or provider; scope names do not synchronize stores.
+The setup key can manage your workspace and cannot read or write memories. Its permissions are
+`workspaces:manage`, `policy:write` and `keys:manage`. Only the signed-in owner can create one. It cannot change
+billing, delete the account or create more setup keys.
 
-The generated `atmem-admin` MCP entry exposes only management operations. Native
-memory uses the separate `atmem` entry. Setup can be retried with the same key and
-parameters; local registrations are retained for uncertain network responses.
-A successful result means the CLI checked enrollment and real MCP initialization,
-not that a host has reloaded its configuration or that a model received context.
+The CLI uses it to create a separate key for the project, activates that key and checks that the MCP processes
+start. With an account setup key, the setup agent you trust receives project-level `policy:write` and
+`keys:manage` permissions. Give your ordinary memory agents separate keys with narrower permissions. Keys never
+appear in the generated MCP configuration.
+
+Each agent gets its own Home and identity. Agents in the same workspace use the same database under that private
+folder by default. Agents on separate machines need the same service or provider, hosted by you. Using the same
+scope name on two machines does not synchronize their databases.
+
+The generated `atmem-admin` MCP entry handles management only. Memory uses the separate `atmem` entry. If the
+network fails during setup, run it again with the same key and options. Your local registrations are kept. When
+setup succeeds, AtMem has checked the enrollment and started the MCP servers. Reload your agent's configuration so
+that it uses them.
 
 ## Manage from CLI or MCP
 
@@ -43,26 +51,18 @@ atmem workspace create-workspace --name "Project B" --request-id project-b-v1 --
 atmem workspace policy --workspace WORKSPACE_ID --credential-file /private/management/connection.json --json
 ```
 
-Use the management credential path returned by setup. `set-primary` selects the
-active workspace. Creation respects the current plan: Free and Starter allow one workspace, Team three, and Pro ten. An ordinary project key stays within its own workspace and delegated
-permissions. The administration MCP tool accepts the equivalent operations and
-cannot substitute a different local credential file.
+Use the management credential path that setup returned. `set-primary` selects the active workspace. Free and
+Starter allow one workspace, Team three, and Pro ten. An ordinary project key stays within its own workspace and
+the permissions it was given. The administration MCP tool offers the same operations and cannot switch to a
+different local credential file.
 
-`GET /v1/entitlements` reports limits/reset time without Stripe financial references.
-Account setup operations use the existing bounded administrative allowance;
-ordinary project-agent cloud calls use the plan's agent request allowance.
-Local memory and provider calls do not consume that cloud allowance.
-
-
-
-Connect your local AtMem runtime to the access rules in your AtMem.ai workspace.
-Each agent uses its own scoped key.
-
-With a self-hosted gateway, canonical memory stays in your store. The governance connection synchronizes policy and attributes API activity. Connected gateways also sync signed Context Receipts. A managed source gateway processes source requests and results in the selected region. [Source gateway](source-gateway.md)
+`GET /v1/entitlements` reports your limits and when they reset. It does not include Stripe financial references.
+Account setup has its own administrative allowance. Cloud calls from project agents count towards your plan's agent
+request allowance. Local memory and provider calls do not.
 
 ## Trace shared project memory
 
-Give each agent its own identity and Home. On the owner machine, set `ATMEM_HOME` to the agent Home returned by setup and `ATMEM_DB` to the project store. Run `atmem receipts status --subject project:shared`. To include exposures uploaded by other gateways in this workspace, run `atmem trace RECORD_ID --subject project:shared --cloud`. Trace uses matching keyed fingerprints across gateways. [Team setup and key handling](website/context-receipts.md#teams-on-several-machines)
+Give each agent its own identity and Home. On the owner machine, set `ATMEM_HOME` to the agent Home returned by setup and `ATMEM_DB` to the project store. Run `atmem receipts status --subject project:shared`. To include what other gateways in this workspace uploaded, run `atmem trace RECORD_ID --subject project:shared --cloud`. Trace matches keyed fingerprints across gateways. [Team setup and key handling](website/context-receipts.md#teams-on-several-machines)
 
 ## Connect an agent
 
@@ -72,12 +72,12 @@ Create a scoped key in your workspace, then run:
 atmem connect --scope project:shared --out atmem.mcp.json
 ```
 
-Enter the key at the private prompt. This checks the identity and scope, saves the
-credential privately, activates the supported access guard, and writes a secret-free
-MCP configuration. Add its `mcpServers` entry to your agent's MCP configuration.
+Enter the key at the private prompt. AtMem checks the identity and scope, saves the key privately, turns on the
+access guard and writes an MCP configuration with no secret in it. Add its `mcpServers` entry to your agent's MCP
+configuration.
 
-For two agents using one native memory store, give them different keys and Homes
-and the same explicit database path and permitted scope:
+For two agents that share one memory store, give them different keys and Homes, and the same database path and
+permitted scope:
 
 ```sh
 atmem connect --home /private/agent-a --db /private/project/memory.db --scope project:shared --out agent-a.mcp.json
@@ -86,12 +86,12 @@ atmem connect --home /private/agent-b --db /private/project/memory.db --scope pr
 
 For automation use `--token-stdin`, or `--credential-file` with a private key
 registration produced by `atmem workspace create-key`. Keys never appear in the
-output or generated MCP configuration. A rejected scope does not activate access.
+output or generated MCP configuration. If the scope is rejected, access is not activated.
 
 ## Enroll and activate
 
 Sign in with Google or X in the governance dashboard. Create a workspace, policy,
-agent identity and scoped key. Then enter the key through a hidden prompt:
+agent identity and scoped key. Then enter the key at a hidden prompt:
 
 ```sh
 atmem login
@@ -100,57 +100,49 @@ atmem governance sync --json
 atmem governance activate --json
 ```
 
-For an agent secret manager, `atmem login --token-stdin` reads the key from stdin.
-Never pass it in argv. `--api-base` selects an explicitly trusted HTTPS deployment.
-Credentials are saved to an owner-only local connection file. Policy must validate
-before activation is saved. Restart the native memory MCP server after activation.
+If a secret manager supplies the key, `atmem login --token-stdin` reads it from stdin. Never pass a key as a
+command argument. `--api-base` selects another HTTPS deployment that you trust. AtMem saves the credentials to a
+local file that only you can read, and checks the policy before it saves the activation. Restart the memory MCP
+server after activation.
 
 ```sh
 atmem mcp --db /your/shared/memory.db --subject project:shared
 ```
 
-Each separately identified agent needs its own OS configuration directory/key.
-Agents can share the same canonical database and explicitly granted project
-scope. Use supported database concurrency and AtMem's existing provenance and
-revision contracts; a shared key is not separate agent attribution.
+Each agent that needs its own identity needs its own OS configuration directory and key. Agents can share one
+database and a project scope you have granted to them. If two agents share a key, you cannot tell them apart in the
+records.
 
-The native MCP guard caches policy for at most five minutes while tools are used.
-Expired/revoked credentials or failed refreshes withhold memory access. Bounded
-read responses are withheld if they exceed the policy byte budget. Existing raw
-SDK and other MCP profiles do not automatically become governed
-by this optional connection. User-controlled software can change local settings.
+The MCP guard keeps a copy of the policy for at most five minutes while tools are in use. If the key has expired or
+been revoked, or the policy cannot be refreshed, memory access is refused. A read larger than the policy's byte
+limit is withheld. The guard covers the memory MCP server; code that calls the Python SDK directly and other MCP
+profiles are not checked by it. Anyone who controls the software on the computer can change its local settings.
 
 ## Govern signed delegated context
 
-The same activated connection also governs `DelegatedContextService.prepare`,
-the existing signed context path used by Mem0, LangGraph, Pydantic AI and custom
-providers. Keep their authenticated local registration and explicit activation;
-the cloud policy does not replace signature verification or local trust.
+The same connection also covers `DelegatedContextService.prepare`, the signed context path used by Mem0,
+LangGraph, Pydantic AI and custom providers. Keep their local registration and activation in place. The cloud
+policy is checked in addition to signatures and local trust.
 
-Use the exact enrolled agent/workspace IDs in the delegated binding, and grant
-its `user_id` as a shared scope. Add the registration's exact `provider_id` to
-`providerKinds` and explicitly allow delegated queries with
-`remoteContextAllowed: true`. This consent is required even for a loopback
-adapter, because it can consult a remote database or model. Its own configured
-network access remains under your control.
+In the delegated binding, use the exact agent and workspace IDs you enrolled, and grant its `user_id` as a shared
+scope. Add the registration's exact `provider_id` to `providerKinds`, and allow delegated queries with
+`remoteContextAllowed: true`. You need this consent even for an adapter on your own computer, because it can call a
+remote database or model. You control the adapter's own network access.
 
-Before a query reaches the provider, the entry point verifies the binding,
-scope, provider and current policy. It narrows the provider's byte budget to
-the governed maximum. The returned envelope must still pass real signature,
-binding and digest checks before canonical acceptance/delivery. A managed
-delegated failure withholds context and does not silently use native fallback;
-unenrolled local configurations retain their explicit existing fallback policy.
-Restart the selected host process after activation or deactivation.
+Before a query reaches the provider, AtMem checks the binding, scope, provider and current policy, and lowers the
+provider's byte limit to the policy maximum. The response must then pass signature, binding and digest checks
+before AtMem accepts or delivers it. If a governed request fails, AtMem withholds the context and does not switch to
+its own memory. Local configurations that are not enrolled keep the fallback setting you chose. Restart the host
+process after you activate or deactivate.
 
 ## Delegate administration to agents
 
-Owner-created keys may explicitly grant `policy:write` and/or `keys:manage`.
-Ordinary keys cannot manage other agents. Even administrative keys cannot manage
-billing or sign-in accounts, cross workspaces, widen their scopes or delegate a
-longer expiry. Policy updates require the current `expectedRevision`.
-Administrative permissions are checked separately from the memory allow list;
-revoke the key to remove administrative authority. Parent-key revocation also
-disables its delegated descendants, with at most four delegation hops.
+You can grant `policy:write`, `keys:manage` or both to a key you create. Ordinary keys cannot manage other agents.
+Administrative keys cannot manage billing or sign-in accounts, reach other workspaces, widen their own scopes or
+create a key that expires later than they do. Policy updates require the current `expectedRevision`.
+
+Administrative permissions are separate from the list of agents allowed to use memory. To remove them, revoke the
+key. Revoking a key also disables the keys created from it. Keys can be delegated at most four levels deep.
 
 ```sh
 atmem workspace policy --json
@@ -160,49 +152,41 @@ atmem workspace create-key --agent reviewer --scope project:shared --activate-me
 atmem workspace revoke-key --key-id KEY_ID --json
 ```
 
-Create-key saves the new secret to an owner-only connection file before attempting
-registration. Repeating the command with the same output path retries the same
-registration after an uncertain network outcome; it does not generate another
-secret. The JSON result contains the path and nonsecret metadata. The target
-agent must select that credential in its own runtime configuration and be allowed
-by policy before receiving memory.
+`create-key` saves the new secret to a file only you can read before it registers the key. If the network fails,
+run the command again with the same output path. It retries the same registration and does not create another
+secret. The JSON result contains the path and other details, never the secret. Before the new agent can receive
+memory, it must use that credential in its own configuration and the policy must allow it.
 
-`--activate-memory` explicitly permits the new agent to use native memory in
-existing workspace scopes. Delegated agents need `policy:write` as well as
-`keys:manage` for this option. It cannot widen existing scope or provider grants.
-Matching scope names alone do not synchronize databases on separate machines;
-use a shared user-hosted store or configured provider for remote teams.
+`--activate-memory` lets the new agent use memory in the workspace's existing scopes. A delegated agent needs
+`policy:write` as well as `keys:manage` to use this option. It cannot widen existing scope or provider grants.
+For teams on several machines, use a shared store that you host or a configured provider.
 
 The same operations are available through the `governance_workspace` MCP tool
 with `operation`, `agent`, `scopes`, `permissions`, `expires_days`, `activate_memory`, `out`
-and `key_id`. MCP callers can provide a structured `policy` object directly
-instead of a local file, including its `expectedRevision`. Native memory discovery remains secret-free through
-`memory_capabilities`. Administration is subject to explicit key permissions.
+and `key_id`. MCP callers can pass a structured `policy` object, including its `expectedRevision`, instead of a
+local file. The key's permissions apply here too. `memory_capabilities` lists the available memory features and
+returns no secrets.
 
 ## Cost and recovery
 
-Plan allowances count agent cloud API requests, not every local remember/recall
-call. Caching reduces cloud requests. The three-day trial continues on Free
-after expiry; paid plans increase request, workspace and activity-history capacity. Local models/providers are
-funded by the user. Requests beyond the available allowance and credit are refused. Check the governance account to review
-or resolve access. Administrative limits can temporarily block cloud operations.
+Plan allowances count agent requests to the cloud API. Local remember and recall calls are not counted, and caching
+reduces the number of cloud requests. After the three-day trial ends you continue on Free. Paid plans give you more
+requests, workspaces and activity history. You pay for your own models and providers. Requests beyond your
+allowance and credit are refused. Administrative limits can temporarily block cloud operations. Check your
+governance account to review or restore access.
 
-`atmem governance deactivate` disables the optional guard locally without needing
-a working remote key; restart MCP. `atmem logout` removes the local credential
-but does not revoke it remotely. Revoke in the dashboard or through a separately
-authorized administration key. Previously returned data and third-party copies
-are not erased by revocation.
+`atmem governance deactivate` turns off the guard on this computer and works without a valid remote key. Restart MCP
+afterwards. `atmem logout` removes the local credential but does not revoke it remotely. Revoke it in the dashboard
+or with a separate key that has administration permission. Revoking a key does not erase data that was already
+returned or copies held by third parties.
 
 ## Upgrade and rollback
 
-Connection/policy formats are versioned (`...-v1`). Unsupported formats fail
-closed. Before package upgrades, back up local databases/configuration using
-AtMem's existing supported backup and reversible migration procedures. Stop
-shared MCP writers during changes that require a database migration. Keep exact
-package pins and the last compatible backup; never open a migrated database with
-an older package unless the migration contract allows it. No additional schema
-migration is introduced by this optional connection or context discovery.
+Connection and policy formats are versioned (`...-v1`). AtMem refuses access if it finds a format it does not
+support. Before you upgrade, back up your local databases and configuration. Stop every MCP server that writes to a
+shared database during a change that needs a database migration. Pin exact package versions and keep the last
+compatible backup. Never open a migrated database with an older package unless that migration's instructions allow
+it. Connecting to a workspace and listing context sources need no database migration.
 
-Keep upgrades under the user’s control; select and pin a compatible release for
-your host and providers. Published support terms are separate from package
-compatibility.
+You decide when to upgrade. Choose and pin a release that works with your host and providers. Published support
+terms are separate from package compatibility.

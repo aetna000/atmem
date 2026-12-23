@@ -1,14 +1,16 @@
 # Measured memory adaptation (opt-in add-on)
 
-AtMem includes an explicitly invoked study runner and an owner-only SDK for
-measuring a change to memory use. It records actual task outcomes against an
-application-owned objective grader. It does not train model weights, automatically
-improve a running agent, issue production qualification or activate instructions.
-Existing memory, feedback, capture and host defaults retain their existing behavior.
+AtMem includes a study runner and an owner-only SDK that measure how a change to
+memory use affects an agent's results. You start each study yourself. AtMem records
+the real task outcomes and scores them with a grader that your application owns.
+
+A study does not train model weights or change a running agent. It never activates
+instructions or approves them for production. Your existing memory, feedback,
+capture and host settings stay as they are.
 
 ## Install and inspect without spending
 
-Use Python 3.10–3.13 in a separate environment:
+Use Python 3.10 to 3.15 in a separate environment:
 
 ```sh
 python -m venv .venv
@@ -18,59 +20,55 @@ python -m pip check
 atmem-memory-study --help
 ```
 
-`--help`, `report` and `inspect` never call a model. See the model-free
-[contract example](../examples/memory_adaptation_contract.py) in the release source.
-Its fixtures exercise the actual encrypted store.
+On Python 3.15, install `atmem==2.9.1` without the `code` extra. The extra pins an
+SQLCipher version that has no Python 3.15 build, and the default install already
+includes encryption.
+
+`--help`, `report` and `inspect` never call a model. The release source also has a
+[contract example](../examples/memory_adaptation_contract.py) that runs without a
+model and uses the real encrypted store.
 
 ## What the runner compares
 
-Every task starts with a fresh model context, fixed model/settings and the same
-read-only SQLite tools and 15-query limit. Four final conditions are reported:
+Every task starts with a fresh model context, the same model and settings, the same
+read-only SQLite tools and a limit of 15 queries. The study reports four conditions:
 
-- No memory: no prior task information.
-- Bounded transcript: equally sampled original training observations.
-- Generic notes: one compact summary under fixed generic instructions.
-- Revised notes: one training-derived revision of LOAD/OFFLOAD instructions and
-  a summary from the exact same observed training evidence.
+- No memory: the agent gets no information from earlier tasks.
+- Bounded transcript: an equal sample of the original training observations.
+- Generic notes: one short summary written under fixed general instructions.
+- Revised notes: a summary of the same training evidence, written after one revision
+  of the LOAD/OFFLOAD instructions based on that evidence.
 
-The intervention changes instructions and derived notes together. These are
-fixed-agent controls that run separately from AtMem's normal recall API; generic
-notes are a baseline, not AtMem itself. A separate Spec053 comparison exercises
-installed 2.3.14 and the candidate's encrypted Context Engine V3 path, alongside
-no memory.
+The revised condition changes the instructions and the notes together, so the study
+measures their combined effect. All four conditions run separately from AtMem's
+normal recall API. The generic notes are a baseline for the study and do not
+represent AtMem recall.
 
-That matched SDK check used six independently authored public database tasks:
-no memory: 6/6; installed AtMem 2.3.14: 6/6; candidate 2.3.15b2 with the frozen
-policy: 6/6. All 18 trials completed. The candidate made 17 model calls
-versus 18 for original and 20 without memory; both memory conditions used more
-tokens and API spend than the stateless control. Raw results and costs are in Spec 053.
+Before the first model call, the study fixes the data hashes, the list of cases, the
+grader and code versions, the runtime settings and the spending limits:
 
-The three-arm comparison is a source-only research harness, separate from the
-installed `atmem-memory-study` command. It requires isolated installed original and
-candidate environments, pinned public databases, the owner's encrypted historical
-study Home, and a sealed independently authored cohort; no dataset/target bundle is
-distributed. Exact settings, source and cohort hashes, per-trial results and
-corrections are retained under `specs/053-matched-atmem-comparison`. It cannot
-activate a policy.
+- Training questions 1–10 produce the observations.
+- Validation questions 11–15 choose between the generic notes and one revision. The
+  revision must earn a higher reward without losing accuracy. A tie keeps the generic
+  notes.
+- Final questions 16–30 and changed-data questions 101–105 are used only for scoring.
+  They cannot change the notes, the instructions or the choice.
 
-The study freezes corpus hashes, all case memberships, grader/implementation
-identities, runtime settings and ceilings before inference. Train IDs1–10 generate
-observations; validation IDs11–15 select between generic and one revision, requiring
-higher objective reward with no accuracy regression. A tie retains generic. Both
-policies and training-only memory snapshots are then frozen. Final IDs16–30 and
-drift IDs101–105 cannot update notes, policies or selection. The revision is reported
-even when rejected. No final-set-driven retries, tuning or replacement questions.
+Both sets of instructions and notes are frozen before the final questions run. The
+revision's result is reported even when it is rejected. The runner does not retry,
+tune or replace questions after seeing final results.
 
-The benchmark's gold answers/SQL remain outside model inputs and memory writers.
-A strict scalar grader uses actual outputs and independently verified gold SQL,
-preserves differences from upstream's first-number parser, and assigns failed tasks
-zero reward. Reward for a correct answer is `1 - exploratory_queries/15`.
-Model labels, lesson exposure and retrieved passages are not success evidence.
+The benchmark's correct answers and SQL are never shown to the model or to the note
+writers. The grader checks the agent's actual output against separately verified SQL.
+It records where it disagrees with the original benchmark's parser, which accepts the
+first number it finds. A failed task earns zero reward. A correct answer earns
+`1 - exploratory_queries/15`. A model saying it succeeded, or having been shown a
+note or passage, does not count as success.
 
 ## Prepare the public benchmark on a separate data volume
 
-The adapted CL-Bench study needs about 830 MB for its two immutable SQLite files.
-Do not download them into a normal AtMem Home. Choose your own external directory:
+The adapted CL-Bench study needs about 830 MB for its two SQLite files. Keep them
+out of your normal AtMem Home. Choose your own external directory:
 
 ```sh
 mkdir -p /path/to/external/clbench-db
@@ -81,17 +79,17 @@ curl --fail --location --output questions.json https://raw.githubusercontent.com
 curl --fail --location --output questions_post_drift.json https://raw.githubusercontent.com/pgasawa/continual-learning-bench/5f8c50eb1e84b2eda2ef4faff757dfc812a0ea26/data/database_exploration/questions_post_drift.json
 ```
 
-The runner verifies every SHA256 and independently checks gold SQL before
-inference. Code is Apache-2.0; the HF snapshot lacks an explicit dataset license
-card and derives from Amazon Reviews 2023. Do not redistribute these downloaded
-artifacts. The runner does not train model weights. See [research/provenance](../specs/052-measured-memory-adaptation/research.md).
+The runner checks every SHA256 and the correct SQL before it calls a model. The
+benchmark code is Apache-2.0. The Hugging Face dataset has no license card of its own
+and derives from Amazon Reviews 2023, so do not redistribute the downloaded files.
+See [research/provenance](../specs/052-measured-memory-adaptation/research.md).
 
 ## Explicit paid execution
 
 Set `OPENROUTER_API_KEY` in the process environment, or supply a private env file
-with that variable (also accepts `OPEN_ROUTER`). Never paste credentials into the
-manifest or commit them. The runner reads only the selected provider credential;
-it does not source or execute the env file.
+with that variable (`OPEN_ROUTER` also works). Never paste credentials into the
+manifest or commit them. The runner reads only the selected provider credential. It
+does not source or execute the env file.
 
 ```sh
 atmem-memory-study run \
@@ -100,73 +98,73 @@ atmem-memory-study run \
   --allow-paid-public-benchmark
 ```
 
-This authorizes public benchmark question/schema/query-result excerpts to leave
-for the pinned OpenRouter/OpenAI `openai/gpt-6-luna` route. It is not permission to
-send private customer data. Endpoint availability can change; no silent model or
-provider fallback occurs. Instructions/settings cannot be changed within a study.
+This command sends excerpts of the public benchmark's questions, schema and query
+results to OpenRouter/OpenAI, using the pinned `openai/gpt-6-luna` route. Do not use it
+to send private customer data. If that endpoint becomes unavailable, the runner does
+not switch to another model or provider. You cannot change the instructions or
+settings during a study.
 
-Hard ceilings: 800 calls, 2 million tokens, USD 3, 90 minutes and 32MiB conservative
-serialized evidence reservations. Unknown calls retain their worst-case token/cost
-charge. The evidence ceiling excludes encrypted container/history/filesystem
-overhead, which is measured separately. HTTP timeouts use remaining time; late
-responses cannot earn an accepted grade. No automatic paid retry or resume.
+A study stops at 800 calls, 2 million tokens, USD 3, 90 minutes or 32 MiB of reserved
+evidence, whichever comes first. If the outcome of a call is unknown, its worst-case
+token and cost charge still counts. The evidence limit does not include encryption,
+history or filesystem overhead, which is measured separately. HTTP timeouts use the
+time remaining, and a late response cannot earn a grade. The runner never retries or
+resumes a paid call automatically.
 
-A model's malformed answer/action or truncated response is an observed failure.
-Provider uncertainty, corrupt/locked storage or budget exhaustion stops the study
-with an incomplete summary. Keep the failed study; do not rerun final cases until
-a positive result appears. There is no bulk campaign or broad search loop.
+The first study made 497 calls across all phases and cost USD 0.07761425. Setup costs
+were separate and are listed in the evidence linked under
+[Recorded outcome](#recorded-outcome).
+
+A malformed or cut-off model response counts as a failed task. If a provider result is
+uncertain, storage is corrupt or locked, or a limit is reached, the study stops with
+an incomplete summary. Keep a failed study. Do not rerun the final cases until you get
+the result you want.
 
 ## Retention, inspection and cleanup
 
-A fresh dedicated experiment Home is mandatory; no regular Home, existing memory,
-accounts or running agent is modified. Exact requests/responses, tool calls/results,
-notes and grades use AtMem's encrypted scoped feedback ledger. This opts that fresh
-vault into the existing feedback format 4. Readers without feedback-format 4 support must refuse it;
-there is no in-place downgrade or new canonical-memory schema migration.
+Each study needs its own new Home. The runner does not touch your regular Home,
+existing memory, accounts or running agents. It stores exact requests, responses, tool
+calls, results, notes and grades in AtMem's encrypted feedback ledger. The new vault
+uses feedback format 4. AtMem versions without support for that format refuse to open
+it, and you cannot downgrade it in place.
 
-The dedicated `.study-access.json` contains the study credential with owner-only
-file permissions. Keep the Home, identity/key directories and credential together
-and private. Anyone with all keys and credentials can inspect it. Local credential
-storage is not a remote multi-user authentication service.
+The file `.study-access.json` holds the study credential and is readable only by its
+owner. Keep the Home, its identity and key directories and this credential together
+and private. Anyone who has all the keys and credentials can read the study. The
+credential file is for local use and is not a sign-in system for remote users.
 
 ```sh
 atmem-memory-study report --home /path/to/external/fresh-study-home
 atmem-memory-study inspect --home /path/to/external/fresh-study-home
 ```
 
-`report` prints content-free metrics. `inspect` explicitly prints the authorized
-full trial/model evidence and may include public dataset content; protect any
-redirected output. Inspection creates an audit entry. Incomplete studies expose
-phase, attempts and conservative resource charges. With no original agent logs,
-the encrypted Home and keys still retain captured exact exchanges.
+`report` prints metrics without content. `inspect` prints the full trial and model
+evidence, which may include public dataset content, so protect any file you redirect
+it to. Each inspection adds an audit entry. An incomplete study shows its phase, its
+attempts and the resources charged. The encrypted Home and keys keep the exact
+exchanges even if the original agent logs are gone.
 
-Keep the content-free preregistration/summary and evidence needed for review. When
-finished, remove only the dedicated study Home, downloaded database files and
-isolated environment you created. No service/container is launched by this runner.
-Deleting that Home does not erase provider-retained copies.
+Keep the content-free preregistration and summary, plus any evidence you need for
+review. When you finish, remove only the study Home, the downloaded database files and
+the environment you created. The runner starts no service or container. Removing the
+Home does not erase copies kept by the model provider.
 
 ## Trusted SDK boundary
 
-`atmem.feedback.adaptation.AdaptationService` attaches to `FeedbackService`.
-Only an owner-authorized fixed `FeedbackScope` can preregister, execute, inspect
-or close a study. Applications register verifier code and pin its implementation;
-agent input never supplies verifier results or activation authority. The SDK pins
-and audits callbacks; the application owns the correctness of its callbacks.
-Models propose bounded text only. There is no MCP exposure of study administration.
-
-The study reports the observed difference for one database lineage, 20 final
-questions and one seed. Drift is a stratum of the same corpus. The study score
-does not change production feedback qualification.
+`atmem.feedback.adaptation.AdaptationService` attaches to `FeedbackService`. Only an
+owner with a fixed `FeedbackScope` can register, run, inspect or close a study. Your
+application registers the verifier code and pins its version. The SDK pins and audits
+these callbacks, and your application is responsible for their correctness. An agent
+cannot supply verifier results or activate a policy. Models only propose text of
+limited length. Study administration is not available through MCP.
 
 ## Recorded outcome
 
-The first source run rejected the revision. Final strict scores were7/20 without
-memory,5/20 with transcript,6/20 with generic notes and5/20 with revised notes.
-Both validation policies scored0/5, so generic was retained by the tie rule.
-The already-recorded upstream parser scores were9/20,7/20,7/20 and6/20, respectively.
-No scorer was changed after seeing final answers. The study costUSD0.07761425 for
-497 calls across all phases; separate setup/protocol costs are documented in the
-[complete evidence](../specs/052-measured-memory-adaptation/implementation-evidence.md).
-The revised notes did not improve the score. Reference live validation is
-macOS/Python 3.12. Downloaded DBs stay outside the encrypted Home;
-the Home retains captured exchanges rather than an entire replayable DB snapshot.
+In the first study, the revised notes did not score higher than the generic notes, so
+the generic notes were kept, and the agent without memory answered the most final
+questions correctly. That study covered one group of related databases, 20 final
+questions and one seed; see the
+[complete evidence](../specs/052-measured-memory-adaptation/implementation-evidence.md)
+for the scores. In a [separate check](../specs/053-matched-atmem-comparison/evidence.md)
+on six database questions, runs with and without AtMem memory scored the same, and the
+memory runs used more tokens and API spend.

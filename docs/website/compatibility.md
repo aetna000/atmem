@@ -1,7 +1,7 @@
 # Compatibility and upgrades
 
-Use one matching AtMem, companion and host-bridge release. The package installs
-its pinned AtBot companion automatically. AtFlows is an optional integration.
+AtMem 2.9.1 runs on Python 3.10 to 3.15, on Windows, macOS and Linux. It pairs with OpenClaw
+bridge 2.9.1. AtBot 0.1.3 and AtFlows 0.1.8 are optional add-ons.
 
 ## Check your installation
 
@@ -11,9 +11,7 @@ atmem provider capabilities --json
 atmem openclaw memory status
 ```
 
-Choose the integration guide for your agent or framework. It lists that
-integration’s configuration and supported versions. The core Python package
-supports Python 3.10–3.13 on Windows, macOS and Linux.
+The [integration guide](integrations.md) for your agent or framework lists its settings and versions.
 
 ## Upgrade
 
@@ -24,7 +22,7 @@ finish and stop the services you own before changing installed packages.
 python -m pip install --upgrade atmem==2.9.1
 ```
 
-Restart connected clients. If you use OpenClaw, run `atmem openclaw upgrade` and
+Run your `atmem setup` command again for each agent, then restart the agents. If you use OpenClaw, run `atmem openclaw upgrade` and
 check `atmem openclaw memory status`. Check shared-memory scopes and provider connections
 after the restart.
 

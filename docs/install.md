@@ -27,7 +27,7 @@ and choose there. Remove AtMem in Windows Settings under Apps. That keeps your m
 
 ### If the installer is blocked
 
-The installer is not signed yet. If Windows shows "Windows protected your PC", choose **More
+The installer has no publisher signature. If Windows shows "Windows protected your PC", choose **More
 info**, then **Run anyway**, if your company allows it. If `.exe` files are blocked, use the
 plain folder. It runs the Python Software Foundation's signed `python.exe`:
 
@@ -82,5 +82,4 @@ For one project, open its folder and add `--project .`. Then open the agent in t
 or in a folder inside it; it has this memory only there. (Cursor and Antigravity: open the folder
 itself.) Outside a Git repository, setup also adds an entry named `atmem-FOLDER-…` to the agent's
 own settings, which is how the folders inside are covered. Remove that entry if you delete the folder.
- For another agent, `atmem setup` prints
-what to add. ChatGPT cannot reach your computer; it has [its own memory](https://atmem.ai/account/).
+For another agent, `atmem setup` prints what to add. ChatGPT cannot reach your computer; it has [its own memory](https://atmem.ai/account/).

@@ -1,9 +1,8 @@
 # Using AtMem in a SaaS product
 
-This guide explains how to use AtMem as the memory and evidence layer behind a
-multi-user SaaS application. It covers the architecture AtMem supplies, the
-security boundary your SaaS must supply, and a rollout path from memory-only
-integration to auditable agent activity.
+This guide explains how to use AtMem for memory and evidence in a multi-user SaaS
+application. It covers what AtMem supplies, the security your SaaS must supply,
+and how to roll out from memory only to auditable agent activity.
 
 ## Start with the correct integration model
 
@@ -29,15 +28,15 @@ atmem control activate
 ```
 
 Use `atmem control restore` to return to the saved OpenClaw configuration.
-OpenClaw is currently the only host with AtMem's complete automated native
-memory discovery, copy, lifecycle-hook installation, activation, and exact
-native-state restore adapter.
+OpenClaw is the host where AtMem automates the whole switch: finding and copying
+native memory, installing lifecycle hooks, activating, and restoring the exact
+native state.
 
 ### Your SaaS has its own agent runtime
 
-Use the generic control adapter for shadow/active policy and Agent Black Box
-evidence, and use the embedded Python engine or `atmem mcp` for direct canonical
-memory operations:
+Use the generic control adapter for shadow and active mode and Agent Black Box
+evidence. Use the embedded Python engine or `atmem mcp` to read and write memory
+directly:
 
 ```bash
 atmem control shadow --host generic --memory-db /srv/atmem/tenant/memories.db
@@ -50,10 +49,9 @@ exact exposure, and record the model and tool lifecycle it observes. Operators
 can use CLI, the loopback dashboard, or `atmem control operator-mcp` against the
 same state.
 
-Do not describe an MCP process alone as proof of a complete Black Box
-integration. The generic contract can retain the evidence, but it cannot see
-the model request or external system by itself; the runtime and independent
-outcome verifier must report those boundaries truthfully.
+An MCP process alone does not give you complete Black Box evidence, because it
+cannot see the model request or external systems. Your runtime must report what
+reached the model, and an independent check must report the outcome.
 
 ## Recommended SaaS architecture
 
@@ -79,7 +77,7 @@ or loopback dashboard directly to customers.
 ## Tenant isolation
 
 AtMem scopes records and audit events by `subject_id`, but `subject_id` is a
-logical data scope—not an authentication or authorization boundary.
+logical data scope. It does not authenticate or authorize anyone.
 
 For production SaaS deployments:
 
@@ -96,7 +94,7 @@ For production SaaS deployments:
 
 A shared database with values such as `tenant-id:user-id` works for
 development, but it increases the impact of an application authorization bug.
-It should not be treated as hard tenant isolation.
+Do not rely on it to isolate tenants.
 
 ## Minimal embedded integration
 
@@ -160,8 +158,8 @@ def run_agent_turn(authenticated_user, session_id, turn_id, user_text):
 ```
 
 Check the returned context object in your installed version before wiring it to
-the prompt. The important invariant is that the **exact** block AtMem records as
-injected is the block your host sends to the model.
+the prompt. Your host must send the model the **exact** block that AtMem records as
+injected.
 
 For an MCP-based integration, run a private process with an application-chosen
 default subject:
@@ -177,7 +175,7 @@ boundary. Do not allow a model to choose another customer's `subject_id`.
 
 ## Capture the complete agent lifecycle
 
-To obtain useful audit evidence, assign stable identifiers before the model
+For useful audit evidence, assign stable identifiers before the model
 call and carry them through every hook:
 
 | Identifier | Meaning |
@@ -195,13 +193,13 @@ For a custom host adapter, observe at least:
 1. the user request digest and accepted request time;
 2. memory candidates, returned records, and the exact injected context block;
 3. model provider, model name, start/end time, token usage, and response digest;
-4. every tool request and exactly one matching completion or explicit timeout;
+4. every tool request and exactly one matching completion or timeout;
 5. the final turn status: succeeded, failed, cancelled, or incomplete;
 6. independently verified outcomes for consequential actions.
 
 `Memory.capture()` can record user, assistant, tool-call, and tool-result
 activity on the memory audit chain. A full custom Black Box adapter must also
-implement the stronger lifecycle and correlation requirements described in
+meet the lifecycle and correlation requirements described in
 [the integration guide](integration-guide.md).
 
 ## Prove outcomes outside the model
@@ -239,37 +237,41 @@ customer secrets in audit metadata.
 
 ## Privacy, retention, and deletion
 
-- Keep `retain_query_text=False` unless your privacy review explicitly permits
+- Keep `retain_query_text=False` unless your privacy review permits
   storing raw recall queries.
-- AtMem's Black Box evidence path is content-minimizing, but canonical memory
-  records contain the admitted memory text. Treat the database and backups as
-  customer data.
+- The Black Box timeline holds digests and metadata, but memory records contain
+  the saved memory text, and the encrypted evidence vault can hold exact content.
+  Treat the databases and backups as customer data.
 - Use AtMem forget operations and retain the returned deletion receipt.
-- Deleting live records does not delete independent backups, provider logs, or
-  host-controlled media. Your SaaS retention job must expire those separately.
-- Stop writers or use SQLite's online backup mechanism. Do not copy a live
-  SQLite file casually.
+- Forgetting a memory does not remove it from independent backups, provider logs, or
+  host-controlled media. Your SaaS retention job must expire those copies
+  separately.
+- Stop writers or use SQLite's online backup mechanism before you back up. Do not
+  copy a live SQLite file.
 - Anchor audit checkpoints outside the AtMem database if you need evidence of
   tail truncation, for example in object-lock storage or a transparency system.
-- SQLCipher remains an explicitly provisioned optional runtime. Check it with
-  `atmem household status PATH`. Create a new protected database with
-  `atmem household init PATH --encrypted`, or stop all writers and convert an
-  existing plaintext database with `atmem household migrate PATH`. Migration
-  verifies source/candidate integrity and table counts, performs atomic
-  same-directory replacement, removes its temporary plaintext backup after
-  verification, and fails closed if interrupted. Exercise backup and recovery
-  with the exact SQLCipher build used in production. If interruption leaves a
-  verified plaintext migration backup, `status` reports it and the next
-  `migrate` invocation reconciles and removes it. File deletion is not secure
-  erasure: APFS/NTFS snapshots, Time Machine, volume snapshots and external
-  backups can retain the old plaintext and must follow your retention policy.
+- SQLCipher is part of the default install, but `Memory(path)` creates a plain
+  SQLite file at a new path of your own, as in the example above. For encrypted
+  tenant databases, pass `encrypted=True` or create each one first with
+  `atmem household init PATH --encrypted`. Check a database with
+  `atmem household status PATH`.
+- To encrypt an existing plaintext database, stop all writers and run
+  `atmem household migrate PATH`. Migration checks integrity and table counts,
+  replaces the file atomically in the same directory, and then removes its
+  temporary plaintext backup. If it is interrupted, access is refused until you
+  run it again. If a verified plaintext backup is left behind, `status` reports
+  it and the next `migrate` removes it.
+- Test backup and recovery with the exact SQLCipher build you use in production.
+- Removing a file does not erase it from the disk. APFS/NTFS snapshots, Time
+  Machine, volume snapshots and external backups can retain the old plaintext and
+  must follow your retention policy.
 
 See [data storage and backup](data-storage-and-backup.md) and the
 [audit log specification](audit-log-spec.md).
 
 ## Production controls your SaaS must add
 
-AtMem does not replace these application controls:
+Your application provides these controls:
 
 - authentication, tenant-aware authorization, and administrator roles;
 - network policy and TLS for your own service boundary;
@@ -280,10 +282,11 @@ AtMem does not replace these application controls:
 - independent monitoring and alert delivery;
 - system-of-record verification for external outcomes.
 
-The bundled dashboard is loopback-only and has no login. It is an operator
-surface for a trusted local machine, not a hosted multi-tenant admin portal. If
-customers need audit access, build an authenticated SaaS view that reads only
-the tenant-authorized reports and redacts sensitive fields.
+The bundled dashboard listens only on loopback. Exact evidence and user
+administration require a local account, but some operator actions do not require
+sign-in. Keep it on a trusted local machine and do not offer it to customers. If
+customers need audit access, build an authenticated SaaS view that reads only the
+reports that tenant may see and redacts sensitive fields.
 
 ## Staged rollout
 
@@ -291,7 +294,7 @@ the tenant-authorized reports and redacts sensitive fields.
 
 - Use a test tenant and test data.
 - Integrate authenticated subject, session, and turn IDs.
-- Exercise remember, bounded recall, response capture, forget, and verification.
+- Test remember, recall, response capture, forget, and verification.
 - Confirm that no model-controlled value can select another tenant database.
 
 ### Stage 2: shadow observation
@@ -307,15 +310,15 @@ shadow/activate/restore commands are specific to OpenClaw.
 ### Stage 3: limited activation
 
 - Enable AtMem recall for internal users or a small tenant cohort.
-- Fail closed on cross-tenant identity ambiguity.
-- Fail open or closed on memory unavailability according to a documented product
-  policy; do not silently change the policy per request.
+- Refuse access when tenant identity is ambiguous.
+- Decide whether the agent continues without memory or stops when memory is
+  unavailable. Document that policy and do not change it per request.
 - Alert on incomplete turns, unmatched tools, integrity failures, latency/token
   anomalies, provider/model changes, and missing outcome receipts.
 
 ### Stage 4: production
 
-- Expand gradually using measurable acceptance thresholds.
+- Set measurable acceptance thresholds and expand as you meet them.
 - Run audit-chain verification and externally anchor checkpoints on a schedule.
 - Test tenant export, deletion, backup expiry, key recovery, and disaster
   recovery regularly.
@@ -330,23 +333,27 @@ shadow/activate/restore commands are specific to OpenClaw.
 - [ ] Every tool request closes with success, error, timeout, or cancellation.
 - [ ] Model/provider and token/latency telemetry are recorded.
 - [ ] Consequential outcomes have independent receipts.
-- [ ] Raw evidence retention is explicit, encrypted where required, and bounded.
+- [ ] Raw evidence has a retention limit and is encrypted where required.
 - [ ] Forget returns a receipt and backup expiry is tested.
 - [ ] Audit chains are verified and checkpoints are anchored externally.
-- [ ] Restore and disaster recovery are tested, not merely documented.
+- [ ] Restore and disaster recovery are tested.
 - [ ] Customer-facing audit access is authenticated and tenant-filtered.
-- [ ] The product states exactly what each evidence record proves.
+- [ ] Customers can read what each evidence record shows.
 
 ## What “full AtMem coverage” means today
 
-With OpenClaw, AtMem supplies the automated shadow migration, evidence-rich
-Black Box hooks, verified activation, dashboard, and restore workflow.
+With OpenClaw, AtMem supplies the automated shadow migration, Black Box hooks,
+verified activation, dashboard, and restore workflow.
 
-With a custom SaaS agent, AtMem supplies the governed memory engine, generic
-shadow/active control, multi-agent workspace scopes, Black Box event storage,
-flight inspection/export/acknowledgement, bounded recall, provenance, lifecycle
-records, deletion receipts, integrity checks, CLI, dashboard, and MCP/Python
-interfaces. Your host adapter must still provide authenticated identity,
-truthful model-context delivery events, complete tool closure, telemetry, and
-independent outcome evidence. AtMem does not provide hosted multi-tenant
-authentication or storage isolation.
+With a custom SaaS agent, AtMem supplies:
+
+- the memory engine, with recall, provenance, lifecycle records, deletion receipts
+  and integrity checks;
+- generic shadow and active control, and workspace scopes for multiple agents;
+- Black Box event storage, and flight inspection, export and acknowledgement;
+- the CLI, dashboard, and MCP and Python interfaces.
+
+Your host adapter must provide authenticated identity, accurate reports of what
+reached the model, a completion for every tool call, telemetry, and independent
+outcome evidence. Your SaaS must provide multi-tenant authentication and storage
+isolation.

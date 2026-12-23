@@ -1,26 +1,24 @@
-# AtBot intelligence companion
+# AtBot
 
-AtBot proposes extraction and retrieval assistance. AtMem retains canonical storage,
-scope enforcement and final authorization. AtBot is not a second authority database.
+AtBot is an optional helper. It uses a model to suggest what to remember and to rank what was found. AtMem checks each
+suggestion and decides what is stored.
 
 ## Setup
 ```bash
+python -m pip install "atmem[atbot]==2.9.1"
 atmem atbot setup
 atmem atbot --help
 ```
 
-AtBot is an optional add-on: `pip install "atmem[atbot]==2.9.1"` installs atmem-atbot 0.1.3, including source-state
-assessment interfaces. It does not activate a provider or remote egress.
-See the [evidence discovery guide](../evidence-discovery.md).
-Choose the model provider deliberately. A remote provider can receive authorized
-content needed for its work and may charge for requests; local models have their own
-hardware and download requirements. The base memory exercise needs neither.
+This installs AtBot 0.1.3. In `setup` you choose the model: one on your computer or a hosted provider. A hosted provider
+receives the memory text it works on and may charge for it. A local model needs a download and enough memory on your
+computer. Without AtBot, AtMem saves and searches memory by itself.
+
+AtBot can also check whether a quoted source is still current. See the [evidence discovery guide](../evidence-discovery.md).
 
 ## When unavailable
-AtMem keeps its deterministic path or withholds context according to the operation.
-An intelligence failure must not widen access. Check companion configuration,
-endpoint reachability and model readiness before changing retrieval settings.
+AtMem continues without AtBot, with the same access rules. Run `atmem atbot doctor` to check the provider, the address
+and the model.
 
 ## What affects quality and speed
-Embedding quality, the query, corpus, scope and retrieval profile matter.
-[Benchmark reports](../benchmarks.md) explain measured conditions.
+The model you choose, the question and the amount of memory. See the [benchmarks](../benchmarks.md) for measured results.

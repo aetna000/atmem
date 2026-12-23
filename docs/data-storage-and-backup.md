@@ -2,15 +2,21 @@
 
 ## Context Receipt history
 
-For a consistent backup, stop writers and include the canonical store, its receipt journal and workspace fingerprint key, and the signing key in each participating AtMem Home. An external SQLite database can have a sibling `receipts.db` and `receipts/` directory outside Home. Preserve the whole store directory, including separate journals for sibling databases. PostgreSQL keeps the fingerprint key in the canonical database and the journal in Home. A receipt export is for offline verification. Restoring operational history also requires the store and private keys. [Receipt storage and keys](website/context-receipts.md#teams-on-several-machines)
+For a consistent backup, stop writers and include:
 
-## Portable Home (2.3.4b1)
+- the memory store;
+- its receipt journal and workspace fingerprint key;
+- the signing key in each participating AtMem Home.
 
-New durable state resolves from `ATMEM_HOME`, otherwise `~/.atmem`. The Home
+A SQLite database outside Home can have a `receipts.db` and a `receipts/` directory beside it. Copy the whole store directory, including separate journals for sibling databases. PostgreSQL keeps the fingerprint key in the memory database and the journal in Home. A receipt export is for offline verification. To restore operational history you also need the store and private keys. [Receipt storage and keys](website/context-receipts.md#teams-on-several-machines)
+
+## Portable Home
+
+AtMem keeps its data in `ATMEM_HOME`, or `~/.atmem` if that is not set. The Home
 contains `config/`, `identity/`, `memory/`, `evidence/`, `artifacts/`,
-`migrations/` and disposable `runtime/`/`indexes/` directories.
-Original media is retained within the encrypted evidence boundary and artifact
-vault; a host path records provenance only, and the retained bytes are the copy.
+`migrations/`, and the disposable `runtime/` and `indexes/` directories.
+Retained original media is kept in the encrypted evidence and artifact vault. A
+host path only records where it came from.
 
 ```bash
 atmem home status
@@ -18,12 +24,13 @@ atmem home verify
 atmem restore /path/to/copied-atmem-home
 ```
 
-Stop all writers before copying a Home. Keep the complete Home, including its
-identity and protected key material, not just one SQLite file. On the target
-computer, sign in with an Administrator from the copy. Restore opens a disposable
-runtime binding; it does not silently migrate or overwrite your original Home.
+Stop all writers before copying a Home. Copy the complete Home, including its
+identity and protected key material. One SQLite file is not enough. On the target
+computer, sign in with an Administrator account from the copy. Restore opens the
+copy with a disposable runtime binding and does not migrate or overwrite your
+original Home.
 
-For older layouts, use copy-first migration and verify before commitment:
+For older layouts, migrate to a copy and verify it before you commit:
 
 ```bash
 atmem home migrate --home ~/.atmem /path/to/new-portable-home
@@ -32,14 +39,14 @@ atmem home migrate --home ~/.atmem /path/to/new-portable-home --commit
 atmem home adopt --home /path/to/new-portable-home
 ```
 
-Migration keeps the source. Adoption rotates sessions and changes machine-local
-bindings, not historical evidence bytes. Backups retain data deleted later from
-the live store; manage their retention separately. Key loss cannot be repaired
-by inventing captured content.
+Migration keeps the source. Adoption rotates sessions and changes settings tied to
+the machine. It does not change historical evidence bytes. Backups still contain
+data you later remove from the live store, so manage their retention separately. If
+you lose the keys, the encrypted content cannot be recovered.
 
 ## Legacy standalone database layouts
 
-Older installations and explicitly selected standalone databases may use:
+Older installations and standalone databases you select yourself may use:
 
 ```text
 ~/.atmem/memories.db
@@ -48,24 +55,23 @@ Older installations and explicitly selected standalone databases may use:
 ~/.atmem/migrations/<migration-id>/
 ```
 
-In 2.2, each persistent memory database also has a derived local
-vector sidecar at `<memory-db>.vectors.db`. Its exact path is reported by the
-dashboard storage view, and `atmem index status <memory-db>` reports its active
-and retired epochs. The vector sidecar is rebuildable and never authoritative.
-A canonical backup can restore memory without it, but recall may use lexical
-and graph fallback until the vector generation is rebuilt.
+Each persistent memory database also has a local vector file at
+`<memory-db>.vectors.db`. The dashboard storage view shows its exact path, and
+`atmem index status <memory-db>` reports its active and retired epochs. AtMem can
+rebuild this file from the memory database. You can restore a backup without it;
+recall may then use keyword and graph search until the vectors are rebuilt.
 
-The migration directory contains the isolated OpenClaw mirror, source snapshots, restore material and control evidence. Dashboard service metadata is separate from memory; removing the dashboard daemon does not delete memory.
+The migration directory contains the isolated OpenClaw mirror, source snapshots, restore material and control evidence. Dashboard service metadata is separate from memory, so removing the dashboard daemon does not remove memory.
 
 Before copying a SQLite database, stop active writers or use SQLite's online
 backup mechanism. Copy the database together with `-wal` and `-shm` only when
-following SQLite's documented procedure. Include the derived vector sidecar
-only as an optimization; do not treat it as proof of canonical backup
-completeness. After restoration, run:
+following SQLite's documented procedure. Including the vector file saves a
+rebuild, but it does not show that the memory backup is complete. After
+restoration, run:
 
 ```bash
 atmem verify /path/to/memories.db --incremental
 atmem control status
 ```
 
-Protect backups as personal data. A deletion from the live database does not erase independent backups; retention and backup expiry remain deployment responsibilities.
+Protect backups as personal data. Forgetting a memory in the live database does not erase it from separate backups. You are responsible for backup retention and expiry.

@@ -1,37 +1,33 @@
 # Governed Task State
 
-Durable memory answers *what do we know about this person?*. Governed Task
-State answers a different question: *what is this agent doing right now, what
-is left, and is it allowed to finish?*
+Durable memory answers *what do we know about this person?*. Governed Task State answers
+*what is this agent doing right now, what is left, and is it allowed to finish?*
 
-They are separate authority planes on purpose. Temporary workflow progress must
-not silently become permanent personal memory, and a host's own conversation,
-checkpoints, planner, or session state stay the host's. AtMem adds current
-execution state; it does not become the agent framework.
+The two are kept apart so that temporary progress does not become permanent personal
+memory. The host keeps its own conversation, checkpoints, planner and session state.
+AtMem adds the current state of the work.
 
-Governed Task State is **disabled by default**, for existing installations and
-new ones. Upgrading AtMem never starts influencing an agent.
+Governed Task State is **disabled by default**, for existing installations and new ones.
+Upgrading AtMem does not turn it on.
 
 ## The shape of a task
 
-A task binds a stable id, an `AuthorityScope`, a versioned profile, a goal, a
-lifecycle, a current revision, and a policy generation. Its lifecycle is exactly
-one of `open`, `paused`, `completed`, `cancelled`, or `expired` — the last three
-terminal.
+A task has a stable id, an `AuthorityScope`, a versioned profile, a goal, a lifecycle, a
+current revision and a policy generation. Its lifecycle is `open`, `paused`, `completed`,
+`cancelled` or `expired`. The last three are final.
 
-Inside it are **items**: stable actionable units, each with exactly one status
-from `pending`, `ready`, `running`, `blocked`, `completed`, `skipped`, or
-`failed`, plus dependencies, blocker or skip reasons, evidence, and an assurance
-class. Alongside them sit constraints and a checklist of sources to inspect.
+A task contains **items**, which are the units of work. Each item has one status:
+`pending`, `ready`, `running`, `blocked`, `completed`, `skipped` or `failed`. It also has
+dependencies, reasons for being blocked or skipped, evidence and an assurance class. A
+task can also hold constraints and a checklist of sources to inspect.
 
-Every state is an **immutable revision**. Nothing is edited in place; the head
-moves forward and the previous snapshot stays exactly as it was.
+Every state is an **immutable revision**. A change adds a new revision and leaves the
+earlier one as it was.
 
 ## Who may do what
 
-The Governance Matrix is executable code, not a table in a document, and every
-capability is derived from a role rather than read from a string a caller
-supplied. Calling yourself an administrator changes nothing.
+AtMem's code enforces this table. Permissions come from a role. A caller that names
+itself administrator gains nothing.
 
 | Actor | Read | Propose | Commit | Correct | Register profile | Lifecycle | Expire | Deliver | Delete |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,20 +41,19 @@ supplied. Calling yourself an administrator changes nothing.
 | Auditor | yes | no | no | no | no | no | no | no | no |
 | Delegated context provider | no | no | no | no | no | no | no | no | no |
 
-Two rows carry most of the weight. **AtMem is the only role that commits**, so
-a model or a host can propose a change and never write one. **The policy
-evaluator holds `expire_task` and nothing else**, so ageing a task out cannot be
-spelled as an agent cancellation or an operator override.
+**AtMem is the only role that commits**, so a model or host can propose a change but
+cannot write one. **The policy evaluator holds `expire_task` and nothing else**, so an
+expired task is always recorded as expired and never as cancelled by an agent or
+overridden by an operator.
 
 ## Proposals, decisions, and the four outcomes
 
-A proposer submits a *typed delta* against an exact base revision. There is no
-"replace state" operation, deliberately: a full replacement would let a proposer
-overwrite work it never saw. The available operations are bounded — set a phase,
-set an item's status, add an item, set item content, set a blocker, add or
-satisfy a constraint, mark a source inspected, lock the schema.
+A proposal is a *typed delta* against an exact base revision. You cannot replace the
+whole state, because that could overwrite work the proposer never saw. The available
+operations are: set a phase, set an item's status, add an item, set item content, set a
+blocker, add or satisfy a constraint, mark a source inspected and lock the schema.
 
-Every observed workflow step resolves to exactly one outcome:
+Every workflow step AtMem sees has exactly one outcome:
 
 | Outcome | Meaning |
 | --- | --- |
@@ -67,30 +62,28 @@ Every observed workflow step resolves to exactly one outcome:
 | `conflict` | The base revision is stale. The proposal may be fine; the world moved. |
 | `no_change` | Nothing actually differs. No new revision is written. |
 
-`no_change` is possible because a snapshot has a *semantic digest* that excludes
-timestamps and revision bookkeeping. Two snapshots that mean the same thing have
-the same semantic digest, so AtMem can say "nothing changed" accurately instead of
-writing a revision that only differs by a clock reading.
+A snapshot has a *semantic digest* that leaves out timestamps and revision details. Two
+snapshots that mean the same thing have the same digest, so AtMem can answer
+`no_change` without writing a revision.
 
-Reason codes are a closed vocabulary. A decision citing an unknown code is
-rejected at construction, so operators and scripts can rely on the set.
+Reason codes come from a fixed list, and a decision with an unknown code is rejected. You
+can rely on the list in scripts.
 
 ## Concurrency
 
-Every mutating proposal names its base revision. Two guarantees follow:
+Every proposal that changes a task names its base revision.
 
-- **At most one accepted successor per revision.** A unique index on
-  `(task_id, parent_revision)` enforces it in the database, not merely in code.
-- **A stale proposal fails closed** with `stale_base_revision` and changes
-  nothing, rather than being retried on the proposer's behalf.
+- **Each revision has at most one accepted successor.** A unique index on
+  `(task_id, parent_revision)` enforces this in the database.
+- **A stale proposal is refused** with `stale_base_revision` and changes nothing. AtMem
+  does not retry it for the proposer.
 
-Resubmitting the same idempotency key replays the original decision. Reusing a
-key with a different delta is an error, not a silent overwrite. A thousand
-replays produce one revision.
+Sending the same idempotency key again returns the original decision and does not add a
+revision. Reusing a key with a different delta is an error.
 
 ## Assurance: saying only what is actually known
 
-Each role has a ceiling on the assurance it may claim:
+Each role has a limit on the assurance it may claim:
 
 | Role | Ceiling |
 | --- | --- |
@@ -99,65 +92,56 @@ Each role has a ceiling on the assurance it may claim:
 | Operator / administrator | `operator_confirmed` |
 | Registered verifier | `independently_verified` |
 
-A host reporting that its tool succeeded is useful evidence, and it is not
-independent proof. A model may not claim verification it did not perform. When
-an item is marked completed, AtMem records the strongest assurance actually
-behind the claim, and a provenance query reports `independently_verified: false`
-unless a registered verifier supplied it.
+When a host reports that its tool succeeded, that is useful evidence but not independent
+proof. A model may not claim a verification it did not perform. When an item is marked
+completed, AtMem records the strongest assurance behind the claim. A provenance query
+reports `independently_verified: false` unless a registered verifier supplied it.
 
-Completing an item requires either cited evidence or an actor whose assurance
-class can carry the claim on its own. Unevidenced optimism about finished work
-is exactly where memory does damage.
+To complete an item, a proposal needs cited evidence or an actor whose assurance class is
+high enough to make the claim alone.
 
 ## Expiry: two clocks that behave differently
 
-A profile may declare a maximum absolute age, a maximum no-progress age, or
-both. The applicable rule and a trusted UTC clock are bound to the task **when
-it starts** and never re-read, so editing a profile cannot retroactively expire
-work already running.
+A profile may set a maximum absolute age, a maximum no-progress age, or both. The rule
+and a trusted UTC clock are fixed **when the task starts**. Editing a profile later does
+not expire work that is already running.
 
-- **Absolute age** runs from creation and keeps running while paused, so a task
-  cannot be parked indefinitely.
-- **No-progress age** counts only active time. Completed pauses are subtracted
-  and a currently open pause is subtracted live, so deliberately pausing work is
-  never itself treated as failing to progress.
+- **Absolute age** runs from creation and continues while the task is paused, so a task
+  cannot stay parked forever.
+- **No-progress age** counts only active time. Finished pauses and any current pause are
+  subtracted, so pausing work does not count as failing to progress.
 
-Pause accounting is stored as an accumulator for speed and can be rebuilt from
-the immutable lifecycle revisions for audit; the two must agree.
+Pause time is stored as a running total. It can be rebuilt from the immutable lifecycle
+revisions for audit, and the two must agree.
 
-Expiry is evaluated before a read, a list, a proposal, and a lifecycle change,
-and by an idempotent maintenance scan. However many evaluations run, a due task
-reaches exactly one `expired` head, cites the rule and the evaluated time, and
-is never delivered afterwards. A terminal task is never re-evaluated.
+AtMem checks expiry before a read, a list, a proposal and a lifecycle change, and during a
+maintenance scan that is safe to repeat. A due task gets one `expired` revision that names
+the rule and the time it was checked, and it is not delivered after that. Finished tasks
+are not checked again.
 
 ## Task context: data at a model boundary
 
-When an adapter reaches the model boundary with an **exact task id**, AtMem
-builds a bounded, deterministic UTF-8 block and delivers it once as governed
-data, separate from standing instructions and from recalled long-term memory.
+When an adapter is about to call a model and has an **exact task id**, AtMem builds a
+UTF-8 block of limited size and delivers it once. The block is separate from standing
+instructions and from recalled long-term memory.
 
-Three rules govern that block.
+**The block is data.** Task content comes from users, tools and models, and any of it may
+look like a command. AtMem strips control characters, neutralizes sequences that look like
+fences, flattens newlines so an item cannot forge a field, and wraps the block in a fence
+that the content cannot produce. The opening text labels it as data. The host controls how
+the model receives and uses it.
 
-**It is data, never instructions.** Task content originates from users, tools,
-and models, and any of it may look like a command. The serializer strips control
-characters, defangs fence-like sequences, flattens newlines so one item cannot
-forge a field, and wraps everything in a fence the content cannot emit. The
-preamble labels it explicitly. The delimiter and field checks prevent task text
-from forging the serialized structure. The host controls how the model receives
-and uses that content.
+**The same task gives the same bytes.** Identical scope, revision, profile version, policy
+generation and serializer version produce identical bytes and digest. The cache key uses
+all five.
 
-**It is byte-stable.** Identical scope, revision, profile version, policy
-generation, and serializer version produce identical bytes and digest. Cache
-identity binds all five.
-
-**It never truncates.** If the block exceeds its budget, whole optional fields
-are dropped in the profile's declared order. If the mandatory core still does not
-fit, the package is withheld with `task_context_budget_exceeded`. A truncated
-task state is a different task state.
+**The block is never cut short.** If it is over budget, whole optional fields are dropped
+in the order the profile sets. If the required part still does not fit, AtMem withholds
+the block with `task_context_budget_exceeded`.
 
 ### Selection is explicit
 
-AtMem never infers an active task from scope and never chooses among open tasks.
+AtMem never guesses an active task from the scope and never chooses among open tasks.
 
 | Situation | Reason code |
 | --- | --- |
@@ -167,34 +151,31 @@ AtMem never infers an active task from scope and never chooses among open tasks.
 | Scope in shadow mode | `task_state_shadow_mode` |
 | Mandatory content over budget | `task_context_budget_exceeded` |
 
-The middle case is deliberately non-disclosing: unknown, terminal, and
-belonging-to-someone-else are indistinguishable from outside, so a caller cannot
-probe for the existence of another scope's work. Every withheld outcome carries
-zero task-state bytes and creates no exposure evidence.
+AtMem gives the same answer for an unknown task, a finished or paused one, and one that
+belongs to someone else, so a caller cannot find out whether another scope's work exists.
+A withheld block contains no task data and creates no record of delivery.
 
 ## Guards: what AtMem noticed
 
-AtMem can see that an agent has repeated an equivalent action several times
-without anything advancing, that work is waiting on unfinished dependencies, or
-that completion is being attempted with required items outstanding.
+AtMem can see that an agent has repeated an equivalent action several times without
+progress, that work is waiting on unfinished dependencies, or that an agent is trying to
+finish with required items outstanding.
 
-What AtMem cannot do is stop it. The host owns execution. So every guard is a
-*detection* with an explanation, and `enforced` stays false unless an adapter
-reports that it actually blocked something — which none does today, and the
-runtime capability response says so.
+AtMem detects and explains these cases but does not stop the action, because the host
+controls execution. `enforced` stays false unless an adapter reports that it blocked
+something. No adapter does this today, and the runtime capability response says so.
 
-Action fingerprints include the target, so legitimately repeating one action
-across different items is not mistaken for a stuck loop, and the repeat window
-resets at the last accepted progress.
+Action fingerprints include the target, so repeating one action across different items
+does not count as a stuck loop. The repeat window resets at the last accepted progress.
 
 ## Provenance
 
-Four linked levels are retained: task, field and item, transition, and delivery.
-Every value records its source, actor, method, interpreter where applicable,
-assurance, time, the revision that introduced it, and the revision it superseded.
+AtMem keeps four linked levels: task, field and item, transition, and delivery. Every value
+records its source, actor, method, interpreter where there is one, assurance, time, the
+revision that introduced it and the revision it replaced.
 
-Corrections never erase lineage. A provenance query answers in words before it
-shows a hash:
+Corrections keep the earlier history. A provenance query answers in words before it shows a
+hash:
 
 > Changed by an accepted typed delta by an authenticated operator
 > (ops@example.com) at 2026-09-05T12:31:00+00:00; confirmed by an authenticated
@@ -202,15 +183,12 @@ shows a hash:
 
 ## Observability
 
-Three levels — overview, task detail, and evidence — expose lifecycle counts,
-transition outcomes, reason-code counters, guard totals, latency distributions,
-prepared versus exposed context, freshness, overdue tasks, and revision-chain
-integrity.
+Three levels (overview, task detail and evidence) show lifecycle counts, transition
+outcomes, reason-code counters, guard totals, latency distributions, prepared and exposed
+context, freshness, overdue tasks and the integrity of the revision chain.
 
-All of it is scope-filtered at the source and deliberately content-free. Goals,
-item titles, blocker text, prompts, and tool payloads appear in no snapshot, and
-tests assert that credential-shaped strings planted in a task never surface in a
-metric.
+All of it is filtered by scope and contains no content. Goals, item titles, blocker text,
+prompts and tool payloads do not appear in any snapshot.
 
 ## The CLI
 
@@ -237,7 +215,7 @@ atmem task complete memories.db task-1 --actor you@example.com --yes \
     --subject user-1 --agent agent-1 --workspace ws-1
 ```
 
-Process behaviour is part of the contract:
+The exit codes are:
 
 | Exit | Meaning |
 | --- | --- |
@@ -245,67 +223,58 @@ Process behaviour is part of the contract:
 | `1` | Rejected, conflict, unavailable, or integrity outcome, with a typed reason code. |
 | `2` | CLI usage or input-schema error. |
 
-In `--json` mode exactly one public-contract document reaches stdout — including
-for failures, so a script can parse stdout unconditionally — and diagnostics go
-to stderr. Human mode leads with the outcome and prints one actionable `Next:`
-command. Privileged mutations (`cancel`, `correct`, `forget`, profile
-registration) require `--yes` when nothing is attached to the terminal; omitting
-it fails closed rather than prompting into a pipe.
+In `--json` mode, stdout receives exactly one JSON document, including for failures, so a
+script can always parse it. Diagnostics go to stderr. Human mode shows the outcome first
+and prints one `Next:` command. `cancel`, `correct`, `forget` and profile registration
+require `--yes` when no terminal is attached. Without it, the command is refused.
 
-`atmem task profile register` stores an immutable versioned rule set. It does
-not enable that profile or alter any existing task, and re-registering a version
-with different rules is refused.
+`atmem task profile register` stores an immutable, versioned set of rules. It does not turn
+that profile on or change an existing task. Registering the same version with different
+rules is refused.
 
 ## The dashboard
 
-Task surfaces are capability-gated on the runtime response and live inside the
-existing four workspaces — no fifth workspace, no competing global verdict.
-Disabled, shadow, empty, conflict, and terminal states each have a plain-language
-presentation with no false active controls, and the card states plainly whether
-any task context is reaching an agent.
+Task information appears in the dashboard's existing workspaces when the runtime reports
+the feature. Disabled, shadow, empty, conflict and finished states are explained in plain
+language, and the card says whether any task context is reaching an agent.
 
-The **Settings → Governed task state** control can enable or disable the exact
-displayed agent/workspace scope. The Decisions task card is reserved for
-inspecting task checklists, lifecycle, context delivery, and linked flights.
-Enabling previews that only explicitly bound conversations can receive task
-context. Disabling stops task-context delivery while preserving tasks, history,
-and evidence. Both actions require a same-origin CSRF token, an exact echoed
-scope, and operator confirmation.
+Use **Settings → Governed task state** to enable or disable the agent/workspace scope
+shown. Use the task card in Decisions to inspect checklists, lifecycle, context delivery
+and linked flights. Before you enable a scope, a preview explains that only conversations
+you have bound to a task can receive task context. Disabling a scope stops delivery and
+keeps tasks, history and evidence. Both actions require a same-origin CSRF token, the exact
+scope echoed back and your confirmation.
 
-Mutations preview their exact scope, task, revision, and effect before
-confirmation. **A conflict is never auto-retried**: the operator is shown what
-changed and must submit a fresh request.
+Every change shows its exact scope, task, revision and effect before you confirm.
+**AtMem never retries a conflict automatically.** It shows you what changed, and you submit
+a new request.
 
 ## Hosts and adapters
 
-`AtMemAdapterIdentity` carries an optional construction-time `task_id` for
-backward compatibility. Pydantic AI can override it per run with
-`atmem_task_id`, `atmem_turn_id`, and `atmem_session_id` in native dependencies;
-LangGraph can supply the same fields in `configurable` or runtime context.
-Absent identity disables task delivery and never triggers semantic discovery or
-selection among open tasks. `identity.for_task("task-1")` remains the simplest
-static binding.
+`AtMemAdapterIdentity` accepts an optional `task_id` when it is constructed, for backward
+compatibility. Pydantic AI can override it for each run with `atmem_task_id`,
+`atmem_turn_id` and `atmem_session_id` in native dependencies. LangGraph can supply the same
+fields in `configurable` or runtime context. Without a task id, no task context is delivered
+and AtMem does not look for an open task. `identity.for_task("task-1")` is the simplest
+fixed binding.
 
-Pydantic AI capabilities and LangGraph middleware append the governed task
-block as a separate user-data message at each model boundary, after exact
-digest validation. They leave dependencies, model selection, tools, message
-history, graph state, and checkpoints untouched. Their shared turn lifecycle
-also correlates tool outcomes and explicit typed task observations with the
-bound task.
+Pydantic AI capabilities and LangGraph middleware check the digest, then add the task block
+as a separate user-data message at each model call. They do not change dependencies, model
+selection, tools, message history, graph state or checkpoints. They also link tool outcomes
+and typed task observations to the bound task.
 
-The OpenClaw bridge performs the same preparation and exact-exposure handshake.
-OpenClaw supplies no `taskId` of its own, so in practice the bridge resolves
-identity through a **conversation binding** — see below. Older hosts and unbound
-conversations keep the legacy memory-only path. The bridge does not discover an
-open task and does not advertise guard enforcement.
+The OpenClaw bridge prepares and records the block in the same way. OpenClaw supplies no
+`taskId`, so the bridge finds the task through a **conversation binding**, described below.
+Older hosts and unbound conversations receive memory only. The bridge does not look for an
+open task and does not report guard enforcement.
 
-AtBot can be called through its authenticated loopback
-`/api/companion/task-state/propose` route. It receives only the exact snapshot
-AtMem has authorized and returns no authority decision. AtMem revalidates the
-task ID, base revision, referenced items/constraints/sources/phases, operation
-shape, assurance, and policy against the current head before it alone commits.
+You can call AtBot through its authenticated loopback
+`/api/companion/task-state/propose` route. It receives only the exact snapshot AtMem
+authorized, and it cannot approve a change. AtMem checks the task ID, base revision,
+referenced items/constraints/sources/phases, operation, assurance and policy against the
+current revision. Only AtMem commits.
 
-One runtime response is the capability authority:
+The runtime response reports which capabilities are available:
 
 ```json
 "governed_task_state": true,
@@ -314,41 +283,23 @@ One runtime response is the capability authority:
 "governed_task_guard_enforcement": false
 ```
 
+Some capabilities depend on the host. `governed_task_session_binding_adapters`,
+`governed_task_host_proposal_adapters` and `governed_task_agent_delta_tool_adapters` list
+the adapters that have each one. An adapter reads its own availability from these lists and
+not from the global flags. Schemas, `docs/capabilities.json` and adapter replies follow the
+runtime response.
 
-Availability that varies by host is **adapter-keyed**, not a single boolean:
-`governed_task_session_binding_adapters`,
-`governed_task_host_proposal_adapters`, and
-`governed_task_agent_delta_tool_adapters` list the adapters that actually have
-each capability. One adapter may supply a reset signal and register the delta
-tool while another does neither, and one flag could not describe both
-truthfully. An adapter response derives its own availability from these lists
-rather than from the global flags.
-
-Schemas, `docs/capabilities.json`, adapter replies, and tests mirror that
-response. None of them is an independent authority, and no unsupported boundary
-is ever advertised.
-
-`governed_task_guard_enforcement` is **derived, not asserted**. AtMem cannot
-stop a host from calling a tool, so the flag reads a registry rather than a
-constant: it is true only while at least one adapter has registered a real
-blocking boundary through `atmem.task_state.enforcement.register_enforcer`, and
-registration requires a checkable `blocked_actions()` rather than a promise.
-Editing a boolean cannot turn it on. The registry is empty today, which is why
-the flag is false — and why it will become true on its own the moment an
-enforcing adapter exists, without anyone having to remember to update it.
+`governed_task_guard_enforcement` comes from a registry. It is true only while at least one
+adapter has registered a real way to block actions through
+`atmem.task_state.enforcement.register_enforcer`, which requires a checkable
+`blocked_actions()`. The registry is empty today, so the flag is false. It becomes true when
+an enforcing adapter registers.
 
 ## Binding a conversation to a task
 
-A host does not tell AtMem which task a conversation is working on. OpenClaw's
-plugin hook context carries a channel, a session, a run — and no task identity
-at all. So without something else, task context could never be delivered: there
-is nothing to name the task, and AtMem must never guess one.
-
-The something else is a **binding**: an operator says once that this
-conversation is that task, and AtMem records it. Later turns *look it up*.
-Resolving a recorded authorization is not inference, discovery, or selection
-among open tasks — the distinction that matters is that a human decided, not
-that a lookup happened.
+OpenClaw's plugin hooks tell AtMem the channel, session and run, but not the task. With a
+**binding**, an operator says once that a conversation belongs to a task. AtMem records it
+and looks it up on later turns. AtMem does not guess a task.
 
 ```bash
 atmem task bind memories.db migrate \
@@ -357,138 +308,109 @@ atmem task bind memories.db migrate \
   --host-type openclaw --session-key CONVERSATION --session-epoch GENERATION --yes
 ```
 
-Inside OpenClaw the owner can use `task_binding_status` to see what the current
-conversation is bound to, without handling an opaque session key.
+Inside OpenClaw, the owner can use `task_binding_status` to see what the current
+conversation is bound to, without handling a session key.
 
-**How identity resolves.** In one fixed, total order:
+**How AtMem finds the task.** It uses this fixed order:
 
-1. An explicit task id the host supplied.
+1. The task id the host supplied.
 2. An active binding for this exact conversation.
-3. Withhold.
+3. No task: context is withheld.
 
-Nothing else. When the first two disagree, AtMem withholds under
-`task_binding_conflict` rather than picking: preferring the explicit id would
-silently mask a misconfigured binding, and preferring the binding would let
-stale operator state override a host that knows better. Only withholding
-surfaces the contradiction to someone who can fix it.
+If the first two disagree, AtMem withholds context with `task_binding_conflict`, so that
+someone can correct the wrong one.
 
 **The binding key** is
-`(subject, agent, workspace, host_type, session_key, session_epoch)`. `task_id`
-is the target and deliberately *outside* the key. Two consequences follow:
-several conversations may drive one task, and repointing a conversation cannot
-be written as an update — it is a revoke and a register, each carrying its own
-authority, reason, and evidence.
+`(subject, agent, workspace, host_type, session_key, session_epoch)`. The `task_id` is the
+target and is not part of the key. Several conversations can therefore work on one task. To
+point a conversation at another task, revoke the binding and register a new one. Each step
+has its own authority, reason and evidence.
 
-**Conversation resets.** `session_epoch` is the host's session generation.
-OpenClaw rotates `sessionId` when a conversation is reset, so a recycled
-session key does not match any active row and resolution withholds under
-`task_binding_stale_session` until an operator re-confirms. A profile may also
-declare `binding_lifetime_ms` as supplemental expiry, but that is a backstop and
-never a substitute: a lifetime cannot detect a reset that happens inside it, and
-the reset that matters most is the one a minute after binding. A host that can
-supply neither a generation nor a reliable session start is reported as unable
-to bind at all rather than bound unsafely.
+**Conversation resets.** `session_epoch` is the host's session generation. OpenClaw changes
+`sessionId` when a conversation is reset, so a reused session key does not match an active
+binding. Context is withheld with `task_binding_stale_session` until an operator confirms
+again. A profile may also set `binding_lifetime_ms` as an extra expiry. It cannot replace
+the session generation, because it does not notice a reset that happens before it runs out.
+A host that supplies neither a generation nor a reliable session start is reported as unable
+to bind.
 
-**Every identity field is optional upstream.** OpenClaw declares `sessionId`,
-`sessionKey`, and `senderIsOwner` as optional on the contexts that carry them.
-So absence is ordinary, and everything fails closed: a partial identity is
-refused rather than resolved on what survived, and an absent owner signal is
-treated as *not* the owner. Absence is never permission.
+**Missing identity fields.** OpenClaw declares `sessionId`, `sessionKey` and
+`senderIsOwner` as optional. If part of the identity is missing, the request is refused. If
+the owner signal is missing, the sender is treated as *not* the owner.
 
 ## Reporting progress from a host
 
-Delivery alone would hand an agent a checklist it could not tick. Two entry
-points exist, and deliberately no third.
+A host can report progress in two ways.
 
-**Observation.** The adapter submits one bounded, authenticated workflow step —
-what it saw, never a delta. AtMem authorizes it, routes it through the AtBot
-companion path for interpretation, and revalidates the returned delta against
-the current head before commit. With AtBot unavailable the observation records a
-deterministic `no_change`; it never invents progress.
+**Observation.** The adapter submits one authenticated workflow step of limited size. It
+says what it saw and does not propose a delta. AtMem authorizes the step, sends it to AtBot
+for interpretation, and checks the returned delta against the current revision before it
+commits. If AtBot is unavailable, AtMem records `no_change`.
 
-**Explicit typed delta.** The model calls a tool the host registered — in
-OpenClaw, `task_report_progress` — stating an item and its new status. There is
-no interpretation step, so there is no interpreter to trust. A control-plane
-operation the model cannot see is not this path: an unregistered tool is
-invisible and is never claimed in the capability response.
+**Explicit typed delta.** The model calls a tool that the host registered, naming an item
+and its new status. In OpenClaw this tool is `task_report_progress`. Nothing is interpreted.
+If the tool is not registered, the model cannot see it and the capability response does not
+list it.
 
-The adapter itself never synthesizes a delta. A deterministic tool-result
-mapping table in the bridge was the third option and is rejected: it would put
-execution semantics where no profile could govern it and no version could pin
-it, and it would drift per host.
+The adapter never creates a delta from a tool result by itself.
 
-**A conversation may only write to its own task.** Every host submission
-resolves through its own session, and the submitted `task_id` must equal what
-that session resolves to. Scope is not enough — one authorized scope routinely
-holds several tasks, so a submission naming a sibling would otherwise pass every
-scope and capability check. The refusal is non-disclosing: naming a task at
-random reads the same whether it exists elsewhere or not, so guessing names is
-not an existence oracle.
+**A conversation may only write to its own task.** Each submission is resolved through its
+own session, and its `task_id` must match the task that session resolves to. This also
+applies to other tasks in the same scope. The refusal reads the same whether or not the
+named task exists.
 
-**Capability ceiling.** A host agent may propose and may request a lifecycle
-change. It may not correct state, skip required work, cancel, delete, override
-policy, register a profile, or bind a session. Those refusals happen on
-capability grounds *before* delta content is evaluated, so a malformed
-privileged request and a well-formed one produce the same answer. Cancellation
-is absent from the host lifecycle contract entirely rather than checked later.
+**What a host agent may do.** It may propose a change and request a lifecycle change. It may
+not correct state, skip required work, cancel, delete, override policy, register a profile
+or bind a session. AtMem refuses these *before* it looks at the delta content, so malformed
+and well-formed requests get the same answer. The host lifecycle contract has no
+cancellation.
 
-**Disabled is not shadow.** A disabled scope refuses immediately, before
-identity resolution or content evaluation, disclosing nothing. A shadow scope
-evaluates fully and records the decision it would have made, committing
-nothing — which is what makes shadow a rehearsal rather than a silent no-op.
+**Disabled and shadow scopes.** A disabled scope refuses at once and reveals nothing. A
+shadow scope evaluates the request fully and records the decision it would have made, but
+commits nothing. Use shadow mode to rehearse.
 
-**Idempotency** is derived from stable host identifiers such as a run id and a
-tool-call id, never from payload content, a clock, or randomness. A retried
-hook, a duplicated tool result, and a replayed turn collapse to one decision.
+**Idempotency** uses stable host identifiers such as a run id and a tool-call id. It never
+uses payload content, a clock or random values. A retried hook, a duplicated tool result and
+a replayed turn give one decision.
 
 ## Fallback
 
-Task state is local-first and dependency-light. With AtBot, semantic services,
-and the network all unavailable, typed host and operator transitions still
-validate, `no_change` is still recorded, current state is still delivered, and
-completion gates still apply. Nothing about a failure widens scope, invents
-progress, unlocks a schema, or bypasses a gate.
+Task state works locally. Without AtBot, semantic services or a network, AtMem still
+validates typed host and operator changes, records `no_change`, delivers the current state
+and applies the completion checks. A failure does not widen scope, add progress, unlock a
+schema or skip a check.
 
-The offline `run_task_state_benchmark()` release gate covers the ten named
-status, lifecycle, guard, overflow, and instruction-containment cases from the
-spec using production serializers and policy helpers. It uses no model or
-network and returns a digest-bound machine-readable report.
+The offline `run_task_state_benchmark()` check covers ten status, lifecycle, guard, overflow
+and instruction-containment cases using the production serializers and policy helpers. It
+uses no model or network and returns a machine-readable report with a digest.
 
 ## Deletion and rollback
 
-Forgetting a task removes its head, revisions and their content, provenance,
-proposals, steps, and delivery records. What survives is a receipt carrying
-counts and a digest of the goal, never the goal text. Deleting a subject clears
-its task plane alongside its memory.
+Forgetting a task removes its current state, revisions and their content, provenance,
+proposals, steps and delivery records. A receipt remains with counts and a digest of the
+goal, never the goal text. Deleting a subject clears its tasks along with its memory.
 
-History may be deleted for verified erasure; it may never be rewritten. Revision
-and provenance rows carry database triggers that abort any update.
+History can be erased this way but never rewritten. Database triggers stop any update to
+revision and provenance rows.
 
-The schema change is additive. Migrations `0070`–`0077` occupy Spec 007's
-reserved block and are append-only. `tests/test_task_state_upgrade.py` drives
-every supported published floor through create, advance, inspect, complete or
-cancel, and delete, then proves that an interrupted upgrade recovers forward and
-that no pre-existing column changed shape.
+The schema change only adds to the database, in migrations `0070`–`0077`. Existing columns
+keep their shape. If an upgrade is interrupted, AtMem completes it the next time.
 
 ## Boundaries
 
-- AtMem returns state, decisions, guards, and evidence. It does not select or
-  execute actions, and it is not a planner, scheduler, or workflow engine.
-- Guard *enforcement* is unavailable. AtMem detects; only an adapter that
-  reports having blocked an action could claim otherwise, and none does.
-- A host-reported tool result is evidence, not independent proof. Stronger
-  claims need a registered verifier.
-- Instruction-shaped content in task data is contained structurally, not
-  semantically. The tests cover delimiter and field containment.
-- The measured p95 below 25 ms covers single-writer transition and context
-  overhead on the supported SQLite profile, excluding model, tool, and verifier
-  execution. Contended correctness is tested separately.
-- Task progress is not durable personal memory. A fact worth keeping must go
-  through the ordinary memory proposal and admission path.
-- AtMem cannot observe from outside the host whether it populates `sessionId`,
-  `sessionKey`, or its owner signal at runtime. The declared surface is pinned
-  per version, and everything fails closed on absence.
-- A withholding where no task resolved is not recorded as a delivery: deliveries
-  are keyed to a task, and there is none. Inventing a placeholder would put a
-  task id in the evidence that never existed. Those turns show up as the absence
-  of a delivery, and as an unbound-conversation count in health.
+- AtMem returns state, decisions, guards, and evidence. The host plans, schedules, selects
+  and executes actions.
+- Guard *enforcement* is unavailable. AtMem detects a problem, and the host decides whether
+  to stop.
+- A host-reported tool result is evidence, not independent proof. Stronger claims need a
+  registered verifier.
+- Text in task data that looks like an instruction is contained structurally, not
+  semantically. It cannot break out of the block, but the model can still read it.
+- The measured p95 below 25 ms covers single-writer transition and context overhead on the
+  supported SQLite profile. It excludes model, tool and verifier time.
+- Task progress is not saved as personal memory. To keep a fact, propose it through the
+  normal memory path.
+- AtMem cannot check from outside the host whether `sessionId`, `sessionKey` or the owner
+  signal is filled in at runtime. If one is missing, access is refused.
+- When no task was found, there is no delivery record. Those turns appear in health as a
+  count of unbound conversations.

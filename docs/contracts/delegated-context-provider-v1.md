@@ -1,6 +1,6 @@
 # Delegated context-provider contract v1
 
-Status: implemented since AtMem 2.2.6; disabled by default
+Status: stable; you turn it on
 
 Working contract ID: `atmem.delegated-context-provider.v1`
 
@@ -322,5 +322,4 @@ The AtMem request is closed by
 Spec 003 Amendment A adds the [authenticated HTTP transport profile](delegated-request-auth-v1.md)
 without changing either JSON contract or Ed25519 signing bytes. Identical HTTP
 request replay is rejected before provider access; the existing exact signed
-result acceptance/idempotency rule above remains unchanged. Published beta 9
-does not contain this transport update; see the profile for migration.
+result acceptance/idempotency rule above remains unchanged.

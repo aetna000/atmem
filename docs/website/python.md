@@ -1,22 +1,21 @@
 # Python memory API
 
-The embedded engine is useful without a hosted model. Run the complete
-[isolated quickstart](getting-started.md) first.
+Use AtMem directly in your Python program. It needs no hosted model. Run the
+[first example](getting-started.md) first. Coming from Mem0? See [Mem0 compatibility](../mem0-compatibility.md).
 
 ## Main operations
 | Call | Purpose |
 | --- | --- |
-| `Memory(path)` | Open canonical memory and its normal derived vector sidecar |
-| `remember(subject_id, message, session_id=...)` | Admit a sourced memory through policy |
-| `recall(subject_id, query, limit=...)` | Return matching eligible records |
-| `verify(subject_id)` | Check retained integrity |
-| `close()` | Flush/close owned resources |
+| `Memory(path)` | Open a memory database and its search index |
+| `remember(subject_id, message, session_id=...)` | Save a memory, with where it came from |
+| `recall(subject_id, query, limit=...)` | Find matching memories |
+| `verify(subject_id)` | Check that the stored memory was not changed |
+| `close()` | Save and close |
 
-## Procedure review authority (2.3.6)
+## Who may approve procedures
 
-An embedded application that can approve typed procedures must configure its
-review principals when it opens `Memory`. A plain `actor` string is audit text,
-not authority:
+If your program approves procedures, name the people who may do so when you open
+`Memory`. The `actor` text is only written to the audit log:
 
 ```python
 from atmem import Memory
@@ -47,26 +46,20 @@ ReviewService(memory).decide(
 ```
 
 The issued value is bound to that `Memory` instance, configured principal,
-permission, subject, agent, and workspace. Caller-created values, widened
-scopes, altered fields, and cross-instance reuse fail closed. The signed-in
-local dashboard performs this mapping for an Administrator account.
+permission, subject, agent, and workspace. AtMem refuses a value that was made up, changed
+or used with another instance. In the local dashboard, an Administrator can approve directly.
 
-`Memory.submit_proposal` also refuses secret-bearing or explicitly excluded
-semantic payloads before creating active or quarantined records. Captured
-source evidence remains subject to its separate evidence access and retention
-policy.
+`Memory.submit_proposal` refuses text that contains secrets or that you excluded.
 
-A Python process using the embedded API owns its storage access. This is not the
-same authentication boundary as a dashboard account or remote HTTP client.
-Never turn user-supplied subject IDs into authorization without checking them.
+Your program opens the database itself, so it must check who the user is. Never accept a
+subject ID from a user without checking it.
 
 ## Retrieval versus injection
 Direct calls to `Memory.recall` return records to your application. Context Receipts are issued at supported gateway boundaries. [Context Receipts and Trace](context-receipts.md)
-Use a [host adapter](integrations.md) for preparation, exact delivery confirmation
-and lifecycle evidence. Use [retrieval quality](../retrieval-quality.md) to
-understand support checks and the opt-in fusion profile.
+To give memory to a model and record what it received, use an [adapter](integrations.md).
+[Retrieval quality](../retrieval-quality.md) explains how results are chosen.
 
 ## HTTP client
 `atmem.client.AtMemClient` accepts an endpoint and local credential. It is a
 different interface from the embedded `Memory` class.
-See [HTTP API](../http-api.md) before exposing any service beyond loopback.
+See the [HTTP API](../http-api.md) before you open a service to other computers.

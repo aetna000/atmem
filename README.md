@@ -38,7 +38,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.0.md">What's new in 2.9</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
+  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.1.md">What's new in 2.9.1</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
 </p>
 
 <p align="center">
@@ -71,14 +71,11 @@
   </picture>
 </p>
 
-Agents forget, so we give them memory. Then two new problems show up. The
-memory has to find the right thing when it matters, or the agent acts on half
-the story. And once several agents share it, one false note (from a web page, a
-tool result or another agent) reaches all of them, and nobody can say who read
-it or what they wrote next.
-
-We built AtMem so you never have to choose between remembering well and
-staying in control:
+You tell Claude Code how your project works, then open Codex and explain it all
+again. Shared memory fixes that, if it finds the right thing when it matters.
+Sharing also adds a risk: one false note from a web page or a tool result
+reaches every agent. AtMem finds the right memory, shows you which agent saw
+what, and takes a bad memory back.
 
 | | What it does | Measured |
 |---|---|---|
@@ -87,9 +84,12 @@ staying in control:
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
 | **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions: earlier errors, commands and decisions. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
 
-Memory that cannot recall well is not worth having, so every AtMem release has
-to pass recall, speed and poisoning checks on macOS, Windows and Linux before
-it ships.
+Tell one chat something new and your other open chats get it too. Claude Code,
+Codex, GitHub Copilot and Antigravity receive your current memory with each
+message.
+
+Recall, speed and poisoning checks are part of testing every release, on macOS,
+Windows and Linux.
 
 ## Benchmarks
 
@@ -154,7 +154,7 @@ AtMem only reads these files, never changes them, and `atmem history connect
 **Without an account.** Connect your agents and see their memory in a dashboard on your own computer. Nothing is sent to atmem.ai:
 
 ```bash
-atmem setup --local --agent claude    # or codex, or cursor
+atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
 atmem dashboard
 ```
 
@@ -230,9 +230,9 @@ atmem discover                     # agents, their memory, where it is stored an
 atmem discover --usage --days 30   # what was actually read, written and called
 ```
 
-Do you know what your AI agents remember, where they store it, who they share
-it with, and how often they use it? `atmem discover` answers on one page, free,
-local and read-only by default, whichever memory provider you use. It covers
+`atmem discover` shows on one page what your AI agents remember, where they
+store it, who they share it with and how often they use it. It runs on your
+computer, changes nothing, and works with any memory provider. It covers
 Claude Code, Codex, Gemini CLI, Antigravity, Copilot, Cursor, OpenClaw and
 Hermes, names memory providers such as Mem0, Zep, Supermemory and Letta, and
 ends with the next steps worth taking. See the [discover guide](docs/discover.md).
@@ -272,9 +272,8 @@ Access rules, agent keys and requests for more access are managed from
   an AtMem.ai account. The one download is the embedding model, once. No API
   key is needed for anything above.
 - **Encrypted at rest.** `atmem init` prints where the key is so you can back
-  it up; without it the memory cannot be read. The
-  [guide](docs/guide.md#encryption-at-rest) lists exactly what is and is not
-  encrypted.
+  it up: only that key opens your memory. The
+  [guide](docs/guide.md#encryption-at-rest) lists what it covers.
 - **Session files are read-only.** Secrets are replaced with
   `[redacted:<kind>]` before anything is stored. Leave out projects, sessions
   and paths with `atmem history exclude`, and remove the index with
@@ -328,7 +327,8 @@ themselves.
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
 - [2.9.1 release notes](docs/releases/v2.9.1.md)
-- [2.9.0 release notes](docs/releases/v2.9.0.md)
+- [Install on a company computer](docs/install.md)
+- [Memory on several computers](docs/network-memory.md)
 - [Switch from Mem0](docs/mem0-compatibility.md)
 - Website and docs: [atmem.ai](https://atmem.ai/)
 

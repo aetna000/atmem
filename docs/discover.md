@@ -1,8 +1,8 @@
 # See what your AI agents remember
 
 Do you know what your AI agents remember, where they store it, who they share
-it with, and how often they use it? Run `atmem discover` — free, local and
-read-only by default.
+it with, and how often they use it? Run `atmem discover` to find out. It is free,
+runs on your computer and changes nothing.
 
 It works whether or not you use AtMem as your memory provider. It looks at the
 agents on this computer, their memory files and settings, and any memory
@@ -58,14 +58,14 @@ model is configured but not used ("configured but inactive").
 
 | Label | Meaning |
 |---|---|
-| configured | Set in an agent's settings. This alone does not prove the agent uses it. |
+| configured | Set in an agent's settings. The agent may or may not be using it. |
 | observed | Seen on this computer: files, sessions, tool calls in sessions, records. |
 | verified | Backed by a signed AtMem receipt that checked out. |
 | unknown | Could not be told from this computer. |
 
 ## Usage: what was actually used
 
-`atmem discover --usage --days 30` counts evidence, never settings:
+`atmem discover --usage --days 30` counts what agents did and ignores settings:
 
 - **AtMem receipts**: reads and writes per agent, last access, the most read
   memories, memories never read in the window, memories read by more than one
@@ -95,7 +95,7 @@ only when you ask. It checks the AtMem store, and Mem0's local
 
 ## Governance
 
-Always part of the report (`--privacy` prints every finding):
+This section is always in the report. `--privacy` prints every finding:
 
 - agents that share an AtMem store and are told apart only by the name they
   report (set `ATMEM_AGENT_ID` in each agent's AtMem server settings),

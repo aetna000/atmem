@@ -1,17 +1,17 @@
 # Resume work with AtMem and AtFlows
 
-Continuity can report workflow attempts to the optional AtFlows 0.1.8 companion.
-Continuity requires the explicit
-setup below; installing the packages alone does not enable recovery.
+AtMem can resume interrupted agent work without repeating actions that already
+succeeded. You turn it on with the setup below; installing the package alone does
+not enable recovery. The optional AtFlows 0.1.8 companion can show the attempts.
 
 AtMem saves what your connected agent is doing before it calls a tool. When the
 agent restarts, a saved success receipt lets it reuse the result. If an action
 may have happened but its receipt was lost, AtMem checks the tool's declared
 capabilities: query the destination, repeat with a still-valid idempotency key,
-or stop safely. AtFlows shows the received attempts and reported costs.
+or stop. AtFlows shows the attempts it received and the reported costs.
 
-This is an opt-in SDK integration, not automatic recovery for arbitrary agents.
-AtMem does not run your agent or replace LangGraph's scheduler/checkpointer.
+You add continuity to your agent through the SDK. Your agent still runs itself,
+and LangGraph keeps its own scheduler and checkpointer.
 
 ## Try a real document
 
@@ -19,7 +19,7 @@ Install `python -m pip install "atmem[langgraph-provider]==2.9.1"`.
 Run `atmem init`, then `atmem status` to find your
 dashboard URL. Sign in and replace any temporary administrator password. Commands
 below assume the reported URL is `http://127.0.0.1:8768`; add `--url` otherwise.
-They do not use development/test accounts. Passwords are prompted without echo.
+Password prompts do not show what you type.
 
 Create an operator credential in the current shell (macOS/Linux bash or zsh):
 
@@ -48,13 +48,13 @@ Use a new workflow key for genuinely new work. Reusing a key with different
 arguments is rejected. Use the same output directory on subsequent runs: it is
 part of the reviewed definition. DirectoryPublisher is a local-filesystem tool;
 moving an agent to another machine requires the same destination to be accessible.
-Keep that directory private. It is not an untrusted multi-user file service.
+Keep that directory private and do not share it with untrusted users.
 
 PowerShell environment assignment uses
 `$env:ATMEM_EVIDENCE_TOKEN = atmem continuity credential --principal document-operator --token-only`.
-The Python module works on supported platforms. The two installed receipt-window
-crash checks were reproduced on macOS and native Windows; Linux crash
-qualification remains separate. See the release evidence for exact builds.
+The Python module works on every supported platform. The crash checks on
+installed packages were run on macOS and native Windows, and not on Linux.
+See the release evidence for exact builds.
 
 ## Connect your own agent
 
@@ -89,7 +89,7 @@ window. AtMem validates the receipt binding and labels it **host-reported**.
 
 For dynamically chosen tool calls, use `GovernedToolRunner` and
 `governed_langgraph_tools` from `atmem.continuity.integrations`. The application
-supplies an explicit `RegisteredTool` registry and opts in with `enabled=True`.
+supplies a `RegisteredTool` registry and opts in with `enabled=True`.
 Give this middleware a `continuity_coordinator` credential scoped to one workspace,
 not an administrator credential. It can create/use its own operation workflows,
 but cannot re-enable work paused by the operator, read other workflows, grant
@@ -100,7 +100,7 @@ export ATMEM_EVIDENCE_TOKEN="$(atmem continuity credential --coordinator \
   --workspace my-project --principal my-agent-tools --token-only)"
 ```
 
-The supported dynamic LangGraph node currently requires a file-backed SqliteSaver
+The dynamic LangGraph node requires a file-backed SqliteSaver
 and `graph.invoke(..., durability="sync")`. An in-memory checkpointer or async
 durability is rejected before dispatch. The assistant message, its stable ID and
 tool calls must be checkpointed first. The node serializes a message's calls and
@@ -108,8 +108,8 @@ raises on uncertainty; it never sends an ordinary tool-error message that lets t
 model retry an uncertain side effect under a new ID. Keep the governed node and
 namespace on restart. Deliberately changing thread lineage represents new work.
 Keep the coordinator principal ID unchanged when renewing its credential. Each
-coordinator has a separate workflow-key namespace; a new principal is a new
-authority, not an automatic continuation of another principal's work.
+coordinator has a separate workflow-key namespace, so a new principal cannot
+continue another principal's work.
 
 ### Run the persistent LangGraph example
 
@@ -141,18 +141,20 @@ encrypted evidence vault does not encrypt LangGraph's separate database.
 
 Each coordinator can have at most 500 unfinished workflows in its workspace.
 Completed or operator-abandoned work frees capacity; its identity and receipts
-remain protected against replay. Deletion retains a tombstone, not a reusable
-identity. This is a guardrail, not a measured large-deployment capacity.
-Coordinator admission uses a 64 MiB retained-history budget, including reserved
-space for each granted attempt's maximum receipt. At capacity, reads and admitted
-completion remain available; new work stops until an operator exports/deletes
-finished workflows through normal evidence controls. Operator stop actions have
-bounded additional headroom. This is not a physical disk quota; an actual disk
-or key failure can still prevent persistence and must never license a repeat.
-The qualified LangGraph versions are 1.1.5 and 1.2.12. Set a stable application
+remain protected against replay. Deletion leaves a tombstone, so the identity
+cannot be reused. Each coordinator can retain up to 64 MiB of history, including
+space reserved for the maximum receipt of each granted attempt. At that limit,
+you can still read work and finish admitted attempts, but new work stops until an
+operator exports and deletes finished workflows through the normal evidence
+controls. Operator stop actions have a small extra allowance. The limit does not
+reserve disk space: if the disk or key fails, AtMem may be unable to save a
+receipt. Never repeat the action because of that.
+The supported LangGraph versions are 1.1.5, 1.2.12 and 1.2.14; other versions are
+refused. Set a stable application
 `configurable.continuity_namespace` if using several governed nodes; do not use
 LangGraph's task-scoped `checkpoint_ns`. Editing arguments under an existing
-message/call identity is rejected. A new message is new work, not semantic deduplication.
+message/call identity is rejected. A new message is always
+new work, even if it asks for the same thing.
 
 | What happened | What AtMem does | What you do |
 | --- | --- | --- |
@@ -164,13 +166,13 @@ message/call identity is rejected. A new message is new work, not semantic dedup
 | Workflow paused | Blocks new attempts; accepts correctly bound in-flight receipts | Operator can enable again after review |
 | AtFlows unavailable | Work continues; observer errors returned to caller | Restore observer; missing events remain missing |
 
-The lease is 120 seconds; renewal is bounded to ten renewals. An expired,
+The lease is 120 seconds and can be renewed ten times. An expired,
 unsuperseded attempt can still submit its correctly bound receipt. A superseded
 late receipt is retained as evidence but cannot complete newer work. There are
 at most 200 operations, 100 attempts per operation and no new dispatch after
-2,000 workflow revisions. This is a bounded sequential workflow profile, not a
-distributed workflow engine. A lost `begin` response is not automatically retried:
-AtMem cannot know whether the first grant reached another executing worker.
+2,000 workflow revisions. Operations in a workflow run one after another. A lost
+`begin` response is not automatically retried, because AtMem cannot know whether
+the first grant reached another worker.
 
 If a controller clock moves backwards, dispatch pauses. Correct the controller
 clock to at least its saved high-water time; do not reset timestamps or force a
@@ -182,8 +184,8 @@ does not mark the work complete, and dependent operations remain blocked.
 
 Set `ATFLOWS_CONTINUITY_TOKEN` in the AtFlows server environment and the agent
 environment. Use one secret per installation; do not put it in URLs or prompts.
-`ATFLOWS_CONTINUITY_SCOPE` is a server-configured observation domain (default
-`local`), never accepted from event payloads. Restart the server after configuring.
+`ATFLOWS_CONTINUITY_SCOPE` is set on the server (default `local`) and is never
+accepted from event payloads. Restart the server after configuring.
 
 ```python
 from atmem.continuity.client import AtFlowsObserver, ContinuityClient
@@ -194,18 +196,16 @@ client = ContinuityClient(atmem_url, worker_token, observer=observer)
 
 For the document example, add `--atflows-url` with the URL reported by
 `atmem status`. In AtFlows open **Activity → Resume work**. This view requires Investigator
-access or higher. An observer credential can only submit this allowlisted event
-schema; it cannot approve AtMem actions or read the dashboard.
+access or higher. An observer credential can only submit these events; it cannot approve AtMem actions or read the dashboard.
 
 Events contain opaque workflow/operation/run/attempt IDs and optional usage/price
-provenance, not document text, tool arguments or full receipts. Keep exact evidence
-in AtMem. The default document tool reports no provider price, so AtFlows shows
-missing cost, not an invented zero. Reported totals are not a complete invoice.
+provenance, not document text, tool arguments or full receipts. Exact evidence
+stays in AtMem. The default document tool reports no provider price, so AtFlows
+shows the cost as missing. Totals include only the costs your tools report.
 
 Inside a governed callback, use `record_charge` with the actual provider response
 ID and usage. Price may be omitted; if supplied, give the rate-source/version.
-This emits product telemetry bound to the active operation/run/attempt. It does
-not ask the benchmark ledger to fill in a product price:
+The charge is linked to the active operation, run and attempt:
 
 ```python
 from atmem.continuity.client import record_charge
@@ -215,33 +215,31 @@ record_charge(charge_id=response.id, charge_source="your-provider-account",
               output_tokens=response.usage.completion_tokens)
 ```
 
-This example deliberately reports usage without guessing its price. Optional
+This example reports usage without a price. Optional
 `cost_microusd` and `price_source` record your actual supported price calculation.
 The helper returns false when no observer is active or delivery fails. Calls
-outside a governed callback need explicit normal instrumentation; this helper
-does not automatically discover every model call in your application.
+outside a governed callback are not recorded by this helper; instrument them
+yourself.
 
 `client.observation_error_count` counts delivery failures; `observation_errors`
 retains the first 100 types. A timeout means delivery is unknown: a pending sender
-may finish later. Caller waiting is bounded to two seconds per event, but DNS or
+may finish later. Your code waits at most two seconds per event, but DNS or
 a slow response can occupy one of eight process-wide worker slots indefinitely.
-Exhaustion reports failure without changing tool authority. Observation is
-best-effort; allow for its per-event waiting when setting application deadlines.
+When all slots are busy, delivery is reported as failed and tool permissions stay
+the same. Allow for the wait per event when you set application deadlines.
 
 ## Storage, privacy and compatibility
 
 Operation definitions, leases and receipts use the existing encrypted evidence
-vault. Creation requires full capture and explicitly opts that vault into schema
-3; old schema-2 readers refuse it. Normal evidence-only use stays schema 2. Keep
+vault. Creating a workflow requires full capture and moves that vault to schema
+3, which older schema-2 readers refuse to open. Normal evidence-only use stays schema 2. Keep
 a pre-upgrade backup before opting in; there is no in-place downgrade command.
 Key lock blocks continuity calls. Deletion removes workflow content and leaves an
 encrypted minimal tombstone to prevent accidental resurrection of its key.
 
 Active or uncertain work prevents reducing capture: pause workflows and resolve
-or abandon uncertain operations first. Workflow operations do not silently mark
-Spec 007 governed tasks complete. That task authority and memory lifecycle remain
-separate. Recall relevance alone never grants permission to execute a tool.
+or abandon uncertain operations first. Finishing a workflow
+operation does not complete a governed task; you complete tasks separately. A recalled memory never grants permission to
+execute a tool.
 
-The installed crash tests and their exact scope are recorded in the continuity
-benchmark reports. Those product acceptance checks are not an autonomous retail
-agent benchmark or a claim that every long-running workflow will recover.
+The continuity benchmark reports list the crash tests and what each one covers.
