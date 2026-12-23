@@ -282,12 +282,10 @@ official npm registry integrity:
 `sha512-owbcqPP3Elnyk5Uj/aMMAKTKTv/LTa/18nzYGK5/JkrGpfICEGf4s/nQ2rUNOLBR1TnZj4I3izrLtJ63A4gOeA==`
 
 No upstream application code or lifecycle script was executed. Compared with the
-reviewed 2026.12.16 probe, five optional fields are no longer declared: `readOnly`,
-`reportProgress`, `workspaceMemoryPath`, `requesterProfile` and
-`resolveUserMessageExcerpt`. The bridge reads none of them. Session identity and
-`senderIsOwner` keep the same optionality. The declaration-only compatibility
-test passes. This is a declaration probe only, not installed-runtime
-qualification or an expansion of native authorization. Missing identity/owner
-values must still fail closed.
+reviewed 2026.12.16 probe, the recorded shape is identical apart from the
+version: hook bindings, fields and optionality are unchanged. The declaration-only
+compatibility test passes. This is a declaration probe only, not
+installed-runtime qualification or an expansion of native authorization.
+Missing identity/owner values must still fail closed.
 
-Snapshot SHA-256: `4779023fa32ecc9e364faa66a80b9be043aaca568da238ed98c25baf4d315de2`.
+Snapshot SHA-256: `a367e08ec7d669c23fe5dfa92e85b94218dc171c1427f7c09546d40d3b169247`.

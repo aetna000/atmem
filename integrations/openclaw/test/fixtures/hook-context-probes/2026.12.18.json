@@ -93,6 +93,14 @@
         "optional": true
       },
       {
+        "name": "readOnly",
+        "optional": true
+      },
+      {
+        "name": "reportProgress",
+        "optional": true
+      },
+      {
         "name": "requesterDeviceId",
         "optional": true
       },
@@ -142,6 +150,10 @@
       },
       {
         "name": "workspaceDir",
+        "optional": true
+      },
+      {
+        "name": "workspaceMemoryPath",
         "optional": true
       }
     ],
@@ -335,11 +347,19 @@
         "optional": true
       },
       {
+        "name": "requesterProfile",
+        "optional": true
+      },
+      {
         "name": "requesterSenderId",
         "optional": true
       },
       {
         "name": "resolveApiKeyForProvider",
+        "optional": true
+      },
+      {
+        "name": "resolveUserMessageExcerpt",
         "optional": true
       },
       {
