@@ -100,10 +100,9 @@ def _connection(args) -> tuple[dict, str | None, list[str]]:
 
 
 def setup(args) -> dict:
-    from atmem.governance.host_files import host_target
-    from atmem.governance.setup import _publish_config, _verify_mcp
+    from atmem.governance.host_files import host_kind, host_targets, user_targets
+    from atmem.governance.setup import _publish_all, _verify_mcp
     from atmem.local_api import write_private
-    from atmem.local_connect import settings_file
 
     source = identifier(args.source)
     config, secret, held_back = {}, None, []
@@ -138,14 +137,13 @@ def setup(args) -> dict:
                       settings=str(settings))
     if args.server:
         return {**result, "server": True}
-    known = settings_file(args.agent)
-    target, container = host_target(args.agent, args.host_config or (str(known) if known else None), None)
-    if target is None:
+    targets = host_targets(args.agent, args.host_config, None) or user_targets(host_kind(args.agent))
+    if not targets:
         raise ValueError(f"AtMem does not know where {args.agent} keeps its settings; add --host-config PATH")
     entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "gateway", "mcp", *reach, "--credential-file", str(credential)],
              "env": {"ATMEM_HOME": str(home)}}
     _verify_mcp(entry, "context_sources")
-    published = _publish_config(target, {"atmem-context": entry}, main_home() / "locks" / "mcp-configuration", container=container)
+    published = _publish_all(targets, {"atmem-context": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)
     return {**result, "agent": args.agent, "agent_settings": published["path"], "gateway": args.endpoint or "this computer"}
 
 

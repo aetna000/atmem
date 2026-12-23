@@ -17,7 +17,7 @@ from atmem.locking import ProcessFileLock
 from atmem.private_paths import private_path, protect_private_path
 from .client import GovernanceClient, load_connection, save_connection
 from .connect import connect
-from .host_files import host_target, project_folder, merge_servers, merge_toml
+from .host_files import host_targets, project_folder, merge_servers, merge_toml
 from .workspace import workspace_operation
 
 @contextmanager
@@ -72,7 +72,8 @@ def _publish_config(target: Path, entries: dict, lock_root: Path, *, container: 
         if target.suffix=='.toml':
             encoded,names,replaced=merge_toml(original,entries,label=label,add=add)
         else:
-            document=json.loads(original) if original is not None and original.strip() else {}
+            try:document=json.loads(original) if original is not None and original.strip() else {}
+            except ValueError:raise ValueError(str(target)+' has comments or is not plain JSON, so AtMem did not change it. Remove the comments and run this again') from None
             if isinstance(document,dict) and ('api_key' in document or str(document.get('format','')).startswith('atmem-')):
                 raise ValueError('MCP host configuration cannot be an AtMem credential file')
             servers=document
@@ -94,6 +95,13 @@ def _publish_config(target: Path, entries: dict, lock_root: Path, *, container: 
             os.replace(temp,target)
         finally:Path(temp).unlink(missing_ok=True)
         return {'path':str(target),'server_names':names,'changed':True,'replaced_workspaces':replaced}
+
+def _publish_all(targets: list, entries: dict, lock_root: Path, *, label: str | None, add: bool) -> dict:
+    """Write every settings file the app reads. The first is the one reported."""
+    from atmem.governance.host_files import host_entry
+    results=[_publish_config(path,{name:host_entry(entry,path,container) for name,entry in entries.items()},lock_root,
+                             container=container,label=label,add=add) for path,container in targets]
+    return {**results[0],'also':[item['path'] for item in results[1:]],'changed':any(item['changed'] for item in results)}
 
 def _verify_mcp(entry: dict, tool: str) -> dict:
     requests=[{'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'atmem-setup-verifier','version':'1'}}},
@@ -135,7 +143,8 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         if progress_callback:progress_callback(phase)
     stage('authenticate',agent=agent,scope=scope)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',agent):raise ValueError('choose a valid agent identity')
-    host_target_path,container=host_target(agent,host_config,project)
+    targets=host_targets(agent,host_config,project)
+    host_target_path,container=targets[0] if targets else (None,('mcpServers',))
     if not scope or len(scope)>128 or any(ord(c)<32 for c in scope):raise ValueError('choose a valid project scope')
     if credential_file:
         if token is not None:raise ValueError('choose a credential file or key, not both')
@@ -208,7 +217,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         stage('verify_administration_mcp')
         checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
     stage('publish_host_configuration')
-    published=_publish_config(target,entries,base/'locks'/'mcp-configuration',container=container,label=label,add=add_workspace)
+    published=_publish_all(targets or [(target,container)],entries,base/'locks'/'mcp-configuration',label=label,add=add_workspace)
     kept=None
     if scope=='project:shared':
         # When the workspace's memory is also on atmem.ai, a new computer starts with all of it.
@@ -238,8 +247,8 @@ def setup(**kwargs) -> dict:
         raise
 
 
-_HOST_NAMES={'claude':'Claude Code','claude-code':'Claude Code','cursor':'Cursor','codex':'Codex','gemini':'Gemini CLI',
-             'copilot':'Copilot','antigravity':'Antigravity','windsurf':'Windsurf'}
+_HOST_NAMES={'cowork':'Claude Cowork','claude-desktop':'Claude Cowork','grok':'Grok','claude':'Claude Code','claude-code':'Claude Code','cursor':'Cursor','codex':'Codex','gemini':'Gemini CLI',
+             'copilot':'GitHub Copilot','vscode':'GitHub Copilot','antigravity':'Antigravity','agy':'Antigravity','windsurf':'Windsurf'}
 
 
 def host_name(agent: str | None, host_config: str | None) -> str:
@@ -278,6 +287,7 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
         state='updated' if published.get('changed') else 'already up to date'
         label=(host+' settings') if host!='your agent' else 'MCP settings'
         lines.append(f"  {label}: {published['path']} ({state})")
+        lines+=[f"  {label}: {path} (updated)" for path in published.get('also',[])]
     elif result.get('mcp_config'):
         lines.append(f"  MCP settings to add: {result['mcp_config']}")
     if published.get('replaced_workspaces'):

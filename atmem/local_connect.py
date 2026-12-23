@@ -15,11 +15,11 @@ import sys
 import uuid
 from typing import Any
 
+from atmem.governance.host_files import HOSTS
 from atmem.show import agent_homes, main_home
 
 LEVELS = ("full", "read", "off")
 SCOPE = "project:shared"
-HOSTS = {"claude": "Claude Code", "codex": "Codex", "cursor": "Cursor"}
 
 
 # ------------------------------------------------------------------------------------------- what an agent may do
@@ -139,35 +139,37 @@ def _workspace(name: str | None) -> tuple[str, str]:
 
 def settings_file(agent: str) -> Path | None:
     """Where a known agent keeps its MCP servers."""
-    lowered, user = agent.lower(), Path("~").expanduser()
-    if "claude" in lowered:
-        return Path(os.environ.get("CLAUDE_CONFIG_DIR") or user).expanduser().absolute() / ".claude.json"
-    if "codex" in lowered:
-        return Path(os.environ.get("CODEX_HOME") or user / ".codex").expanduser().absolute() / "config.toml"
-    if "cursor" in lowered:
-        return user.absolute() / ".cursor" / "mcp.json"
-    return None
+    from atmem.governance.host_files import host_kind, user_targets
+
+    targets = user_targets(host_kind(agent))
+    return targets[0][0] if targets else None
 
 
 def installed() -> list[dict[str, str]]:
     """Agents that look installed here, for the dashboard's Connect buttons."""
-    return [{"agent": agent, "name": name} for agent, name in HOSTS.items()
-            if (path := settings_file(agent)) and (path.exists() or (agent != "claude" and path.parent.is_dir()))]
+    from atmem.governance.host_files import user_targets
+
+    found = []
+    for agent, name in HOSTS.items():
+        for path, _ in user_targets(agent):
+            folder = path.parent.parent if agent == "antigravity" else path.parent
+            if path.exists() or (agent != "claude" and folder.is_dir()):
+                found.append({"agent": agent, "name": name})
+                break
+    return found
 
 
 def connect(*, agent: str, host_config: str | None = None, project: str | None = None, workspace: str | None = None,
             add_workspace: bool = False, lookup: bool = True) -> dict[str, Any]:
-    from atmem.governance.host_files import host_target, project_folder
-    from atmem.governance.setup import _encrypt, _publish_config, _verify_mcp
+    from atmem.governance.host_files import host_kind, host_targets, project_folder, user_targets
+    from atmem.governance.setup import _encrypt, _publish_all, _verify_mcp
     from atmem.local_api import write_private
     from atmem.private_paths import protect_private_path
     from atmem.prompt_hook import install
 
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", agent):
         raise ValueError("choose a valid agent name, such as claude")
-    if host_config is None and project is None and (known := settings_file(agent)):
-        host_config = str(known)
-    target, container = host_target(agent, host_config, project)
+    targets = user_targets(host_kind(agent)) if host_config is None and project is None else host_targets(agent, host_config, project)
     base = main_home()
     base.mkdir(parents=True, exist_ok=True)
     protect_private_path(base)
@@ -182,9 +184,9 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
     entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE],
              "env": {"ATMEM_HOME": str(home), "ATMEM_AGENT_ID": agent, "ATMEM_WORKSPACE_NAME": name}}
     _verify_mcp(entry, "memory_capabilities")
-    target = target or base / "mcp" / selected / (home.name + ".json")
-    published = _publish_config(target, {"atmem": entry}, base / "locks" / "mcp-configuration", container=container,
-                                label=name, add=add_workspace)
+    targets = targets or [(base / "mcp" / selected / (home.name + ".json"), ("mcpServers",))]
+    target = targets[0][0]
+    published = _publish_all(targets, {"atmem": entry}, base / "locks" / "mcp-configuration", label=name, add=add_workspace)
     return {"ready": True, "local": True, "agent_id": agent, "workspace_id": selected, "workspace_name": name,
             "project": str(project_folder(project)) if project else None, "database": str(database),
             "encryption": encryption, "lookup": install(target, base, enabled=lookup), "agent_home": str(home),

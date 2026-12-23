@@ -1,0 +1,61 @@
+# The Windows downloads: atmem-setup-windows-x64.exe and atmem-windows-x64.zip.
+# Tested the way a company computer sees them: no Python, no PowerShell, no administrator choice.
+name: windows-installer
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths: ["packaging/windows/**", ".github/workflows/windows-installer.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        id: released
+        continue-on-error: true
+        with:
+          name: release-distributions
+          path: dist
+      - name: Build the wheel
+        if: steps.released.outcome != 'success'
+        shell: cmd
+        run: python -m pip install --quiet build && python -m build --wheel
+      - name: Install Inno Setup
+        shell: cmd
+        run: if not exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" choco install innosetup --yes --no-progress
+      - name: Build the installer
+        shell: bash
+        run: python packaging/windows/build.py --wheel "$(ls dist/atmem-*.whl)" --output out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            out/atmem-setup-windows-x64.exe
+            out/atmem-windows-x64.zip
+            out/*.sha256
+          compression-level: 0
+
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: out
+      - name: Install and use it without Python, in three ways
+        shell: cmd
+        run: call packaging\windows\try.cmd "%CD%\out"

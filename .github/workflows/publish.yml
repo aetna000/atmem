@@ -409,10 +409,16 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" verify "$RUNNER_TEMP/upgrade-data"
 
+  windows-installer:
+    name: Windows installer
+    if: ${{ !cancelled() && !failure() }}
+    needs: build
+    uses: ./.github/workflows/windows-installer.yml
+
   pypi:
     name: Publish tested artifacts to PyPI
     if: ${{ !cancelled() && !failure() && github.ref_type == 'tag' }}
-    needs: [installed-wheel, installed-atbot-wheel, installed-atflows-wheel, installed-windows-bun-bootstrap, installed-linux-bun-bootstrap, upgrade-existing]
+    needs: [installed-wheel, installed-atbot-wheel, installed-atflows-wheel, installed-windows-bun-bootstrap, installed-linux-bun-bootstrap, upgrade-existing, windows-installer]
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -520,6 +526,10 @@ jobs:
         with:
           name: release-distributions
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: windows
       - name: Check whether the release already exists
         id: existing-release
         env:
@@ -539,4 +549,5 @@ jobs:
           files: |
             server.json
             dist/*
+            windows/atmem-*
             docs/showcases/openclaw-memory-control-plane/atmem-openclaw-memory-control-plane.mp4

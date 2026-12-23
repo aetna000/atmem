@@ -428,8 +428,8 @@ def load_link(path: str) -> dict:
 def join(code: str, *, agent: str, host_config: str | None = None, project: str | None = None) -> dict:
     """Join the memory computer and point ``agent`` on this computer at it."""
     from atmem.governance.client import load_connection
-    from atmem.governance.host_files import host_target
-    from atmem.governance.setup import _publish_config
+    from atmem.governance.host_files import host_targets
+    from atmem.governance.setup import _publish_all
 
     try:
         if not code.startswith("atj_"):
@@ -440,8 +440,8 @@ def join(code: str, *, agent: str, host_config: str | None = None, project: str 
             raise ValueError
     except (ValueError, TypeError):
         raise ValueError("that is not a complete invite; copy the whole code from atmem serve invite") from None
-    target, container = host_target(agent, host_config, project)
-    if target is None:
+    targets = host_targets(agent, host_config, project)
+    if not targets:
         raise ValueError("add --host-config with your agent's MCP settings file, such as ~/.claude.json")
     link = {"format": "atmem-network-link-v1", "address": address, "port": port, "fingerprint": fingerprint}
     given = request(link, "/v1/join", invite, {})
@@ -460,10 +460,10 @@ def join(code: str, *, agent: str, host_config: str | None = None, project: str 
     write_private(saved, (json.dumps(link, indent=2) + "\n").encode())
     entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "mcp", "--remote", str(saved)], "env": {"ATMEM_HOME": str(home)}}
     request(link, "/v1/call", link["key"], {"name": "memory_capabilities", "arguments": {}})
-    published = _publish_config(target, {"atmem": entry}, main_home() / "locks" / "mcp-configuration", container=container)
+    published = _publish_all(targets, {"atmem": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)
     from atmem.prompt_hook import install
 
-    return {"lookup": install(target, main_home()), "name": link["name"], "address": address, "port": port, "workspace": given["workspace"],
+    return {"lookup": install(targets[0][0], main_home()), "name": link["name"], "address": address, "port": port, "workspace": given["workspace"],
             "settings": published["path"], "activity": reporting, "replaced_workspaces": published["replaced_workspaces"]}
 
 
