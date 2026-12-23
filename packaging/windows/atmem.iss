@@ -49,8 +49,8 @@ Type: filesandordirs; Name: "{app}\python"
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Registry]
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: path; Check: not IsAdminInstallMode and NewOnPath(HKCU, 'Environment')
-Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: path; Check: IsAdminInstallMode and NewOnPath(HKLM, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment')
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: path; Check: not IsAdminInstallMode and NewOnPath
+Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: path; Check: IsAdminInstallMode and NewOnPath
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
@@ -85,9 +85,16 @@ begin
   if Here then Result := ' in ' + GetCurrentDir else Result := '';
 end;
 
-function NewOnPath(Root: Integer; Key: String): Boolean;
-var Value: String;
+procedure PathKey(var Root: Integer; var Key: String);
 begin
+  if IsAdminInstallMode then begin Root := HKLM; Key := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'; end
+  else begin Root := HKCU; Key := 'Environment'; end;
+end;
+
+function NewOnPath: Boolean;
+var Root: Integer; Key, Value: String;
+begin
+  PathKey(Root, Key);
   if not RegQueryStringValue(Root, Key, 'Path', Value) then Value := '';
   Result := Pos(';' + Lowercase(ExpandConstant('{app}')) + ';', ';' + Lowercase(Value) + ';') = 0;
 end;
@@ -107,8 +114,7 @@ begin
   if Step <> usPostUninstall then Exit;
   DeleteFile(ExpandConstant('{app}\portable'));
   DeleteFile(ExpandConstant('{app}\.gitignore'));
-  if IsAdminInstallMode then begin Root := HKLM; Key := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'; end
-  else begin Root := HKCU; Key := 'Environment'; end;
+  PathKey(Root, Key);
   if not RegQueryStringValue(Root, Key, 'Path', Value) then Exit;
   Mine := ';' + ExpandConstant('{app}');
   At := Pos(Lowercase(Mine) + ';', Lowercase(Value) + ';');

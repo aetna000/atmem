@@ -20,6 +20,11 @@ findstr /c:"atmem.cli" .vscode\mcp.json >nul || goto failed
 if not exist .atmem-app\data\memory goto failed
 call :remember .atmem-app\python\python.exe || goto failed
 
+echo == From PowerShell with scripts turned off
+set "SHELL5=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+"%SHELL5%" -NoProfile -ExecutionPolicy Restricted -Command "if ((Get-ExecutionPolicy) -ne 'Restricted') { exit 9 }; .\.atmem-app\atmem.exe --version; exit $LASTEXITCODE" || goto failed
+"%SHELL5%" -NoProfile -ExecutionPolicy Restricted -Command ".\.atmem-app\atmem.cmd --version; exit $LASTEXITCODE" || goto failed
+
 echo == The plain folder, without any new .exe
 cd /d "%WORK%\zip project"
 mkdir .atmem-app
