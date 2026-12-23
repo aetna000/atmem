@@ -29,6 +29,8 @@ REMINDER = ("AtMem holds this user's long-term memory. When a request depends on
             "the message, such as a preference, a fact or an earlier decision, call search_memory before asking them. "
             "This also holds in the middle of a task. Ask only when the search finds nothing. "
             "When they state a lasting preference, fact or decision, save it with add_memory.")
+SAVE = ("AtMem noticed that this message says something about the user: {}. If it will still matter after this task, save it now, "
+        "before other work, with AtMem's add_memory, or update_memory if it changes a saved value. Other chats rely on it.")
 RULE = ("AtMem holds this user's long-term memory. Other agents and chats change it at any time, so what this conversation says "
         "about the user may be out of date. Each time a message asks about, or depends on, a preference, a fact about the user or "
         "an earlier decision, first call AtMem's search_memory tool (find it with search_tool if it is not listed), even when this "
@@ -221,6 +223,16 @@ def context(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _stated(prompt: str) -> str | None:
+    """What the message says about its sender, such as "User's fav colour is blue"."""
+    from atmem.extract import extract_facts
+
+    for line in re.split(r"(?<=[.!?;])\s+|\n+", prompt):
+        if found := extract_facts(line, source_type="user_message"):
+            return found[0].content[:MAX_TEXT]
+    return None
+
+
 def answer(event: dict, *, agent: str, config: Path, home: Path) -> dict:
     if agent == "antigravity":
         # Runs before every call to the model; the first one after a message is number 0.
@@ -248,13 +260,18 @@ def answer(event: dict, *, agent: str, config: Path, home: Path) -> dict:
         except Exception:
             continue
     rows = sorted(rows, key=lambda row: -float(row.get("score") or 0))[:MAX_MEMORIES]
-    if not rows:
+    stated = _stated(prompt) if sources else None
+    known = " ".join(str(row.get("memory") or "") for row in rows).lower()
+    if stated and stated.rstrip(".").lower() in known:
+        stated = None
+    if not rows and not stated:
         return {}
+    text = "\n".join(([context(rows)] if rows else []) + ([SAVE.format(json.dumps(stated, ensure_ascii=False))] if stated else []))
     if agent == "copilot":
-        return {"additionalContext": context(rows)}
+        return {"additionalContext": text}
     if agent == "antigravity":
-        return {"injectSteps": [{"systemMessage": {"systemMessage": context(rows)}}]}
-    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": context(rows)}}
+        return {"injectSteps": [{"systemMessage": {"systemMessage": text}}]}
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
 
 
 def main() -> int:

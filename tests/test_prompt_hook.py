@@ -233,3 +233,19 @@ def test_grok_gets_a_rule_and_a_file_of_the_users_is_left_alone(base, tmp_path, 
     assert not rule.exists()
     rule.write_text("mine")
     assert "NOT on" in prompt_hook.describe(prompt_hook.install(target, base)) and rule.read_text() == "mine"
+
+
+def test_a_fact_stated_inside_a_task_is_pointed_out_so_it_gets_saved(base, tmp_path):
+    save(base, WS, "Works at a bakery")
+    config = tmp_path / ".claude.json"
+    config.write_text(json.dumps({"mcpServers": {"atmem": entry(base, WS)}}))
+    say = lambda text: json.dumps(prompt_hook.answer({"prompt": text, "cwd": str(tmp_path)}, agent="claude", config=config, home=base))
+    told = say("build a calculator in my fav colour. my fav colour is blue")
+    assert "fav colour is blue" in told and "add_memory" in told
+    assert say("what is my fav colour?") == say("build a calculator") == "{}"
+    save(base, WS, "My fav colour is blue")
+    assert "AtMem noticed" not in say("build a calculator. my fav colour is blue")
+    changed = say("now my fav colour is red")
+    assert "is blue" in changed and "is red" in changed and "update_memory" in changed
+    config.write_text("{}")
+    assert say("my fav colour is blue") == "{}"
