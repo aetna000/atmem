@@ -1,0 +1,980 @@
+{
+ "benchmark": "DolphinBench",
+ "benchmark_commit": "81cb6f8405b40a9e76089cef650806a80af06ea2",
+ "model": "gpt-5.6-luna, high",
+ "judge": "gpt-5.6-sol, medium",
+ "date": "2026-12-25",
+ "hatchery_run": "dolphinbench_log_gpt-5.6-luna_high_20261124",
+ "held_out_questions": {
+  "atmem": 108,
+  "hatchery": 98,
+  "questions": {
+   "alex-003": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-006": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-011": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-013": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-020": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-026": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-029": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-038": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-042": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-059": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-065": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-068": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-071": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-073": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-075": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-076": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-080": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-088": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-090": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-091": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-096": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-097": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-100": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-109": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-113": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-115": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-138": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-139": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-152": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-153": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-157": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-163": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-168": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-173": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-180": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-181": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-187": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-188": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-189": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-197": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-003": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-004": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-005": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-015": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-025": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-031": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-034": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-035": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-037": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-038": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-043": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-050": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-051": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-055": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-059": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-066": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-072": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-088": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-093": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-097": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-117": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-122": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-131": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-134": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-136": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "morgan-139": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-142": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-148": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-154": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-163": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-164": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-167": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-168": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "morgan-169": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-178": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-183": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-187": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-189": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-193": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-198": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-003": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-004": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-007": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-023": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-027": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-036": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-041": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-049": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-057": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-062": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-063": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-067": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-068": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-069": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-071": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-081": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-082": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-093": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-094": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-098": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-106": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-114": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-123": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-127": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-132": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-139": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-141": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-143": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-146": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-154": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-155": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-158": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-167": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "riley-170": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-175": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-177": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-189": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-192": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-198": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-200": {
+    "atmem": true,
+    "hatchery": true
+   }
+  }
+ },
+ "practice_questions": {
+  "atmem": 106,
+  "hatchery": 96,
+  "questions": {
+   "alex-004": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-010": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-033": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-034": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-035": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-052": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-053": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-055": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-057": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "alex-060": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-069": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-077": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-078": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-081": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-082": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-083": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-085": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-098": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "alex-111": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-112": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-118": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "alex-124": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-127": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-128": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-129": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "alex-134": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-140": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-141": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-146": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-154": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-155": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-156": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "alex-160": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-164": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-166": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-169": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "alex-171": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "alex-190": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-199": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "alex-200": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-001": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-002": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-008": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-022": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-024": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-026": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-027": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-030": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "morgan-044": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-049": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-053": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-057": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-060": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-070": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-071": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-074": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-075": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-079": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-081": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-089": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-100": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "morgan-101": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-112": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-116": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-119": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-127": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-128": {
+    "atmem": false,
+    "hatchery": true
+   },
+   "morgan-133": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-144": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-155": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-165": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "morgan-166": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-171": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-175": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-177": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-179": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-181": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-185": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-190": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "morgan-195": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-001": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-009": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-012": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-016": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-019": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-020": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-021": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-024": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-030": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-035": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-039": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-042": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-045": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-047": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-051": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-052": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-053": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-055": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-064": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-070": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-078": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-083": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-088": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-091": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-096": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-099": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-100": {
+    "atmem": false,
+    "hatchery": false
+   },
+   "riley-101": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-109": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-135": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-137": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-138": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-142": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-150": {
+    "atmem": true,
+    "hatchery": false
+   },
+   "riley-153": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-163": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-164": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-174": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-180": {
+    "atmem": true,
+    "hatchery": true
+   },
+   "riley-195": {
+    "atmem": true,
+    "hatchery": true
+   }
+  }
+ }
+}

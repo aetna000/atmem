@@ -167,3 +167,51 @@ def test_forgetting_erases_the_text_from_receipts(connected, way):
     else:
         assert subprocess.run([sys.executable, "-m", "atmem.cli", "forget", saved], timeout=120).returncode == 0
     assert "999888777" not in json.dumps(overview())
+
+
+def test_the_map_shows_who_saved_and_received_each_memory(connected, browser):
+    pytest.importorskip("cryptography")
+
+    _, claude, codex = connected
+    first = call(claude, "add_memory", content="The payments API retries failed charges 3 times")["results"][0]["id"]
+    other = call(claude, "add_memory", content="The payments API retries failed refunds 3 times")["results"][0]["id"]
+    gone = call(claude, "add_memory", content="My locker number is 4417")["results"][0]["id"]
+    call(codex, "search_memory", query="payments API retries")
+    second = call(codex, "update_memory", memory_id=first, content="The payments API retries failed charges 5 times")["results"][0]["id"]
+    assert browser("/api/local/action", {"action": "block", "record": other})[0] == 200
+    assert browser("/api/local/action", {"action": "forget", "record": gone})[0] == 200
+    status, drawn = browser("/api/local/map")
+    assert status == 200 and not drawn["problems"] and drawn["hidden"] == 0
+    assert {node["id"]: node["state"] for node in drawn["nodes"]} == {first: "earlier", second: "current", other: "blocked"}
+    links = {(link["from"], link["to"], link["kind"]) for link in drawn["links"]}
+    assert {("claude", first, "saved"), ("codex", first, "received"), ("codex", second, "saved"),
+            (first, second, "corrected")} <= links
+    assert not any(gone in link for link in links) and "4417" not in json.dumps(drawn)
+    assert (first, second, "alike") not in links and (second, first, "alike") not in links
+
+
+def test_the_map_needs_the_link_and_works_when_empty(browser):
+    assert browser("/api/local/map", **{"X-AtMem-Token": "wrong"})[0] == 401
+    assert browser("/api/local/map")[1] == {"nodes": [], "links": [], "hidden": 0, "problems": []}
+
+
+def test_the_map_links_only_close_memories_and_says_what_it_leaves_out(tmp_path, monkeypatch):
+    import atmem.memory_map as memory_map
+    from atmem.local_api import LocalMemories
+    from atmem.memory import Memory
+    from atmem.semantic import HashingEmbedder, SemanticIndex, default_index_path
+
+    path = tmp_path / "memories.db"
+    memory = Memory(str(path), auto_vectors=False)
+    for text in ("The nightly backup runs at two", "The nightly backup runs at three", "Lisbon is sunny"):
+        memory.add(text, user_id="default")
+    index = SemanticIndex(default_index_path(str(path)), policy=memory.policy)
+    index.build(memory, "default", HashingEmbedder())
+    index.close()
+    memory.close()
+    with LocalMemories(auto_vectors=False) as local:
+        drawn = memory_map._one(local, path)
+        text = {node["id"]: node["text"] for node in drawn["nodes"]}
+        assert [{text[link["from"]][:18], text[link["to"]][:18]} for link in drawn["links"]] == [{"The nightly backup"}]
+        monkeypatch.setattr(memory_map, "NEWEST", 2)
+        assert memory_map._one(local, path)["hidden"] == 1

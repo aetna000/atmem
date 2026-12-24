@@ -59,8 +59,10 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `forget_memory` | Forget one memory by id, with its earlier versions: the text is erased and a receipt stays. Mem0's name `delete_memory` is accepted too. |
 | `get_profile` | Supermemory-style profile: a compact persona built live from active memories. |
 | `search_history` | Search past agent sessions (Claude Code, Codex, other hosts and app conversations); each hit has a ref. |
-| `read_history` | Read a past-session turn by ref with the turns around it. |
+| `read_history` | Read a past-session turn by ref with the turns around it, several refs together, or a period, in date order. |
+| `check_draft` | Compare a text with the past-session entries it relies on before it is sent. |
 | `history_sessions` | List recent past sessions, newest first. |
+| `query_history` | Run your own read-only SQL over past sessions and saved memories, and keep searches to run again. |
 | `history_append` | Add an app's conversation events to session history (idempotent per key). |
 
 `memory_remember` also accepts `metadata`, `agent_id`, `run_id` and
@@ -116,7 +118,7 @@ capture, injection, exposure, tool, failure, and multi-agent examples.
 ## AtBot intelligence companion
 
 AtBot is an optional add-on that uses a model to interpret memory. It is never
-installed automatically. `pip install "atmem[atbot]==2.9.2"` installs
+installed automatically. `pip install "atmem[atbot]==2.9.3"` installs
 `atmem-atbot==0.1.3`. You choose the model and whether it may send data to a remote
 provider.
 

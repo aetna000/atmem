@@ -278,3 +278,31 @@ def test_discover_reads_and_labels_an_encrypted_store(home) -> None:
     assert summary["problems"] == []
     line = atmem_line({"atmem": {**summary, "memory_count": 1, "home": "~/.atmem"}})
     assert "encryption on" in line
+
+
+def test_mcp_encrypts_new_files_in_the_home_and_leaves_shared_and_existing_ones(home, tmp_path) -> None:
+    def serve(path: Path, home: Path = home) -> None:
+        done = subprocess.run([sys.executable, "-m", "atmem.cli", "mcp", "--db", str(path)], input="",
+                              text=True, capture_output=True, timeout=60, env={**os.environ, "ATMEM_HOME": str(home)})
+        assert done.returncode == 0, done.stderr
+
+    new, plain, shared = home / "memories.db", home / "plain.db", tmp_path / "shared.db"
+    home.mkdir()
+    serve(new)
+    assert new.read_bytes()[:16] != SQLITE_HEADER
+    memory = Memory(new, auto_vectors=False)
+    memory.add("The office is in Leuven", user_id="ann", infer=False)
+    memory.close()
+    serve(new)
+    memory = Memory(new, auto_vectors=False)
+    assert "Leuven" in str(memory.get_all(user_id="ann"))
+    memory.close()
+
+    Memory(plain, auto_vectors=False).close()
+    serve(plain)
+    assert plain.read_bytes()[:16] == SQLITE_HEADER
+
+    # Two agents with their own homes, and so their own keys, share one file.
+    serve(shared)
+    serve(shared, tmp_path / "other-home")
+    assert shared.read_bytes()[:16] == SQLITE_HEADER

@@ -2626,6 +2626,14 @@ or input errors.""",
                 if remote.activity is not None:
                     remote.activity.stop()
             return
+        if args.db != ":memory:" and "://" not in str(args.db):
+            from atmem.core.keys import ensure_new_household_encrypted
+            from atmem.home.layout import resolve_home
+
+            # A new file in this AtMem Home is encrypted with the home's key. A file elsewhere may be shared with
+            # agents that have another home, and so another key.
+            if Path(args.db).expanduser().resolve(strict=False).is_relative_to(resolve_home().resolve(strict=False)):
+                ensure_new_household_encrypted(args.db)
         memory = Memory(args.db, retain_query_text=args.retain_query_text)
         server = MCPServer(
             memory,
@@ -2633,17 +2641,17 @@ or input errors.""",
             checkpoints_path=args.checkpoints,
             tool_set=args.tools,
         )
-        indexer = None
-        if not str(args.db).startswith(("postgresql://", "postgres://")):
-            # Session history indexes in the background only after the user said yes to a host.
-            from atmem.history.indexer import start_background
-
-            indexer = start_background(db_path=args.db)
         # With a workspace credential, tell the dashboard this agent is running.
         from atmem.governance.heartbeat import start_for_mcp
 
         heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
         server.activity = heartbeat
+        indexer = None
+        if not str(args.db).startswith(("postgresql://", "postgres://")):
+            # Session history indexes in the background only after the user said yes to a host.
+            from atmem.history.indexer import start_background
+
+            indexer = start_background(db_path=args.db, activity=heartbeat)
         if server.link_problem():
             print("atmem: " + server.link_problem(), file=sys.stderr)
         try:

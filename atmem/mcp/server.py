@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.2"
+    SERVER_VERSION = "2.9.3"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -88,9 +88,9 @@ CORE_TOOLS = frozenset({
     # Host turn-staging hooks used by integrations; not listed in tools/list.
     "memory_stage_user_message", "memory_clear_user_message",
     # Session history: search past agent sessions, add app conversations.
-    "search_history", "read_history", "history_sessions", "history_append",
+    "search_history", "read_history", "check_draft", "history_sessions", "query_history", "history_append",
 })
-HISTORY_TOOLS = frozenset({"search_history", "read_history", "history_sessions", "history_append"})
+HISTORY_TOOLS = frozenset({"search_history", "read_history", "check_draft", "history_sessions", "query_history", "history_append"})
 
 class MCPServer:
     def __init__(
@@ -250,9 +250,14 @@ class MCPServer:
         )
         if {"search_history", "read_history"} <= listed:
             text += (
-                " For questions about earlier coding sessions, call search_history, "
-                "then read_history to open a result."
+                " Past conversations are searchable too: when memory has no answer, call search_history. "
+                "Before you send, book, buy or write something for the user, look up the people, details and "
+                "preferences it depends on, and check whether a later message changed them."
             )
+            if "query_history" in listed:
+                text += (
+                    " For SQL, use query_history."
+                )
         workspace = "".join(c for c in os.environ.get("ATMEM_WORKSPACE_NAME", "") if c.isprintable())[:100]
         if workspace:
             text += f" This server is the workspace {json.dumps(workspace, ensure_ascii=False)}."
@@ -339,7 +344,13 @@ class MCPServer:
             outcome = handler(arguments)
             if hosted is not None and name in WRITE:
                 hosted.after_change()
-            serialized = json.dumps(outcome, indent=2, sort_keys=True)
+            if name in HISTORY_TOOLS:
+                from atmem.history.mcp import for_agent
+
+                # The receipt below keeps every field; the agent gets what it needs to read and cite.
+                serialized = json.dumps(for_agent(name, outcome), ensure_ascii=False, separators=(",", ":"))
+            else:
+                serialized = json.dumps(outcome, indent=2, sort_keys=True)
             context_tools = {"search_memory", "list_memories", "get_profile", "receipts_status", "trace", "memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
@@ -1490,7 +1501,7 @@ class MCPServer:
         for tool in tools[:2]:
             tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
         for tool in tools:
-            if tool["name"] in {"search_history", "read_history", "history_sessions"}:
+            if tool["name"] in {"search_history", "read_history", "check_draft", "history_sessions", "query_history"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
             if tool["name"] in {"search_memory", "list_memories", "get_profile"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}

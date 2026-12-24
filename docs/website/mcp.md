@@ -37,6 +37,19 @@ subject from the text of a prompt. Two read-only tools show Context Receipts:
 | `receipts_status` | `{}` or an authorized `subject_id` | Issuance counts, local retention, failures and cloud sync state |
 | `trace` | `{"record":"RECORD_ID"}` and optional `subject_id` | Which agents were shown the memory, and what they wrote later in the same sessions. You can also search by text. |
 
+The same server lets agents search past sessions:
+
+| Tool | Result |
+| --- | --- |
+| `search_history` | Past turns that match by words or meaning |
+| `read_history` | One turn with the turns around it, several turns together, or a period, in date order |
+| `check_draft` | What a text leaves out of the entries it relies on, what they do not contain, and your standing rules |
+| `history_sessions` | Recent sessions, newest first |
+| `query_history` | The rows of a read-only SQL query the agent wrote over past sessions and memories |
+| `history_append` | Adds your app's own conversation |
+
+See [session history](../session-history.md#write-your-own-searches) for the tables and rules.
+
 Use the owner CLI for cloud Trace, quarantine and release. The strict argument proxy forwards the upstream tool catalog. The source gateway and the opt-in governed RAG server expose their own tool sets. [Context Receipts](context-receipts.md) · [Native tool inventory](../integration-guide.md#mcp)
 
 ## Host control server
@@ -64,7 +77,7 @@ AtMem is in the official MCP Registry as `io.github.aetna000/atmem`. A client wi
 `uvx` starts it like this:
 
 ```sh
-uvx atmem==2.9.2 mcp --db /your/project/atmem.db --subject project:shared
+uvx atmem==2.9.3 mcp --db /your/project/atmem.db --subject project:shared
 ```
 
 A registry client accepting the manifest's database default passes `./atmem.db`. Running `atmem mcp` directly without `--db` uses `ATMEM_DB` or the memory database in AtMem Home. Use an explicit path in both the host and the receipt CLI to inspect the same store.

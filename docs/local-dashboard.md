@@ -16,7 +16,25 @@ the agent afterwards. In Codex, type `/hooks` once and trust the AtMem hook.
 |---|---|
 | Activity | What each agent saved, searched for and received, with the text and the memory ID |
 | Memories | Every memory on this computer. Open one to see who used it, and to correct, block or forget it |
+| Map | How your memories connect to each other and to your agents |
 | Agents | Connect an agent, and choose what each one may do |
+
+## The map
+
+Dots are memories and the labelled circles are your agents. Point at a dot to read it and see which
+agents saved and received it. Click it to correct, block or forget it.
+
+| Link | Meaning |
+|---|---|
+| Saved it | This agent saved the memory |
+| Received it | This agent was given the memory |
+| Corrected to | An earlier version and the one that replaced it |
+| Similar meaning | Two memories that search by meaning finds close to each other |
+
+Every link comes from something AtMem recorded or measured. No model guesses them. You can hide each
+kind of link, and the agent, workspace and search filters work here too. The map draws the newest 600
+memories of each workspace. With the keyboard, use the arrow keys to move between memories and Enter
+to open one.
 
 ## What each agent may do
 

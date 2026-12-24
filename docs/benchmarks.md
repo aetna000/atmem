@@ -12,6 +12,17 @@ both systems. The right past session has to come back.
 
 [Method, search speed, results by question type and commands](../benchmarks/recall_parity/results/longmemeval-v1s-470.md)
 
+**Tasks from past chats.** On DolphinBench an agent finds what matters in months of past messages, then acts on it. With
+the same model, GPT-5.6 Luna, AtMem 2.9.3 beat hatchery.build's log search on held-out
+questions, set aside while 2.9.3 was built:
+
+| | AtMem 2.9.3 | hatchery.build |
+|---|---:|---:|
+| **120 held-out questions** | **108 (90.0%)** | 98 (81.7%) |
+| 120 practice questions | **106 (88.3%)** | 96 (80.0%) |
+
+[Method and the result of every question](../benchmarks/dolphinbench/results/past-chats-240.md)
+
 **Task success.** With AtMem's benchmark setup, agents completed 479 of 600 DolphinBench tasks (79.8%). With Mem0 and
 the same reader model they completed 424 (70.7%).
 [All tasks, traces and grades](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101)

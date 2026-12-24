@@ -54,10 +54,14 @@ def test_kind_recency_and_project_shape_the_order(hist, store):
 def test_nearby_hits_merge_and_long_snippets_are_cut(hist, store):
     now = hist.iso()
     for seq in range(5):
-        add(store, "claude", "m1", seq, "answer", f"cormorant step {seq} " + "filler " * 100, now)
+        add(store, "claude", "m1", seq, "answer", f"cormorant step {seq} " + "filler " * 400, now)
+    add(store, "claude", "m2", 0, "tool_result", "cormorant output " + "filler " * 300, now)
     hits = store.search("cormorant", hosts=["claude"], limit=10)
+    output = [h for h in hits if h["kind"] == "tool_result"]
+    hits = [h for h in hits if h["kind"] == "answer"]
+    assert len(output) == 1 and len(output[0]["snippet"]) <= 500
     assert len(hits) == 2  # 0..3 fold into one hit, 4 is more than three turns from the first... or near another
-    assert all(len(h["snippet"]) <= 300 for h in hits)
+    assert all(len(h["snippet"]) <= 1200 for h in hits)
     assert sum(len(h.get("merged_refs", [])) + 1 for h in hits) == 5
 
 

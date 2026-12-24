@@ -51,7 +51,7 @@ def refusal(tool: str) -> str | None:
     level = access(home)
     if level == "off":
         return "the owner turned this agent's memory off in the AtMem dashboard"
-    if level == "read" and tool not in READ and tool not in {"search_history", "read_history", "history_sessions",
+    if level == "read" and tool not in READ and tool not in {"search_history", "read_history", "check_draft", "history_sessions", "query_history",
                                                              "receipts_status", "trace"}:
         return "the owner lets this agent read memory, not change it"
     return None

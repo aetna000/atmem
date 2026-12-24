@@ -4,6 +4,7 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## At a glance
 
+- **Dec 2026.** Your agents search past chats by meaning or with their own queries, and see only the projects you allow.
 - **Dec 2026.** Your agent uses its memory without being told, and the dashboard shows it running.
 - **Dec 2026.** Your agents can search their past sessions, recall is strongest out of the box, and memory is encrypted by default.
 - **Dec 2026.** A bad memory can be pulled out of every agent in one go, and kept out.
@@ -16,6 +17,13 @@ Every AtMem release, newest first, and what each one does for you.
 - **Aug 2026.** First stable release under the AtMem name.
 
 ## Releases
+
+### [2.9.3](v2.9.3.md) · 2026-12-24
+
+- Agents write their own read-only searches over past sessions and memories.
+- Past chats are searched by meaning, and limited per workspace.
+- The write freeze holds shortened repeats of a blocked memory.
+- Recipes for eight common situations.
 
 ### [2.9.2](v2.9.2.md) · 2026-12-24
 

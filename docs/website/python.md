@@ -9,6 +9,9 @@ Use AtMem directly in your Python program. It needs no hosted model. Run the
 | `Memory(path)` | Open a memory database and its search index |
 | `remember(subject_id, message, session_id=...)` | Save a memory, with where it came from |
 | `recall(subject_id, query, limit=...)` | Find matching memories |
+| `history.search(query)` | Find turns in past sessions, by words and meaning |
+| `history.query(sql, params)` | Run your own read-only SQL over past sessions and memories |
+| `history.append(session_id, events)` | Add your app's own conversation |
 | `verify(subject_id)` | Check that the stored memory was not changed |
 | `close()` | Save and close |
 

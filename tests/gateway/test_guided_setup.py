@@ -149,7 +149,7 @@ def test_one_command_connects_a_database_file_to_claude(home, shop, cloud):
     assert rows[0] == {"table": "orders", "id": 3, "customer": "Alice Smith", "status": "waiting"}
     everything = json.dumps(ask(entry, "context_read", source_id="database", query="Alice Smith 90000 hunter2"))
     assert "hunter2" not in everything and "90000" not in everything  # A held-back column, and a table that was not chosen.
-    assert cloud["reported"][-1]["status"] == "gateway_reported_success"
+    assert [r["status"] for r in cloud["reported"] if "status" in r][-1] == "gateway_reported_success"  # activity may follow it
     cloud["allowed"].clear()  # The owner removes the access on atmem.ai.
     assert isinstance(ask(entry, "context_read", source_id="database", query="Alice"), str)
     cloud["allowed"].append("database")

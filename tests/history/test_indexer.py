@@ -153,16 +153,16 @@ def test_exclusions_and_context_turns(hist):
     context = [t for t in turns(indexer.store) if t["kind"] == "context"]
     assert context and all(t["index_text"] == "" for t in context)
     tool = [t for t in turns(indexer.store) if t["kind"] == "tool_result"]
-    assert all(len(t["index_text"]) <= 2048 for t in tool)
+    assert all(t["index_text"] == t["content"] for t in tool)
 
 
 def test_long_turns_keep_head_and_tail(hist):
     hist.consent("claude")
-    hist.write(hist.claude_file, [hist.user("HEAD " + "x" * 80_000 + " TAIL")])
+    hist.write(hist.claude_file, [hist.user("HEAD " + "x" * 300_000 + " TAIL")])
     indexer = hist.indexer()
     indexer.sync()
     row = next(t for t in turns(indexer.store) if t["content"].startswith("HEAD"))
-    assert len(row["content"]) <= 64 * 1024 and row["content"].endswith("TAIL") and "characters omitted" in row["content"]
+    assert len(row["content"]) <= 256 * 1024 and row["content"].endswith("TAIL") and "characters omitted" in row["content"]
 
 
 def test_one_indexer_at_a_time(hist):

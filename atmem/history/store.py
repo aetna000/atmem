@@ -15,8 +15,7 @@ from typing import Any, Iterable, Iterator
 from . import rank
 from .schema import SCHEMA, SCHEMA_VERSION
 
-MAX_CONTENT = 64 * 1024
-MAX_TOOL_INDEX = 2 * 1024
+MAX_CONTENT = 256 * 1024
 
 
 def now_iso() -> str:
@@ -226,6 +225,33 @@ class HistoryStore:
         else:
             self.db.execute("COMMIT")
 
+    def index_whole_tool_output(self, seconds: float = 2.0) -> bool:
+        """Make tool output saved by AtMem 2.9 and earlier searchable past its first 2 KB. True when done.
+
+        Works through old rows in small steps and remembers where it stopped, so a large index never
+        holds up a pass.
+        """
+        def meta(key: str) -> int | None:
+            row = self.db.execute("SELECT value FROM history_meta WHERE key=?", (key,)).fetchone()
+            return int(row[0]) if row else None
+
+        last = meta("tool_index_last")
+        if last is None:
+            last = self.db.execute("SELECT coalesce(max(rowid),0) FROM history_turns").fetchone()[0]
+            self.db.execute("INSERT OR IGNORE INTO history_meta VALUES('tool_index_last',?)", (str(last),))
+        at, deadline = meta("tool_index_at") or 0, time.monotonic() + seconds
+        while at < last:
+            if time.monotonic() > deadline:
+                return False
+            upper = min(last, at + 2000)
+            with self.transaction():
+                self.db.execute("""UPDATE history_turns SET index_text=content WHERE rowid>? AND rowid<=?
+                                   AND kind IN ('tool_call','tool_result') AND length(index_text)<length(content)""",
+                                (at, upper))
+                self.db.execute("INSERT OR REPLACE INTO history_meta VALUES('tool_index_at',?)", (str(upper),))
+            at = upper
+        return True
+
     # ---------------------------------------------------------------- sources
     def source(self, source_id: str) -> dict[str, Any] | None:
         row = self.db.execute("SELECT * FROM history_sources WHERE source_id=?", (source_id,)).fetchone()
@@ -382,14 +408,9 @@ class HistoryStore:
             "SELECT turn_id FROM history_facts WHERE subject_id=? AND record_id=?", (subject, record_id))]
 
     # ----------------------------------------------------------------- search
-    def search(self, query: str, *, hosts: list[str], projects: list[str] | None = None,
-               project: str | None = None, kind: str | None = None, since: str | None = None,
-               file: str | None = None, limit: int = 10, boost_project: str | None = None,
-               exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
-        limit = max(1, min(int(limit), 20))
-        if not hosts:
-            return []
-        tokens = rank.query_tokens(query)
+    def _visible(self, hosts: list[str], projects: list[str] | None, project: str | None,
+                 exclude_projects: Iterable[str], exclude_sessions: Iterable[str]) -> tuple[list[str], list[Any]] | None:
+        """The conditions a turn must meet for this caller, or None when nothing can."""
         where = [f"s.host IN ({','.join('?' * len(hosts))})",
                  "NOT EXISTS (SELECT 1 FROM history_holds h WHERE h.turn_id=t.turn_id)"]
         params: list[Any] = list(hosts)
@@ -398,7 +419,7 @@ class HistoryStore:
             params += [project, project]
         if projects is not None:
             if not projects:
-                return []
+                return None
             where.append("(" + " OR ".join("coalesce(s.project_key,'') GLOB ?" for _ in projects) + ")")
             params += list(projects)
         for pattern in exclude_projects:
@@ -407,6 +428,20 @@ class HistoryStore:
         for native in exclude_sessions:
             where.append("s.native_id<>?")
             params.append(native.split(":", 1)[-1])
+        return where, params
+
+    def search(self, query: str, *, hosts: list[str], projects: list[str] | None = None,
+               project: str | None = None, kind: str | None = None, since: str | None = None,
+               file: str | None = None, limit: int = 10, boost_project: str | None = None,
+               exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
+        limit = max(1, min(int(limit), rank.MAX_HITS))
+        if not hosts:
+            return []
+        tokens = rank.query_tokens(query)
+        visible = self._visible(hosts, projects, project, exclude_projects, exclude_sessions)
+        if visible is None:
+            return []
+        where, params = visible
         if kind:
             where.append("t.kind=?")
             params.append(kind)
@@ -435,7 +470,19 @@ class HistoryStore:
                 hits[row["turn_id"]] = dict(row)
             if len(hits) >= pool:
                 break
+        # Word matches and turns close in meaning are two ranked lists; a turn high on either comes first.
         now = datetime.now(timezone.utc)
+        words = sorted(hits, key=lambda tid: rank.score(hits[tid]["bm"], hits[tid]["kind"], hits[tid]["ts"],
+                                                        hits[tid]["project_key"], boost_project, now), reverse=True)
+        from . import meaning
+
+        close = dict(meaning.closest(self, query, " AND ".join(where), params))
+        for tid in close:
+            if tid not in hits:
+                hits[tid] = {**self.turn(tid), "bm": None}
+        near = sorted(close, key=lambda tid: close[tid] * rank.near_weight(
+            hits[tid]["kind"], hits[tid]["ts"], hits[tid]["project_key"], boost_project, now), reverse=True)
+        scores = rank.combine(words, near)
         prepared = []
         for row in hits.values():
             prepared.append({
@@ -451,12 +498,69 @@ class HistoryStore:
                 "ts": row["ts"],
                 "project": row["project_key"],
                 "title": row["title"],
-                "snippet": rank.snippet(row["content"], tokens),
+                "snippet": rank.snippet(row["content"], tokens, kind=row["kind"]),
                 "content_sha256": row["content_sha256"],
                 "provenance": rank.PROVENANCE,
-                "score": rank.score(row["bm"], row["kind"], row["ts"], row["project_key"], boost_project, now),
+                "found_by": [name for name, found in (("words", row["bm"] is not None), ("meaning", row["turn_id"] in close))
+                             if found],
+                "score": scores[row["turn_id"]],
             })
-        return rank.merge_hits(prepared, limit)
+        return rank.merge_hits(prepared, limit, tokens)
+
+    def standing_rules(self, doing: str, *, hosts: list[str], projects: list[str] | None = None,
+                       project: str | None = None, exclude_projects: Iterable[str] = (),
+                       exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
+        """Short things the user said about how work like ``doing`` should be done, oldest first.
+
+        Rules are often spread over a few messages in a row, so the short ones around a match come too.
+        """
+        visible = self._visible(hosts, projects, project, exclude_projects, exclude_sessions) if hosts else None
+        if visible is None or not doing.strip():
+            return []
+        where, params = visible
+        where = [*where, "t.kind='prompt'", f"length(t.content)<={rank.RULE_CHARS}"]
+        condition = " AND ".join(where)
+        from . import meaning
+
+        found = [tid for tid, _ in meaning.closest(self, doing, condition, params, limit=600)]
+        if not found:
+            match = rank.fts_queries(" ".join(w for w in rank.query_tokens(doing) if len(w) > 3))
+            found = [row[0] for row in self.db.execute(
+                f"""SELECT t.turn_id FROM history_fts JOIN history_turns t ON t.rowid=history_fts.rowid
+                    JOIN history_sessions s ON s.session_pk=t.session_pk
+                    WHERE history_fts MATCH ? AND {condition} ORDER BY bm25(history_fts) LIMIT 600""",
+                [match[-1], *params])] if match else []
+        chosen: dict[str, dict[str, Any]] = {}
+        texts: set[str] = set()
+
+        def take(turn: dict[str, Any] | None) -> bool:
+            if turn is None or turn["turn_id"] in chosen:
+                return False
+            text = " ".join(rank.query_tokens(turn["content"]))
+            if text in texts:
+                return False
+            texts.add(text)
+            chosen[turn["turn_id"]] = turn
+            return True
+
+        rules = 0
+        for tid in found:
+            turn = self.turn(tid)
+            if turn is None or not rank.is_rule(turn["content"]) or not take(turn):
+                continue
+            rules += 1
+            around = self.db.execute(
+                f"""SELECT t.turn_id FROM history_turns t JOIN history_sessions s ON s.session_pk=t.session_pk
+                    WHERE {condition} AND s.host=? AND coalesce(s.project_key,'')=? AND t.ts BETWEEN ? AND ?
+                    ORDER BY t.ts, t.seq LIMIT 6""",
+                [*params, turn["host"], turn["project_key"] or "", *rank.around(turn["ts"])]) if turn["ts"] else []
+            for row in around:
+                take(self.turn(row[0]))
+            if rules >= rank.RULES:
+                break
+        return [{"ref": self.ref_for(t["host"], t["native_id"], t["seq"]), "turn_id": t["turn_id"],
+                 "session_pk": t["session_pk"], "ts": t["ts"], "text": " ".join(t["content"].split())}
+                for t in sorted(chosen.values(), key=lambda t: (t["ts"] or "", t["seq"]))]
 
     def find_text(self, text: str, limit: int = 200) -> list[dict[str, Any]]:
         """Turns containing ``text``: an exact-phrase search first, then a plain substring scan."""
@@ -486,6 +590,44 @@ class HistoryStore:
     def session_turns(self, pk: str, low: int, high: int) -> list[dict[str, Any]]:
         return [dict(r) for r in self.db.execute(
             "SELECT * FROM history_turns WHERE session_pk=? AND seq BETWEEN ? AND ? ORDER BY seq", (pk, low, high))]
+
+    def timeline(self, *, hosts: list[str], projects: list[str] | None = None, project: str | None = None,
+                 exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = (),
+                 turn_ids: list[str] | None = None, near: dict[str, Any] | None = None, before: int = 0, after: int = 0,
+                 since: str | None = None, until: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        """Turns of any session in the order they were said: chosen ones, those around a turn, or a period.
+
+        Around a turn and for a period, only what people and agents said is listed, without tool traffic.
+        """
+        visible = self._visible(hosts, projects, project, exclude_projects, exclude_sessions) if hosts else None
+        if visible is None:
+            return []
+        where, params = visible
+        said = "t.kind IN (" + ",".join(f"'{kind}'" for kind in sorted(rank.SAID)) + ")"
+        columns = ("t.*, s.host, s.native_id, s.project_key, s.title FROM history_turns t "
+                   "JOIN history_sessions s ON s.session_pk=t.session_pk")
+
+        def rows(extra: list[str], values: list[Any], order: str, count: int) -> list[dict[str, Any]]:
+            return [dict(row) for row in self.db.execute(
+                f"SELECT {columns} WHERE {' AND '.join([*where, *extra])} ORDER BY {order} LIMIT ?",
+                [*params, *values, count])]
+
+        forward, back = "t.ts, t.session_pk, t.seq", "t.ts DESC, t.session_pk DESC, t.seq DESC"
+        if turn_ids is not None:
+            return rows([f"t.turn_id IN ({','.join('?' * len(turn_ids))})"], list(turn_ids), forward, len(turn_ids)) \
+                if turn_ids else []
+        if near is not None:
+            at = [near["ts"], near["session_pk"], near["seq"]]
+            place = "(t.ts, t.session_pk, t.seq)"
+            earlier = rows([said, f"{place}<(?,?,?)"], at, back, before) if before else []
+            later = rows([said, f"{place}>(?,?,?)"], at, forward, after) if after else []
+            return [*reversed(earlier), *rows(["t.turn_id=?"], [near["turn_id"]], forward, 1), *later]
+        extra, values = [said], []
+        for bound, sign in ((since, ">="), (until, "<")):
+            if bound:
+                extra.append(f"t.ts{sign}?")
+                values.append(bound)
+        return rows(extra, values, forward, limit)
 
     def list_sessions(self, *, hosts: list[str], projects: list[str] | None = None, project: str | None = None,
                       since: str | None = None, limit: int = 20, exclude_projects: Iterable[str] = ()) -> list[dict[str, Any]]:
@@ -538,6 +680,10 @@ class HistoryStore:
             return {"sessions": len(pks), "turns": turns}
 
     # ----------------------------------------------------------------- status
+    def has_app_sessions(self) -> bool:
+        """Whether an app added its own conversations, which need no session files."""
+        return bool(self.db.execute("SELECT EXISTS (SELECT 1 FROM history_sessions WHERE origin='api')").fetchone()[0])
+
     def status(self) -> dict[str, Any]:
         hosts: dict[str, Any] = {}
         for row in self.db.execute(
@@ -553,5 +699,7 @@ class HistoryStore:
                 unknown[key] = unknown.get(key, 0) + int(value)
         held = self.db.execute("SELECT COUNT(DISTINCT turn_id) FROM history_holds").fetchone()[0]
         facts = self.db.execute("SELECT COUNT(*) FROM history_facts").fetchone()[0]
-        return {"hosts": hosts, "held_turns": held, "linked_facts": facts, "unknown_record_types": unknown,
+        from . import meaning
+
+        return {"hosts": hosts, "meaning": meaning.progress(self), "held_turns": held, "linked_facts": facts, "unknown_record_types": unknown,
                 "path": str(self.path)}
