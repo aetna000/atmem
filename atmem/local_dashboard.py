@@ -196,6 +196,10 @@ def respond_to(method: str, target: str, body: Any = None) -> tuple[int, dict[st
     try:
         if method == "GET" and url.path == "/api/local/overview":
             return 200, overview()
+        if method == "GET" and url.path == "/api/local/map":
+            from atmem.memory_map import build
+
+            return 200, build()
         if method == "GET" and url.path == "/api/local/memory":
             return 200, detail((parse_qs(url.query).get("id") or [""])[0])
         if method == "POST" and url.path == "/api/local/action":

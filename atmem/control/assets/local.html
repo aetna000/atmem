@@ -8,7 +8,7 @@
 <style>
 @font-face{font-family:"DM Sans";font-display:swap;font-weight:100 1000;src:url("/assets/fonts/dm-sans-latin-wght-normal.woff2") format("woff2")}
 @font-face{font-family:Manrope;font-display:swap;font-weight:200 800;src:url("/assets/fonts/manrope-latin-wght-normal.woff2") format("woff2")}
-:root{color-scheme:light dark;--bg:light-dark(#fafbf9,#0d1011);--card:light-dark(#fff,#111618);--ink:light-dark(#172033,#f3f7f7);--muted:light-dark(#5f6a7c,#a9babc);--line:light-dark(#e1e7ef,#2c3538);--edge:light-dark(#7a8696,#7b8b8d);--brand:light-dark(#8b3650,#F3A2B4);--soft:light-dark(#fcecf1,#38212b);--good:light-dark(#1e8a5c,#3fb27f);--bad:light-dark(#c13a2e,#ef7468)}
+:root{color-scheme:light dark;--bg:light-dark(#fafbf9,#0d1011);--card:light-dark(#fff,#111618);--ink:light-dark(#172033,#f3f7f7);--muted:light-dark(#5f6a7c,#a9babc);--line:light-dark(#e1e7ef,#2c3538);--edge:light-dark(#7a8696,#7b8b8d);--brand:light-dark(#8b3650,#F3A2B4);--soft:light-dark(#fcecf1,#38212b);--good:light-dark(#1e8a5c,#3fb27f);--bad:light-dark(#c13a2e,#ef7468);--dot:light-dark(#257de0,#338ced)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif}
 h1,h2{font-family:Manrope,"DM Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:0}h1{font-size:26px}h2{font-size:19px}
@@ -38,6 +38,10 @@ dialog::backdrop{background:#0b0f1480}
 .text{font-size:18px;margin:14px 0 4px;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
 .who{margin:18px 0 0;padding:0;list-style:none}.who li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#map,.frame{position:relative}#sky{display:block;width:100%;height:min(66vh,620px);border:1px solid var(--line);border-radius:16px;background:var(--card);cursor:grab;touch-action:none}#sky.on{cursor:pointer}#sky.drag{cursor:grabbing}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0 0 12px;font-size:13.5px}.key label{display:flex;gap:7px;align-items:center;min-height:28px;cursor:pointer}.key input{min-height:0;width:16px;height:16px;margin:0;accent-color:var(--brand)}.key svg{width:26px;height:12px;overflow:visible}
+.zoom{position:absolute;right:12px;top:12px;display:flex;gap:6px}.zoom button{min-width:40px;padding:0 10px}
+#tip{position:absolute;pointer-events:none;max-width:300px;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 6px 22px #0b0f1426;font-size:14px;overflow-wrap:anywhere}#tip .small{margin-top:4px}
 @media(max-width:620px){main{padding:24px 16px 60px}.list li{grid-template-columns:1fr}.tabs,#filters{width:100%}input[type=search],select{width:100%}}
 </style>
 </head>
@@ -52,6 +56,7 @@ dialog::backdrop{background:#0b0f1480}
       <div class="tabs" role="tablist" aria-label="View">
         <button role="tab" id="tabActivity" aria-controls="activity" aria-selected="true">Activity</button>
         <button role="tab" id="tabMemories" aria-controls="memories" aria-selected="false" tabindex="-1">Memories</button>
+        <button role="tab" id="tabMap" aria-controls="map" aria-selected="false" tabindex="-1">Map</button>
         <button role="tab" id="tabAgents" aria-controls="agents" aria-selected="false" tabindex="-1">Agents</button>
       </div>
       <div id="filters">
@@ -63,6 +68,13 @@ dialog::backdrop{background:#0b0f1480}
     </div>
     <div role="tabpanel" id="activity" aria-labelledby="tabActivity"></div>
     <div role="tabpanel" id="memories" aria-labelledby="tabMemories" hidden></div>
+    <div role="tabpanel" id="map" aria-labelledby="tabMap" hidden>
+      <div class="key" id="key" role="group" aria-label="Links to show"></div>
+      <div class="frame"><canvas id="sky" tabindex="0" role="application" aria-label="Map of memories and agents. Use the left and right arrow keys to move between memories, and Enter to open one. The Memories tab lists the same memories."></canvas>
+      <div class="zoom"><button id="closer" aria-label="Zoom in">+</button><button id="further" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>
+      <div id="tip" role="status" hidden></div>
+      <p class="small" id="mapNote"></p>
+    </div>
     <div role="tabpanel" id="agents" aria-labelledby="tabAgents" hidden></div>
   </div>
 </main>
@@ -87,7 +99,7 @@ const problem=text=>{$("problem").textContent=text||"";$("problem").hidden=!text
 function choose(select,items,all){const now=select.value;select.replaceChildren(new Option(all,""),...items.map(([v,t])=>new Option(t,v)));select.value=items.some(([v])=>v===now)?now:"";}
 async function load(){
   $("refresh").disabled=true;
-  try{data=await call("/api/local/overview");problem(data.problems.length?"Some memory could not be opened. "+data.problems.join(" "):"");draw();$("content").hidden=false;}
+  try{data=await call("/api/local/overview");problem(data.problems.length?"Some memory could not be opened. "+data.problems.join(" "):"");draw();$("content").hidden=false;if(view==="map")await openMap(true);else sky.data=null;}
   catch(error){problem(error.message);if(!data)$("summary").textContent="";}
   $("refresh").disabled=false;
 }
@@ -168,11 +180,106 @@ function show(message){
     el("p",{},(m.blocked?"Blocked: agents no longer get it. ":m.status==="active"?"":"An earlier version. ")+"Saved "+when(m.saved_at)+". "+(m.workspace_id?place(m.workspace_id)+" ("+m.workspace_id+")":"Personal memory")+"."),
     note,el("ul",{className:"who"},...(m.events.length?m.events.map(e=>el("li",{},el("time",{},when(e.at)),el("span",{},el("b",{},e.agent)," "+(e.action==="saved"?"saved it":"received it")))):[el("li",{className:"small"},"No agent activity is recorded for this version.")])),acts);
 }
-const tabs=[["activity","tabActivity"],["memories","tabMemories"],["agents","tabAgents"]];
-function pick(name){view=name;$("filters").hidden=name==="agents";for(const [n,t] of tabs){const on=n===name;$(n).hidden=!on;$(t).setAttribute("aria-selected",on);$(t).tabIndex=on?0:-1;}}
+// The map. Dots are memories, labelled circles are agents, and every link is something AtMem recorded.
+const KINDS={saved:"Saved it",received:"Received it",corrected:"Corrected to",alike:"Similar meaning"};
+const DASH={saved:[],received:[2,4],corrected:[],alike:[7,5]};
+const sky={data:null,nodes:[],links:[],at:new Map(),x:0,y:0,k:1,near:null,off:new Set(),frame:0};
+function colours(){ // Canvas needs real colours, so let the browser work out light or dark.
+  const out={},probe=$("tip"),keep=probe.style.color;for(const n of ["ink","muted","line","edge","brand","bad","dot","card"]){probe.style.color="var(--"+n+")";out[n]=getComputedStyle(probe).color;}probe.style.color=keep;sky.c=out;}
+async function openMap(fresh){
+  if(!sky.data||fresh){try{sky.data=await call("/api/local/map");}catch(error){return problem(error.message);}}
+  arrange();
+}
+function arrange(){
+  const words=$("find").value.trim().toLowerCase(),agent=$("agent").value,space=$("workspace").value,where=new Map(sky.data.nodes.map(n=>[n.id,n.workspace]));
+  const mine=new Set(sky.data.links.filter(l=>l.from===agent).map(l=>l.to)),old=sky.at;sky.at=new Map();
+  const add=(id,more)=>{if(!sky.at.has(id)){const was=old.get(id),turn=sky.at.size*2.39996,far=16*Math.sqrt(sky.at.size+1);sky.at.set(id,{x:Math.cos(turn)*far,y:Math.sin(turn)*far,...(was?{x:was.x,y:was.y}:{}),id,vx:0,vy:0,links:[],...more});}return sky.at.get(id);};
+  for(const n of sky.data.nodes)if((!agent||mine.has(n.id))&&(!space||n.workspace===space))add(n.id,{...n,hit:!words||(n.text+" "+n.id).toLowerCase().includes(words)});
+  sky.links=[];
+  for(const l of sky.data.links){
+    const b=sky.at.get(l.to),person=l.kind==="saved"||l.kind==="received";if(!b||sky.off.has(l.kind)||person&&agent&&l.from!==agent)continue;
+    const a=person?add("agent "+l.from+" "+where.get(l.to),{agent:l.from,workspace:where.get(l.to),hit:!words}):sky.at.get(l.from);if(!a)continue;
+    const link={...l,a,b};sky.links.push(link);a.links.push(link);b.links.push(link);}
+  sky.nodes=[...sky.at.values()];sky.near=null;$("tip").hidden=true;
+  const count_=kind=>sky.data.links.filter(l=>l.kind===kind).length;
+  $("key").replaceChildren(...Object.entries(KINDS).filter(([k])=>count_(k)).map(([k,t])=>{
+    const box=el("input",{type:"checkbox",checked:!sky.off.has(k),onchange:()=>{box.checked?sky.off.delete(k):sky.off.add(k);arrange();$("key").querySelector("[value="+k+"]").focus();},value:k});
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),line=document.createElementNS("http://www.w3.org/2000/svg","path");svg.setAttribute("aria-hidden","true");
+    line.setAttribute("d",k==="corrected"?"M0 6H24M18 1l6 5-6 5":"M0 6H26");line.setAttribute("fill","none");line.setAttribute("stroke-width",k==="received"?1.5:2);line.setAttribute("stroke-dasharray",DASH[k].join(" "));line.style.stroke="var(--"+(k==="corrected"?"ink":k==="alike"?"dot":k==="saved"?"brand":"edge")+")";svg.append(line);
+    return el("label",{},box,svg,t);}));
+  const memories=sky.nodes.filter(n=>!n.agent);
+  $("mapNote").textContent=(memories.length?count(memories.length,"memory","memories")+". A hollow dot is an earlier version. A crossed dot is blocked. ":sky.data.nodes.length?"Nothing matches. ":"No memories yet. ")+
+    (sky.data.links.some(l=>l.kind==="alike")?"":"Similar memories are linked once search by meaning is on. ")+"Who saved and received is shown for the last "+count(data.days,"day")+"."+(sky.data.hidden?" The "+count(sky.data.hidden,"oldest memory is","oldest memories are")+" not drawn.":"");
+  settle();fit();
+}
+const size=n=>(n.agent?15:Math.min(9,5+Math.sqrt(n.links.length)))*Math.max(n.agent?.7:.4,Math.min(1,sky.k*1.1,n.agent?1:Math.sqrt(130/sky.nodes.length)));
+function settle(){ // Dots push each other away, links pull. Worked out before drawing, so nothing jumps about.
+  const all=sky.nodes,rounds=all.length>300?120:260,shape=$("sky").getBoundingClientRect(),pullX=shape.width>shape.height?.0055:.02;
+  for(let r=0;r<rounds;r++){
+    const heat=1-r/rounds;
+    for(let i=0;i<all.length;i++){const a=all[i];a.vx-=a.x*pullX;a.vy-=a.y*.012;
+      for(let j=i+1;j<all.length;j++){const b=all[j];let dx=a.x-b.x||.1,dy=a.y-b.y||.1,d=dx*dx+dy*dy;if(d>90000)continue;const push=(a.agent&&b.agent?9000:a.agent||b.agent?1500:900)/Math.max(d,60);d=Math.sqrt(d);dx*=push/d;dy*=push/d;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;}}
+    for(const l of sky.links){const dx=l.b.x-l.a.x,dy=l.b.y-l.a.y,d=Math.hypot(dx,dy)||1,want=l.kind==="corrected"?34:l.kind==="alike"?58:105,pull=(d-want)/d*(l.kind==="received"?.02:.06);l.a.vx+=dx*pull;l.a.vy+=dy*pull;l.b.vx-=dx*pull;l.b.vy-=dy*pull;}
+    for(const n of all){const go=Math.hypot(n.vx,n.vy)||1,max=Math.min(go,24*heat+1)/go;n.x+=n.vx*max;n.y+=n.vy*max;n.vx*=.55;n.vy*=.55;}
+  }
+}
+function fit(){
+  const box=$("sky").getBoundingClientRect();if(!sky.nodes.length||!box.width){sky.k=1;sky.x=box.width/2;sky.y=box.height/2;return paint();}
+  const xs=sky.nodes.map(n=>n.x),ys=sky.nodes.map(n=>n.y),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+  sky.k=Math.min(2,(box.width-110)/(r-l||1),(box.height-90)/(b-t||1));sky.x=box.width/2-(l+r)/2*sky.k;sky.y=box.height/2-(t+b)/2*sky.k;paint();
+}
+function paint(){cancelAnimationFrame(sky.frame);sky.frame=requestAnimationFrame(()=>{
+  const canvas=$("sky"),box=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1,g=canvas.getContext("2d");if(!box.width)return;colours();const c=sky.c;
+  canvas.width=box.width*dpr;canvas.height=box.height*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  const at=n=>[n.x*sky.k+sky.x,n.y*sky.k+sky.y],near=sky.near,close=near&&new Set([near,...near.links.flatMap(l=>[l.a,l.b])]),strong=n=>n.hit&&(!near||close.has(n));
+  for(const l of sky.links){const [x1,y1]=at(l.a),[x2,y2]=at(l.b),lit=near&&(l.a===near||l.b===near),person=l.a.agent;
+    g.globalAlpha=lit?1:near||!(l.a.hit||l.b.hit)?.07:l.kind==="corrected"?.9:l.kind==="alike"?.65:l.kind==="saved"?.4:.42;g.setLineDash(DASH[l.kind]);g.lineWidth=lit||l.kind==="corrected"?1.8:1.1;
+    g.strokeStyle=l.kind==="corrected"?c.ink:l.kind==="alike"?c.dot:l.kind==="saved"?c.brand:c.edge;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+    if(l.kind==="corrected"){const w=Math.atan2(y2-y1,x2-x1),e=size(l.b)+3,x=x2-Math.cos(w)*e,y=y2-Math.sin(w)*e;g.beginPath();for(const s of [-.5,.5]){g.moveTo(x,y);g.lineTo(x-Math.cos(w+s)*8,y-Math.sin(w+s)*8);}g.stroke();}}
+  g.setLineDash([]);
+  for(const n of sky.nodes){const [x,y]=at(n),r=size(n);g.globalAlpha=strong(n)?1:.18;g.beginPath();g.arc(x,y,r+2,0,7);g.fillStyle=c.card;g.fill();g.beginPath();g.arc(x,y,r,0,7);
+    const tone=n.agent?c.brand:n.state==="blocked"?c.bad:c.dot;g.lineWidth=2;g.strokeStyle=tone;if(n.state==="earlier"||n.state==="blocked")g.stroke();else{g.fillStyle=tone;g.fill();}
+    if(n.state==="blocked"){const q=r*.5;g.beginPath();g.moveTo(x-q,y-q);g.lineTo(x+q,y+q);g.moveTo(x+q,y-q);g.lineTo(x-q,y+q);g.stroke();}
+    if(n===near){g.beginPath();g.arc(x,y,r+5,0,7);g.strokeStyle=c.ink;g.lineWidth=1.5;g.stroke();}}
+  g.textAlign="center";g.textBaseline="middle";g.lineJoin="round";g.strokeStyle=c.card;g.lineWidth=4;
+  const write=(text,x,y)=>{g.strokeText(text,x,y);g.fillText(text,x,y);};
+  if(sky.k>1.15||sky.nodes.length<14||$("find").value.trim()){g.font='12.5px "DM Sans",system-ui,sans-serif';const taken=sky.nodes.flatMap(n=>{const [x,y]=at(n),r=size(n);return n.agent?[[x,y,r,r+8],[x,y+r+13,34,17]]:[[x,y,r,r+8]];});
+    for(const n of sky.nodes.filter(n=>!n.agent&&strong(n)).sort((a,b)=>b.links.length-a.links.length)){const [x,y]=at(n),text=(n.text||"").length>30?n.text.slice(0,28).trimEnd()+"…":n.text||"",w=g.measureText(text).width/2+6,yy=[y+size(n)+11,y-size(n)-10].find(yy=>!taken.some(t=>Math.abs(t[0]-x)<t[2]+w&&Math.abs(t[1]-yy)<t[3]));
+      if(yy===undefined)continue;taken.push([x,yy,w,17]);g.globalAlpha=1;g.fillStyle=c.muted;write(text,x,yy);}}
+  g.font='600 14px "DM Sans",system-ui,sans-serif';for(const n of sky.nodes)if(n.agent){const [x,y]=at(n);g.globalAlpha=near&&!close.has(n)?.35:1;g.fillStyle=c.ink;write(n.agent,x,y+size(n)+13);}
+  g.globalAlpha=1;
+});}
+function point(n,show=true){
+  sky.near=n;$("sky").classList.toggle("on",!!n&&!n.agent);const tip=$("tip");tip.hidden=!n;
+  if(n){const did=kind=>n.links.filter(l=>l.kind===kind),names=kind=>[...new Set(did(kind).map(l=>l.a.agent))].join(", ");
+    tip.replaceChildren(...(n.agent?[el("b",{},n.agent),el("div",{className:"small"},"Saved "+did("saved").length+", received "+did("received").length+(data.workspaces.length>1?". "+place(n.workspace):""))]:
+      [(n.text||"").length>180?n.text.slice(0,180)+"…":n.text||"(no text)",el("div",{className:"small"},[n.state==="blocked"?"Blocked":n.state==="earlier"?"Earlier version":"",names("saved")&&"Saved by "+names("saved"),names("received")&&"Received by "+names("received"),did("alike").length&&"Similar to "+did("alike").length].filter(Boolean).join(". "))]));
+    const box=$("sky").getBoundingClientRect(),home=$("map").getBoundingClientRect(),x=n.x*sky.k+sky.x+box.left-home.left,y=n.y*sky.k+sky.y+box.top-home.top;
+    tip.style.left=Math.max(0,Math.min(x+16,home.width-tip.offsetWidth-4))+"px";tip.style.top=(y+tip.offsetHeight+22>box.bottom-home.top?y-tip.offsetHeight-14:y+16)+"px";}
+  paint();
+}
+function zoom(by,x,y){const box=$("sky").getBoundingClientRect();x??=box.width/2;y??=box.height/2;const k=Math.max(.15,Math.min(5,sky.k*by));sky.x=x-(x-sky.x)*k/sky.k;sky.y=y-(y-sky.y)*k/sky.k;sky.k=k;point(null);}
+{const canvas=$("sky"),down=new Map();let moved=0,held=null,gap=0;
+  const spot=e=>{const b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];};
+  const find=([x,y])=>{let best=null,far=Infinity;for(const n of sky.nodes){const d=Math.hypot(n.x*sky.k+sky.x-x,n.y*sky.k+sky.y-y);if(d<Math.max(14,size(n)+6)&&d<far){best=n;far=d;}}return best;};
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);down.set(e.pointerId,spot(e));moved=0;gap=0;held=down.size===1?find(spot(e)):null;};
+  canvas.onpointermove=e=>{const now=spot(e),was=down.get(e.pointerId);if(!was){const n=find(now);if(n!==sky.near)point(n);return;}
+    down.set(e.pointerId,now);if(down.size===2){const [a,b]=[...down.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(d/gap,(a[0]+b[0])/2,(a[1]+b[1])/2);gap=d;moved=99;return;}
+    const dx=now[0]-was[0],dy=now[1]-was[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved<4)return;canvas.classList.add("drag");
+    if(held){held.x+=dx/sky.k;held.y+=dy/sky.k;}else{sky.x+=dx;sky.y+=dy;}point(held);};
+  canvas.onpointerup=canvas.onpointercancel=e=>{down.delete(e.pointerId);canvas.classList.remove("drag");if(e.type==="pointerup"&&moved<4){const n=find(spot(e));point(n);if(n&&!n.agent)open_(n.id);}held=null;};
+  canvas.onpointerleave=()=>{if(!down.size)point(null);};
+  canvas.addEventListener("wheel",e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),...spot(e));},{passive:false});
+  canvas.onkeydown=e=>{const list=sky.nodes.filter(n=>n.hit),i=list.indexOf(sky.near),step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+    if(step&&list.length){e.preventDefault();const n=list[(i<0?(step>0?0:list.length-1):i+step+list.length)%list.length],b=canvas.getBoundingClientRect(),x=n.x*sky.k+sky.x,y=n.y*sky.k+sky.y;if(x<20||y<20||x>b.width-20||y>b.height-20){sky.x+=b.width/2-x;sky.y+=b.height/2-y;}point(n);}
+    else if(e.key==="Enter"&&sky.near&&!sky.near.agent)open_(sky.near.id);else if(e.key==="Escape")point(null);else if(e.key==="+"||e.key==="=")zoom(1.3);else if(e.key==="-")zoom(1/1.3);else if(e.key==="0")fit();};
+  canvas.onblur=()=>point(null);$("closer").onclick=()=>zoom(1.3);$("further").onclick=()=>zoom(1/1.3);$("fit").onclick=()=>{point(null);fit();};
+  addEventListener("resize",()=>{if(view==="map")fit();});matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);document.fonts?.ready.then(()=>{if(view==="map")paint();});}
+const tabs=[["activity","tabActivity"],["memories","tabMemories"],["map","tabMap"],["agents","tabAgents"]];
+function pick(name){view=name;$("filters").hidden=name==="agents";for(const [n,t] of tabs){const on=n===name;$(n).hidden=!on;$(t).setAttribute("aria-selected",on);$(t).tabIndex=on?0:-1;}if(name==="map")openMap();}
 for(const [n,t] of tabs)$(t).onclick=()=>pick(n);
 document.querySelector(".tabs").onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const at=tabs.findIndex(t=>t[0]===view),to=tabs[(at+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length];pick(to[0]);$(to[1]).focus();}};
-$("find").oninput=$("agent").onchange=$("workspace").onchange=list;$("refresh").onclick=load;load();
+$("find").oninput=$("agent").onchange=$("workspace").onchange=()=>{list();if(view==="map")arrange();};$("refresh").onclick=load;load();
 </script>
 </body>
 </html>
