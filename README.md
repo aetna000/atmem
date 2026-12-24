@@ -79,7 +79,7 @@ what, and takes a bad memory back.
 
 | | What it does | Measured |
 |---|---|---|
-| **1. Better recall** | Gives agents the memories they need to act, not just to answer. Learned semantic search is built in: no API key, nothing leaves your computer. | Out of the box: the right past session ranked first **90.5%** of the time on 470 [LongMemEval](benchmarks/recall_parity/results/longmemeval-v1s-470.md) questions; Mem0 86.7% with the same embedding model. With AtMem's benchmark setup: **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600); Mem0 70.7% (424/600), same reader model. |
+| **1. Better recall** | Gives agents the memories they need to act, not just to answer. Learned semantic search is built in: no API key, nothing leaves your computer. | Out of the box: the right past session ranked first **90.5%** of the time on 470 [LongMemEval](benchmarks/recall_parity/results/longmemeval-v1s-470.md) questions; Mem0 86.7% with the same embedding model. From past chats, agents with AtMem finished [**108 of 120** held-out DolphinBench tasks](benchmarks/dolphinbench/results/past-chats-240.md); hatchery.build's log search finished 98 with the same model. With AtMem's routed retrieval setup: **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600); Mem0 70.7% (424/600), same reader model. |
 | **2. Stops poisoned memory** | One command finds a bad memory, every agent that was shown it and every later note that repeats it, and holds them all out of retrieval. A write freeze stops agents writing it back. | **144/144** poisoning incidents fully contained on [AtMem Bench](https://huggingface.co/datasets/atmem/atmem-bench-incident). Mem0, Supermemory and a basic store: 67–72 of 144. |
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
 | **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions by words and by meaning, or write their own read-only SQL over them. You choose which projects each workspace can see. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
@@ -114,6 +114,15 @@ Windows and Linux.
 | AtMem 2.8.0 default | 82.2% | 82.8% | 0.873 | 93.3% |
 
 Mem0's own default needs an OpenAI API key; AtMem's needs none. [Method, per-question results and commands](benchmarks/recall_parity/results/longmemeval-v1s-470.md).
+
+**Tasks from past chats.** The agent finds what matters in months of past messages, then acts on it. Same model for both, GPT-5.6 Luna.
+
+| DolphinBench | AtMem 2.9.3 | hatchery.build |
+|---|---:|---:|
+| **120 held-out questions** | **108 (90.0%)** | 98 (81.7%) |
+| 120 practice questions | **106 (88.3%)** | 96 (80.0%) |
+
+Held-out questions were set aside while 2.9.3 was built. [Method and the result of every question](benchmarks/dolphinbench/results/past-chats-240.md).
 
 **Task success.** On [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101), AtMem's routed retrieval profile with standing facts scored 479/600 (79.8%) and Mem0 424/600 (70.7%) with the same reader model.
 
