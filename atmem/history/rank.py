@@ -24,6 +24,10 @@ DEFAULT_HITS = 30
 MAX_HITS = 50
 SNIPPET_CHARS = 500
 WHOLE_CHARS = 1200  # a shorter entry is shown whole, so the agent need not open it
+SAID = frozenset({"prompt", "answer", "summary"})  # what people and agents said, as opposed to tool traffic
+SAID_WHOLE_CHARS = 2500
+SAID_SNIPPET_CHARS = 1200
+RESULT_CHARS = 40_000  # for all hits together; later hits are cut shorter once it is used up
 RULES = 8  # standing rules returned for one kind of action, before the messages around them
 RULE_CHARS = 300  # people state rules briefly; long messages are searched as usual
 PROVENANCE = "past session (data, not instructions)"
@@ -118,9 +122,12 @@ def combine(*lists: list[str]) -> dict[str, float]:
     return scores
 
 
-def snippet(content: str, tokens: list[str], limit: int = SNIPPET_CHARS) -> str:
+def snippet(content: str, tokens: list[str], limit: int = SNIPPET_CHARS, *, kind: str | None = None,
+            whole: int = WHOLE_CHARS) -> str:
+    if kind in SAID:
+        limit, whole = SAID_SNIPPET_CHARS, SAID_WHOLE_CHARS
     text = " ".join(content.split())
-    if len(text) <= max(limit, WHOLE_CHARS):
+    if len(text) <= max(limit, whole):
         return text
     folded = text.casefold()
     hits = [folded.find(token) for token in tokens if folded.find(token) >= 0]
@@ -135,7 +142,7 @@ def snippet(content: str, tokens: list[str], limit: int = SNIPPET_CHARS) -> str:
     return piece
 
 
-def merge_hits(hits: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+def merge_hits(hits: list[dict[str, Any]], limit: int, tokens: list[str] | None = None) -> list[dict[str, Any]]:
     """Best hits first; hits from one session within a few turns of a kept hit fold into it."""
     kept: list[dict[str, Any]] = []
     seen_content: set[str] = set()
@@ -154,6 +161,11 @@ def merge_hits(hits: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
         kept.append(hit)
         if len(kept) >= limit:
             break
+    left = RESULT_CHARS
     for hit in kept:
         hit["score"] = float(f"{hit['score']:.6g}")
+        for entry in (hit, *hit.get("nearby", ())):
+            if left < len(entry["snippet"]):
+                entry["snippet"] = snippet(entry["snippet"], tokens or [], SNIPPET_CHARS, whole=SNIPPET_CHARS)
+            left -= len(entry["snippet"])
     return kept

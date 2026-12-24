@@ -143,8 +143,8 @@ Search looks for your words and for text with a similar meaning, so "vehicle"
 also finds "van". `found_by` on each hit says which of the two found it. Results
 are ranked by how well they match, what kind of turn it is (your own prompts
 first, then answers, summaries, tool calls and tool output), how recent it is,
-and whether it is from the project you are working in. An entry of up to 1,200
-characters comes back whole. Hits a
+and whether it is from the project you are working in. A prompt or answer of up
+to 2,500 characters comes back whole; a longer one is cut around your words. Hits a
 few turns apart in the same session are folded into one, and up to two of the
 folded entries are shown with it under `nearby`, so a question brings its answer.
 A search returns 30 hits unless the agent asks for another number, up to 50. Every hit is labelled

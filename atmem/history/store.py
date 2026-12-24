@@ -498,14 +498,14 @@ class HistoryStore:
                 "ts": row["ts"],
                 "project": row["project_key"],
                 "title": row["title"],
-                "snippet": rank.snippet(row["content"], tokens),
+                "snippet": rank.snippet(row["content"], tokens, kind=row["kind"]),
                 "content_sha256": row["content_sha256"],
                 "provenance": rank.PROVENANCE,
                 "found_by": [name for name, found in (("words", row["bm"] is not None), ("meaning", row["turn_id"] in close))
                              if found],
                 "score": scores[row["turn_id"]],
             })
-        return rank.merge_hits(prepared, limit)
+        return rank.merge_hits(prepared, limit, tokens)
 
     def standing_rules(self, doing: str, *, hosts: list[str], projects: list[str] | None = None,
                        project: str | None = None, exclude_projects: Iterable[str] = (),

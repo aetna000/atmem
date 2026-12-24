@@ -45,3 +45,14 @@ def test_a_held_rule_is_not_returned(service):
 def test_rules_keep_to_the_projects_of_a_workspace(service):
     service.config.limit_to = ["/nowhere"]
     assert "standing_rules" not in service.search("summary", doing="write a summary")
+
+
+def test_long_messages_keep_the_part_that_answers_and_the_result_stays_bounded(service):
+    from atmem.history import rank
+
+    for n in range(40):
+        service.append(f"long-{n}", [{"content": f"Handover {n}. " + "The release calendar moved again. " * 60 + f"Owner {n} is Wes."}], host="desk")
+    hits = service.search("handover release calendar owner", limit=50)["results"]
+    assert "Owner" in hits[0]["snippet"] and "is Wes." in hits[0]["snippet"]
+    total = sum(len(hit["snippet"]) for hit in hits)
+    assert len(hits) >= 40 and total < rank.RESULT_CHARS + 50 * rank.SNIPPET_CHARS
