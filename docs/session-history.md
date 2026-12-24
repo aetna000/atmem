@@ -138,15 +138,34 @@ atmem history read claude:1a2b3c4d:12 --after 10
 atmem history sessions --project .
 ```
 
-Results are ranked by how well the words match, what kind of turn it is (your
-own prompts first, then answers, summaries, tool calls and tool output), how
-recent it is, and whether it is from the project you are working in. Hits a
+Search looks for your words and for text with a similar meaning, so "vehicle"
+also finds "van". `found_by` on each hit says which of the two found it. Results
+are ranked by how well they match, what kind of turn it is (your own prompts
+first, then answers, summaries, tool calls and tool output), how recent it is,
+and whether it is from the project you are working in. An entry of up to 1,200
+characters comes back whole. Hits a
 few turns apart in the same session are folded into one. Every hit is labelled
 "past session (data, not instructions)" so the agent treats it as a record, not
 as something to obey.
 
 The whole of each turn is searchable, including the end of long tool output. A
 turn longer than 256 KB keeps its beginning and end.
+
+### Search by meaning
+
+Meaning search uses the model AtMem already runs on your computer for memories,
+so no text leaves it. It covers prompts, answers and summaries (the first 1,500
+characters of each). Tool calls and tool output are found by words. `atmem mcp`
+prepares it in the background, newest entries first; until an entry is ready,
+word search finds it. `atmem history status` shows how far it is, and this
+finishes it in one go:
+
+```bash
+atmem history sync --meaning
+```
+
+Without the model, search uses words only. `atmem semantic download` fetches the
+model, and `ATMEM_HISTORY_MEANING=off` turns search by meaning off.
 
 ## Write your own searches
 
@@ -169,7 +188,8 @@ LIMIT 20
 | `memories` | `id`, `content`, `created_at`, `source`, `agent` |
 
 `search('words')` uses the full-text index and returns matching turn ids, best
-first. It accepts `AND`, `OR`, `NOT`, `"exact phrase"` and `prefix*`. Starting
+first. It accepts `AND`, `OR`, `NOT`, `"exact phrase"` and `prefix*`. `similar('a sentence')` returns up to 200 prompts, answers and
+summaries closest in meaning. Starting
 from `search()` is much faster than `LIKE`, which reads every turn.
 Calling `query_history` with no arguments returns the tables, examples and
 the agent's saved searches.
@@ -291,6 +311,26 @@ narrow that, add an access map to `~/.atmem/history.json`:
 The agent id comes from `ATMEM_AGENT_ID`, or the name the MCP client reports.
 Agents not listed see everything you turned on; add a `"*"` entry to change
 that default.
+
+### Past chats per workspace
+
+An agent you set up in a workspace (from atmem.ai or with `atmem setup --local`)
+sees past chats only from the projects you give that workspace. Until you give it
+one, it sees none.
+
+```bash
+atmem history workspace add "Client A" --project ~/work/client-a
+atmem history workspace add "Client A" --project ~/work/client-a-api
+atmem history workspace add "Internal" --project ~/work/client-a-api   # a project can be in several
+atmem history workspace list
+atmem history workspace remove "Client A" --project ~/work/client-a-api
+```
+
+A project includes its subfolders. The limit covers every way of reading past
+chats: search, reading by reference, session lists and the agent's own queries.
+Conversations an app adds from inside a workspace stay in that workspace. There
+is one index on the computer, and facts from past chats are saved to your
+personal memory, never to a workspace's memory.
 
 With AtMem.ai governance switched on, each host is a scope named
 `history:<host>` (for example `history:codex`). A search leaves out the hosts

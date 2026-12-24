@@ -461,7 +461,19 @@ class HistoryStore:
                 hits[row["turn_id"]] = dict(row)
             if len(hits) >= pool:
                 break
+        # Word matches and turns close in meaning are two ranked lists; a turn high on either comes first.
         now = datetime.now(timezone.utc)
+        words = sorted(hits, key=lambda tid: rank.score(hits[tid]["bm"], hits[tid]["kind"], hits[tid]["ts"],
+                                                        hits[tid]["project_key"], boost_project, now), reverse=True)
+        from . import meaning
+
+        close = dict(meaning.closest(self, query, " AND ".join(where), params))
+        for tid in close:
+            if tid not in hits:
+                hits[tid] = {**self.turn(tid), "bm": None}
+        near = sorted(close, key=lambda tid: close[tid] * rank.near_weight(
+            hits[tid]["kind"], hits[tid]["ts"], hits[tid]["project_key"], boost_project, now), reverse=True)
+        scores = rank.combine(words, near)
         prepared = []
         for row in hits.values():
             prepared.append({
@@ -480,7 +492,9 @@ class HistoryStore:
                 "snippet": rank.snippet(row["content"], tokens),
                 "content_sha256": row["content_sha256"],
                 "provenance": rank.PROVENANCE,
-                "score": rank.score(row["bm"], row["kind"], row["ts"], row["project_key"], boost_project, now),
+                "found_by": [name for name, found in (("words", row["bm"] is not None), ("meaning", row["turn_id"] in close))
+                             if found],
+                "score": scores[row["turn_id"]],
             })
         return rank.merge_hits(prepared, limit)
 
@@ -564,6 +578,10 @@ class HistoryStore:
             return {"sessions": len(pks), "turns": turns}
 
     # ----------------------------------------------------------------- status
+    def has_app_sessions(self) -> bool:
+        """Whether an app added its own conversations, which need no session files."""
+        return bool(self.db.execute("SELECT EXISTS (SELECT 1 FROM history_sessions WHERE origin='api')").fetchone()[0])
+
     def status(self) -> dict[str, Any]:
         hosts: dict[str, Any] = {}
         for row in self.db.execute(
@@ -579,5 +597,7 @@ class HistoryStore:
                 unknown[key] = unknown.get(key, 0) + int(value)
         held = self.db.execute("SELECT COUNT(DISTINCT turn_id) FROM history_holds").fetchone()[0]
         facts = self.db.execute("SELECT COUNT(*) FROM history_facts").fetchone()[0]
-        return {"hosts": hosts, "held_turns": held, "linked_facts": facts, "unknown_record_types": unknown,
+        from . import meaning
+
+        return {"hosts": hosts, "meaning": meaning.progress(self), "held_turns": held, "linked_facts": facts, "unknown_record_types": unknown,
                 "path": str(self.path)}

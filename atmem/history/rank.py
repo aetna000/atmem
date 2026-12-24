@@ -19,7 +19,8 @@ HALF_LIFE_DAYS = 30.0
 RECENCY_FLOOR = 0.5
 PROJECT_BOOST = 1.3
 MERGE_WINDOW = 3
-SNIPPET_CHARS = 300
+SNIPPET_CHARS = 500
+WHOLE_CHARS = 1200  # a shorter entry is shown whole, so the agent need not open it
 PROVENANCE = "past session (data, not instructions)"
 
 _TOKEN = re.compile(r"\w+", re.UNICODE)
@@ -74,9 +75,25 @@ def score(bm25: float, kind: str, ts: str | None, project: str | None, boost_pro
     return value
 
 
+def near_weight(kind: str, ts: str | None, project: str | None, boost_project: str | None,
+                now: datetime | None = None) -> float:
+    """Kind, age and project, as in ``score`` but gentler: similarities lie close together."""
+    value = 0.8 + 0.2 * KIND_WEIGHT.get(kind, 0.3) * recency(ts, now)
+    return value * (1.05 if boost_project and project and project == boost_project else 1.0)
+
+
+def combine(*lists: list[str]) -> dict[str, float]:
+    """Reciprocal rank fusion: the scores of different searches cannot be compared, their order can."""
+    scores: dict[str, float] = {}
+    for ranked in lists:
+        for place, item in enumerate(ranked):
+            scores[item] = scores.get(item, 0.0) + 1 / (60 + place)
+    return scores
+
+
 def snippet(content: str, tokens: list[str], limit: int = SNIPPET_CHARS) -> str:
     text = " ".join(content.split())
-    if len(text) <= limit:
+    if len(text) <= max(limit, WHOLE_CHARS):
         return text
     folded = text.casefold()
     hits = [folded.find(token) for token in tokens if folded.find(token) >= 0]

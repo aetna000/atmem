@@ -402,6 +402,16 @@ class Indexer:
             self.store.db.execute("INSERT OR IGNORE INTO history_fact_scan VALUES(?,?)", (row["turn_id"], now_iso()))
         return stored
 
+    def catch_up_facts(self) -> int:
+        """Prompts of the last 30 days that an indexer without fact extraction put in the index."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=BACKFILL_FACT_DAYS)).isoformat()
+        return self._extract_facts([dict(row) for row in self.store.db.execute(
+            """SELECT t.*, s.host AS _host, s.native_id AS _native_session FROM history_turns t
+               JOIN history_sessions s ON s.session_pk=t.session_pk
+               WHERE t.ts>=? AND t.kind='prompt' AND t.role='user'
+               AND NOT EXISTS (SELECT 1 FROM history_fact_scan f WHERE f.turn_id=t.turn_id)
+               AND NOT EXISTS (SELECT 1 FROM history_holds h WHERE h.turn_id=t.turn_id) LIMIT 200""", (cutoff,))])
+
     def _extract_one(self, memory: Any, row: dict[str, Any]) -> int:
         text = row["content"].strip()
         if not text or len(text) > MAX_FACT_PROMPT or "[redacted:" in text:
@@ -454,7 +464,8 @@ class BackgroundIndexer:
     def _run(self) -> None:
         from atmem.locking import ProcessFileLock
 
-        guard = ProcessFileLock(lock_path(self.home), exclusive=True, blocking=False)
+        index_home = HistoryConfig.for_agent(self.home).path.parent
+        guard = ProcessFileLock(lock_path(index_home), exclusive=True, blocking=False)
         while not self.stop_event.is_set():
             try:
                 guard.acquire()
@@ -468,7 +479,7 @@ class BackgroundIndexer:
                 return
         store = memory = None
         try:
-            store = HistoryStore.open_default(self.home)
+            store = HistoryStore.open_default(index_home)
 
             def open_memory() -> Any:
                 nonlocal memory
@@ -479,17 +490,24 @@ class BackgroundIndexer:
 
             while not self.stop_event.is_set():
                 try:
-                    config = HistoryConfig.load(self.home)
-                    if not config.consented_hosts():
+                    config = HistoryConfig.for_agent(self.home)
+                    if not config.consented_hosts() and not store.has_app_sessions():
                         break
-                    indexer = Indexer(store, config, memory=memory, memory_factory=open_memory, home=self.home)
+                    indexer = Indexer(store, config, memory=memory, memory_factory=open_memory, home=index_home)
                     indexer.sync(lock=False)
+                    indexer.catch_up_facts()
                     memory = indexer._memory
                     if self.activity is not None:
                         for at in range(0, len(indexer.saved_records), 50):
                             self.activity.tool_used("history_facts", {
                                 "records": [{"id": record} for record in indexer.saved_records[at:at + 50]]})
                     self.passes += 1
+                    # Vectors take the computer's time, so they get about half of it and only when a pass is done.
+                    from . import meaning
+
+                    model = meaning.embedder()
+                    if model is not None:
+                        meaning.index(store, model, self.interval)
                 except Exception as error:  # noqa: BLE001 - keep serving MCP even if a pass fails
                     log.warning("History indexing pass failed (%s: %s)", type(error).__name__, error)
                 if self.stop_event.wait(self.interval):
@@ -511,10 +529,10 @@ def start_background(*, db_path: str | Path | None = None, home: str | Path | No
     if os.environ.get("ATMEM_HISTORY", "").lower() in {"0", "off", "no"}:
         return None
     try:
-        config = HistoryConfig.load(home)
+        config = HistoryConfig.for_agent(home)
     except ValueError as error:
         log.warning("History settings unreadable; indexing is off (%s)", error)
         return None
-    if not config.consented_hosts():
+    if not config.consented_hosts() and not (history_dir(config.path.parent) / "history.db").exists():
         return None
     return BackgroundIndexer(home=home, db_path=db_path, activity=activity).start()

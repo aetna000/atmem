@@ -250,8 +250,9 @@ class MCPServer:
         )
         if {"search_history", "read_history"} <= listed:
             text += (
-                " For questions about earlier coding sessions, call search_history, "
-                "then read_history to open a result."
+                " Past conversations are searchable too: when memory has no answer, call search_history. "
+                "Before you send, book, buy or write something for the user, look up the people, details and "
+                "preferences it depends on, and check whether a later message changed them."
             )
             if "query_history" in listed:
                 text += (

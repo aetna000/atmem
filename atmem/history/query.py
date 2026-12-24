@@ -16,6 +16,7 @@ import sqlite3
 import time
 from typing import Any, Iterable
 
+from . import meaning
 from .store import HistoryStore, _connect, now_iso
 
 MAX_SQL = 16_000
@@ -30,7 +31,7 @@ FUNCTIONS = frozenset("""
 abs avg coalesce count cume_dist date datetime dense_rank first_value glob group_concat hex ifnull iif instr
 json json_array json_array_length json_extract json_group_array json_group_object json_object json_type
 json_valid julianday lag last_value lead length like likelihood likely lower ltrim max min nth_value ntile nullif
-percent_rank rank replace round row_number rtrim search sign strftime string_agg substr substring sum time
+percent_rank rank replace round row_number rtrim search sign similar strftime string_agg substr substring sum time
 total trim typeof unicode unixepoch unlikely upper entry_text -> ->>
 """.split())
 SAVED_NAME = re.compile(r"[a-z][a-z0-9_-]{0,63}")
@@ -46,6 +47,8 @@ GUIDE = {
     "kinds": ["prompt", "answer", "tool_call", "tool_result", "summary", "compaction", "context"],
     "search": "search('words') gives the ids of matching turns, best first, as a JSON list. FTS5 syntax works: "
               "\"exact phrase\", AND, OR, NOT, pre*",
+    "similar": "similar('a sentence') gives the ids of up to 200 prompts, answers and summaries closest in meaning, "
+               "closest first, as a JSON list. Use it when the words may differ",
     "examples": [
         "SELECT t.id, t.ref, t.ts, substr(t.content,1,400) AS text FROM json_each(search('deploy AND timeout')) s "
         "JOIN turns t ON t.id=s.value ORDER BY s.key LIMIT 20",
@@ -200,6 +203,8 @@ def run(store: HistoryStore, access: Access, sql: str, params: Any = None, *, li
         db.execute("PRAGMA temp_store=MEMORY")
         db.create_function("entry_text", 2, entry_text)
         db.create_function("search", 1, lambda words: matching(store, access, words))
+        db.create_function("similar", 1, lambda text: json.dumps(
+            [tid for tid, _ in meaning.closest(store, text, access.turns)]))
         _create_views(db, access)
         if re.search(r"\bmemories\b", sql, re.IGNORECASE):
             if memories is None:
@@ -241,7 +246,13 @@ def run(store: HistoryStore, access: Access, sql: str, params: Any = None, *, li
     named = [dict(zip(columns, row)) for row in rows]
     shown = {value for row in rows for value in row if isinstance(value, str) and value.startswith(("ht_", "rec_"))}
     # Rows that name their entry are recorded exactly. For the rest, every entry whose text was read counts.
-    unnamed = [row for row in rows if not any(isinstance(v, str) and v.startswith(("ht_", "rec_", "hs_")) for v in row)]
+    names = {v for row in rows for v in row if isinstance(v, str) and v.startswith("ht_")}
+    if len(traced) > MAX_TRACED:  # tracing stopped there, so ask the index whether the rest are real entries
+        real = {v[0] for v in store.db.execute(
+            "SELECT turn_id FROM history_turns WHERE turn_id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(names)),))}
+    else:
+        real = names & traced
+    unnamed = [row for row in rows if not any(isinstance(v, str) and v in real for v in row)]
     possible: set[str] = set()
     if unnamed and traced and _holds_text(store, unnamed):
         if len(traced) > MAX_TRACED:
