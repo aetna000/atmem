@@ -50,9 +50,6 @@ class HistoryConfig:
     access: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     subject: str = "default"
     extract_facts: bool = True
-    workspaces: dict[str, dict[str, list[str]]] = field(default_factory=dict)
-    limit_to: list[str] | None = None  # the projects of the workspace this agent belongs to; never saved
-    workspace_project: str | None = None  # where conversations added by this workspace's agents are filed
 
     # ------------------------------------------------------------ persistence
     @classmethod
@@ -82,41 +79,15 @@ class HistoryConfig:
              for agent, rule in access.items() if isinstance(rule, dict)},
             str(raw.get("subject") or "default"),
             bool(raw.get("extract_facts", True)),
-            {str(key): {"projects": [str(p) for p in (rule or {}).get("projects") or []]}
-             for key, rule in (raw.get("workspaces") if isinstance(raw.get("workspaces"), dict) else {}).items()
-             if isinstance(rule, dict)},
         )
-
-    @classmethod
-    def for_agent(cls, home: str | Path | None = None) -> "HistoryConfig":
-        """Settings for the agent of this AtMem Home.
-
-        An agent set up in a workspace shares the computer's one history index, and sees only the
-        projects its workspace was given. A workspace that was given none sees no past chats.
-        """
-        from atmem.governance.host_files import linked_workspace
-        from atmem.show import main_home
-
-        own = home_root(home)
-        workspace = linked_workspace(str(own))
-        if workspace is None or config_path(own).exists():
-            return cls.load(own)
-        config = cls.load(main_home(own))
-        config.workspace_project = f"/atmem-workspace/{workspace}"
-        given = (config.workspaces.get(workspace) or {}).get("projects") or []
-        config.limit_to = [config.workspace_project, *(pattern for path in given for pattern in (path, path + "/*"))]
-        config.extract_facts = False  # past chats of other projects never become memories of this workspace
-        return config
 
     def document(self) -> dict[str, Any]:
         return {"format": FORMAT, "hosts": self.hosts, "exclude_projects": self.exclude_projects,
                 "exclude_sessions": self.exclude_sessions, "exclude_paths": self.exclude_paths,
                 "index_context": self.index_context, "access": self.access, "subject": self.subject,
-                "extract_facts": self.extract_facts, "workspaces": self.workspaces}
+                "extract_facts": self.extract_facts}
 
     def save(self) -> None:
-        if self.limit_to is not None:
-            raise PermissionError("session history is set up for the whole computer, not from inside one workspace")
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         data = (json.dumps(self.document(), indent=2, sort_keys=True) + "\n").encode()
         descriptor, temporary = _private_paths.mkstemp(prefix=".history-", dir=self.path.parent)
@@ -177,13 +148,8 @@ class HistoryConfig:
         if rule is None:
             rule = self.access.get("*")
         if rule is None:
-            return list(hosts), self.limit_to
+            return list(hosts), None
         permitted = set(rule.get("hosts") or [])
         selected = [host for host in hosts if "*" in permitted or host in permitted]
         projects = rule.get("projects") or []
-        chosen = None if not projects or "*" in projects else list(projects)
-        if self.limit_to is None or chosen is None:
-            return selected, self.limit_to if chosen is None else chosen
-        # Both limits hold: keep the narrower of two patterns, and nothing where they do not meet.
-        return selected, sorted({a if fnmatch(a, b) else b for a in chosen for b in self.limit_to
-                                 if fnmatch(a, b) or fnmatch(b, a)})
+        return selected, (None if not projects or "*" in projects else list(projects))

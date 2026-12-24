@@ -32,7 +32,7 @@ without ACL support, access is refused. AtMem uses the documented
 Use Mem0 OSS locally:
 
 ```bash
-python -m pip install 'atmem[mem0]==2.9.3'
+python -m pip install 'atmem[mem0]==2.9.2'
 atmem provider init mem0-local --kind mem0 --mode oss --port 8788
 atmem provider start mem0-local
 atmem provider doctor mem0-local
@@ -61,7 +61,7 @@ zero-argument Python factory and pass `--factory package.module:build_client`.
 ## LangGraph
 
 ```bash
-python -m pip install 'atmem[langgraph-provider]==2.9.3'
+python -m pip install 'atmem[langgraph-provider]==2.9.2'
 atmem provider init graph-context --kind langgraph \
   --factory myapp.memory_graph:build_graph --port 8789
 atmem provider start graph-context
@@ -88,7 +88,7 @@ produces no signed authorization, so no context is injected.
 ## Pydantic AI
 
 ```bash
-python -m pip install 'atmem[pydantic-provider]==2.9.3'
+python -m pip install 'atmem[pydantic-provider]==2.9.2'
 atmem provider init ai-context --kind pydantic-ai \
   --factory myapp.memory_agent:build_agent --egress local --port 8790
 atmem provider start ai-context

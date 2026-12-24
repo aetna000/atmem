@@ -80,15 +80,6 @@ CREATE TRIGGER IF NOT EXISTS history_turns_au AFTER UPDATE OF index_text, tool_n
   VALUES ('delete', old.rowid, old.index_text, coalesce(old.tool_name, ''));
   INSERT INTO history_fts(rowid, index_text, tool_name) VALUES (new.rowid, new.index_text, coalesce(new.tool_name, ''));
 END;
-CREATE TABLE IF NOT EXISTS history_vectors(
-  turn_id TEXT PRIMARY KEY,
-  epoch TEXT NOT NULL,
-  content_sha256 TEXT NOT NULL,
-  vector BLOB NOT NULL
-);
-CREATE TRIGGER IF NOT EXISTS history_vectors_ad AFTER DELETE ON history_turns BEGIN
-  DELETE FROM history_vectors WHERE turn_id=old.turn_id;
-END;
 CREATE TABLE IF NOT EXISTS history_holds(
   turn_id TEXT NOT NULL,
   incident TEXT NOT NULL,
@@ -113,13 +104,5 @@ CREATE TABLE IF NOT EXISTS history_idempotency(
   content_sha256 TEXT NOT NULL,
   turn_id TEXT NOT NULL,
   PRIMARY KEY(session_pk, key)
-);
-CREATE TABLE IF NOT EXISTS history_saved(
-  agent TEXT NOT NULL,
-  name TEXT NOT NULL,
-  sql TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  PRIMARY KEY(agent, name)
 );
 """

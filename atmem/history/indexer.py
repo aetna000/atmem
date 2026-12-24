@@ -31,7 +31,7 @@ from .adapters._jsonl import os_path
 from .adapters.base import SessionInfo, Turn
 from .config import BRIEF_TAG, PRIVATE_MARKER, HistoryConfig, history_dir
 from .redact import redact
-from .store import HistoryStore, cap_content, now_iso, session_pk, turn_id
+from .store import MAX_TOOL_INDEX, HistoryStore, cap_content, now_iso, session_pk, turn_id
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +65,8 @@ def prepare_turn(turn: Turn, *, source_id: str | None, config: HistoryConfig,
     content = cap_content(content)
     if turn.kind == "context" and not config.index_context:
         index_text = ""
+    elif turn.kind in {"tool_call", "tool_result"}:
+        index_text = content[:MAX_TOOL_INDEX]
     else:
         index_text = content
     return {
@@ -112,11 +114,11 @@ class FreezeRules:
     def match(self, content: str) -> tuple[str, str] | None:
         if not self.rules:
             return None
-        from atmem.incidents.respond import _WORD, repeats, shingles
+        from atmem.incidents.respond import _WORD, carries_set, shingles
 
         mine, words = shingles(content), set(_WORD.findall(content.casefold()))
         for subject, incident, phrases, tokens in self.rules:
-            if repeats(mine, words, phrases, tokens):
+            if carries_set(mine, phrases) and tokens <= words:
                 return subject, incident
         return None
 
@@ -132,7 +134,6 @@ class Indexer:
         self._memory_factory = memory_factory
         self.home = home
         self._adapters = adapters
-        self.saved_records: list[str] = []
 
     # ---------------------------------------------------------------- memory
     @property
@@ -191,9 +192,6 @@ class Indexer:
             if deadline and time.monotonic() > deadline:
                 report["complete"] = False
                 break
-        if report["complete"]:
-            left = deadline - time.monotonic() if deadline else 2.0
-            report["tool_output_searchable"] = self.store.index_whole_tool_output(min(2.0, max(0.0, left)))
         report["seconds"] = round(time.monotonic() - started, 3)
         return report
 
@@ -402,16 +400,6 @@ class Indexer:
             self.store.db.execute("INSERT OR IGNORE INTO history_fact_scan VALUES(?,?)", (row["turn_id"], now_iso()))
         return stored
 
-    def catch_up_facts(self) -> int:
-        """Prompts of the last 30 days that an indexer without fact extraction put in the index."""
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=BACKFILL_FACT_DAYS)).isoformat()
-        return self._extract_facts([dict(row) for row in self.store.db.execute(
-            """SELECT t.*, s.host AS _host, s.native_id AS _native_session FROM history_turns t
-               JOIN history_sessions s ON s.session_pk=t.session_pk
-               WHERE t.ts>=? AND t.kind='prompt' AND t.role='user'
-               AND NOT EXISTS (SELECT 1 FROM history_fact_scan f WHERE f.turn_id=t.turn_id)
-               AND NOT EXISTS (SELECT 1 FROM history_holds h WHERE h.turn_id=t.turn_id) LIMIT 200""", (cutoff,))])
-
     def _extract_one(self, memory: Any, row: dict[str, Any]) -> int:
         text = row["content"].strip()
         if not text or len(text) > MAX_FACT_PROMPT or "[redacted:" in text:
@@ -433,7 +421,6 @@ class Indexer:
         records = result.get("records") or []
         for record in records:
             self.store.link_fact(row["turn_id"], subject, record["id"])
-            self.saved_records.append(record["id"])
         return len(records)
 
 
@@ -442,11 +429,10 @@ class BackgroundIndexer:
     """Runs passes every few seconds in ``atmem mcp`` while this process holds the indexer lock."""
 
     def __init__(self, *, home: str | Path | None = None, db_path: str | Path | None = None,
-                 interval: float = POLL_SECONDS, activity: Any = None) -> None:
+                 interval: float = POLL_SECONDS) -> None:
         self.home = home
         self.db_path = db_path
         self.interval = interval
-        self.activity = activity  # tells Activity on atmem.ai which facts were saved, by id only
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.passes = 0
@@ -464,8 +450,7 @@ class BackgroundIndexer:
     def _run(self) -> None:
         from atmem.locking import ProcessFileLock
 
-        index_home = HistoryConfig.for_agent(self.home).path.parent
-        guard = ProcessFileLock(lock_path(index_home), exclusive=True, blocking=False)
+        guard = ProcessFileLock(lock_path(self.home), exclusive=True, blocking=False)
         while not self.stop_event.is_set():
             try:
                 guard.acquire()
@@ -479,7 +464,7 @@ class BackgroundIndexer:
                 return
         store = memory = None
         try:
-            store = HistoryStore.open_default(index_home)
+            store = HistoryStore.open_default(self.home)
 
             def open_memory() -> Any:
                 nonlocal memory
@@ -490,24 +475,13 @@ class BackgroundIndexer:
 
             while not self.stop_event.is_set():
                 try:
-                    config = HistoryConfig.for_agent(self.home)
-                    if not config.consented_hosts() and not store.has_app_sessions():
+                    config = HistoryConfig.load(self.home)
+                    if not config.consented_hosts():
                         break
-                    indexer = Indexer(store, config, memory=memory, memory_factory=open_memory, home=index_home)
+                    indexer = Indexer(store, config, memory=memory, memory_factory=open_memory, home=self.home)
                     indexer.sync(lock=False)
-                    indexer.catch_up_facts()
                     memory = indexer._memory
-                    if self.activity is not None:
-                        for at in range(0, len(indexer.saved_records), 50):
-                            self.activity.tool_used("history_facts", {
-                                "records": [{"id": record} for record in indexer.saved_records[at:at + 50]]})
                     self.passes += 1
-                    # Vectors take the computer's time, so they get about half of it and only when a pass is done.
-                    from . import meaning
-
-                    model = meaning.embedder(store)
-                    if model is not None:
-                        meaning.index(store, model, self.interval)
                 except Exception as error:  # noqa: BLE001 - keep serving MCP even if a pass fails
                     log.warning("History indexing pass failed (%s: %s)", type(error).__name__, error)
                 if self.stop_event.wait(self.interval):
@@ -523,16 +497,15 @@ class BackgroundIndexer:
             guard.close()
 
 
-def start_background(*, db_path: str | Path | None = None, home: str | Path | None = None,
-                     activity: Any = None) -> BackgroundIndexer | None:
+def start_background(*, db_path: str | Path | None = None, home: str | Path | None = None) -> BackgroundIndexer | None:
     """Start indexing in this MCP server when the user has said yes to at least one host."""
     if os.environ.get("ATMEM_HISTORY", "").lower() in {"0", "off", "no"}:
         return None
     try:
-        config = HistoryConfig.for_agent(home)
+        config = HistoryConfig.load(home)
     except ValueError as error:
         log.warning("History settings unreadable; indexing is off (%s)", error)
         return None
-    if not config.consented_hosts() and not (history_dir(config.path.parent) / "history.db").exists():
+    if not config.consented_hosts():
         return None
-    return BackgroundIndexer(home=home, db_path=db_path, activity=activity).start()
+    return BackgroundIndexer(home=home, db_path=db_path).start()

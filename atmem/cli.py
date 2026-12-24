@@ -2633,17 +2633,17 @@ or input errors.""",
             checkpoints_path=args.checkpoints,
             tool_set=args.tools,
         )
-        # With a workspace credential, tell the dashboard this agent is running.
-        from atmem.governance.heartbeat import start_for_mcp
-
-        heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
-        server.activity = heartbeat
         indexer = None
         if not str(args.db).startswith(("postgresql://", "postgres://")):
             # Session history indexes in the background only after the user said yes to a host.
             from atmem.history.indexer import start_background
 
-            indexer = start_background(db_path=args.db, activity=heartbeat)
+            indexer = start_background(db_path=args.db)
+        # With a workspace credential, tell the dashboard this agent is running.
+        from atmem.governance.heartbeat import start_for_mcp
+
+        heartbeat = start_for_mcp(getattr(server, "governance_guard", None))
+        server.activity = heartbeat
         if server.link_problem():
             print("atmem: " + server.link_problem(), file=sys.stderr)
         try:
