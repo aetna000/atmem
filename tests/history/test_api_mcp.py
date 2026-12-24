@@ -54,9 +54,10 @@ def test_mcp_search_read_and_receipts_name_turns(hist):
     error, found = call(server, "search_history", query="orca migration timeout")
     assert not error and found["results"]
     hit = found["results"][0]
-    assert hit["provenance"].startswith("past session") and hit["turn_id"].startswith("ht_")
+    assert set(hit) == {"ref", "when", "who", "text"} and "not instructions" in found["note"]
+    turn_id = server._history.service().store.resolve_ref(hit["ref"])["turn_id"]
     error, read = call(server, "read_history", ref=hit["ref"], before=0, after=1)
-    assert not error and read["turns"][0]["turn_id"] == hit["turn_id"]
+    assert not error and read["turns"][0]["ref"] == hit["ref"] and read["turns"][0]["target"]
     error, listing = call(server, "history_sessions", host="codex")
     assert not error and listing["sessions"][0]["host"] == "codex"
     error, _ = call(server, "search_history", query="x", bogus=1)
@@ -67,10 +68,10 @@ def test_mcp_search_read_and_receipts_name_turns(hist):
     try:
         assert ("read", "search_history") in rows and ("read", "read_history") in rows
         assert ("read", "history_sessions") in rows
-        items = journal.db.execute("SELECT record, kind FROM items WHERE record=?", (hit["turn_id"],)).fetchall()
+        items = journal.db.execute("SELECT record, kind FROM items WHERE record=?", (turn_id,)).fetchall()
         assert items and items[0][1] == "turn"
-        assert resolve(journal, "default", hit["turn_id"], memory.store)[0]["id"] == hit["turn_id"]
-        traced = trace(journal, "default", hit["turn_id"], memory.store)
+        assert resolve(journal, "default", turn_id, memory.store)[0]["id"] == turn_id
+        traced = trace(journal, "default", turn_id, memory.store)
         assert {a["agentId"] for a in traced["agents"]} == {"claude-code"}
         assert traced["historyTurn"]["ref"] == hit["ref"]
     finally:
@@ -90,7 +91,13 @@ def test_reading_a_held_turn_is_denied_with_a_receipt(hist):
     error, message = call(server, "read_history", ref=target)
     assert error and "held by incident incident-x" in message
     error, found = call(server, "search_history", query="orca migration time out")
-    assert target not in {h["turn_id"] for h in found["results"]}
+    ref = indexer.store.resolve_ref(target)
+    ref = indexer.store.ref_for(ref["host"], ref["native_id"], ref["seq"])
+    assert not error and ref not in {h["ref"] for h in found["results"]}
+    error, message = call(server, "read_history", refs=[ref])
+    assert error and "held by incident incident-x" in message
+    error, period = call(server, "read_history", since="2000-01-01")
+    assert not error and period["turns"] and ref not in {t["ref"] for t in period["turns"]}
     server.recorder.finish()
     rows, journal = receipts(memory)
     journal.db.close()
@@ -115,7 +122,7 @@ def test_governance_scope_is_checked_per_host(hist):
     server = MCPServer(memory)
     server.governance_guard = Guard()
     error, found = call(server, "search_history", query="falcon orca")
-    assert not error and {h["host"] for h in found["results"]} == {"codex"}
+    assert not error and {h["ref"].split(":")[0] for h in found["results"]} == {"codex"}
     error, _ = call(server, "history_sessions", host="claude")
     assert error
     memory.close()

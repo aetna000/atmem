@@ -56,3 +56,37 @@ def test_long_messages_keep_the_part_that_answers_and_the_result_stays_bounded(s
     assert "Owner" in hits[0]["snippet"] and "is Wes." in hits[0]["snippet"]
     total = sum(len(hit["snippet"]) for hit in hits)
     assert len(hits) >= 40 and total < rank.RESULT_CHARS + 50 * rank.SNIPPET_CHARS
+
+
+def test_entries_of_many_sessions_are_read_in_the_order_they_were_said(service):
+    refs = ["desk:e:0", "desk:a:0", "desk:nothing:0"]
+    together = service.timeline(refs=refs)
+    assert [turn["ref"] for turn in together["turns"]] == ["desk:a:0", "desk:e:0"]
+    assert together["not_found"] == ["desk:nothing:0"]
+    assert {item.record for item in history_items("read_history", together)} == {t["turn_id"] for t in together["turns"]}
+    period = service.timeline(since="2026-12-03", until="2026-12-09")
+    assert [turn["ref"] for turn in period["turns"]] == ["desk:c:0", "desk:d:0"]
+    around = service.timeline(ref="desk:c:0", before=1, after=1)
+    assert [turn["ref"] for turn in around["turns"]] == ["desk:b:0", "desk:c:0", "desk:d:0"]
+    with pytest.raises(ValueError):
+        service.timeline(refs=refs, since="2026-12-03")
+    with pytest.raises(LookupError):
+        service.timeline(refs=["desk:nothing:0"])
+
+
+def test_a_long_period_says_where_to_continue_and_leaves_out_tool_traffic(service):
+    service.append("log", [{"role": "tool", "content": "raw output", "timestamp": "2027-01-01T08:00:00Z"}] + [
+        {"content": f"note {n}", "timestamp": f"2027-01-01T{9 + n // 60:02}:{n % 60:02}:00Z"} for n in range(130)], host="desk")
+    first = service.timeline(since="2027-01-01")
+    assert len(first["turns"]) == 100 and first["turns"][0]["text"] == "note 0"
+    rest = service.timeline(since=first["more_from"]["ts"])
+    assert [turn["text"] for turn in rest["turns"]] == [f"note {n}" for n in range(100, 130)]
+
+
+def test_reading_in_order_keeps_to_the_projects_of_a_workspace(service):
+    service.config.limit_to = ["/nowhere"]
+    assert service.timeline(since="2026-12-01")["turns"] == []
+    with pytest.raises(PermissionError):
+        service.timeline(refs=["desk:a:0"])
+    with pytest.raises(PermissionError):
+        service.timeline(ref="desk:a:0")

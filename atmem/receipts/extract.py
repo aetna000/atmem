@@ -112,8 +112,8 @@ def history_items(tool, result):
                 text_item(rule["turn_id"], rule["text"], source=rule["session_pk"], kind="turn")
                 for rule in result.get("standing_rules", ())]
     if tool == "read_history":
-        source = result["session"]["session_pk"]
-        return [text_item(t["turn_id"], t["text"], source=source, kind="turn")
+        session = result.get("session") or {}
+        return [text_item(t["turn_id"], t["text"], source=t.get("session_pk") or session["session_pk"], kind="turn")
                 for t in result["turns"] if t["text"] and not t["held"]]
     if tool == "history_sessions":
         return [json_item(s, "session", s["session_pk"]) for s in result["sessions"]]

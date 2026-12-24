@@ -34,6 +34,9 @@ from .store import HistoryStore, project_key, session_pk, turn_id
 log = logging.getLogger(__name__)
 
 READ_TOOLS = ("search_history", "read_history", "history_sessions", "query_history")
+MAX_REFS = 50  # entries read together in one call
+MAX_PERIOD = 100  # entries of a period in one call
+MAX_TIMELINE = 60_000  # characters in one such call
 MAX_READ = 64 * 1024
 WRITE_TOOLS = ("history_append",)
 _HOST = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
@@ -221,6 +224,71 @@ class HistoryService:
                                "ended_at": session.get("ended_at"), "turns": session.get("turn_count"),
                                "session_pk": target["session_pk"]},
                    "turns": turns, "provenance": PROVENANCE}
+        self._receipt("read_history", args, outcome)
+        return outcome
+
+    def timeline(self, *, refs: list[str] | None = None, ref: str | None = None, before: int = 10, after: int = 10,
+                 since: str | None = None, until: str | None = None, project: str | None = None,
+                 full: bool = False) -> dict[str, Any]:
+        """Entries of any session, oldest first: the given refs, those around one ref in time, or a period."""
+        if sum(bool(way) for way in (refs, ref, since or until)) != 1:
+            raise ValueError("give refs, or one ref, or since/until")
+        before, after = max(0, min(int(before), 50)), max(0, min(int(after), 50))
+        args = {"refs": refs, "ref": ref, "before": before, "after": after, "since": since, "until": until,
+                "project": project, "full": bool(full)}
+        try:
+            hosts = self.readable_hosts()
+            options: dict[str, Any] = {}
+            missing = []
+            if refs or ref:
+                found = []
+                for one in list(dict.fromkeys(refs or [ref]))[:MAX_REFS]:
+                    try:
+                        turn = self.store.resolve_ref(str(one))
+                    except (LookupError, ValueError):
+                        missing.append(one)
+                        continue
+                    self._check_turn(turn)
+                    holds = self.store.held(turn["turn_id"])
+                    if holds:
+                        raise PermissionError(
+                            f"{one} is held by incident {holds[0]['incident']}; release it with "
+                            f"`atmem incident release {holds[0]['incident']}`")
+                    found.append(turn)
+                if not found:
+                    raise LookupError(f"no entry {', '.join(map(str, missing))}")
+                if refs:
+                    options["turn_ids"] = [turn["turn_id"] for turn in found]
+                else:
+                    options.update(near=found[0], before=before, after=after)
+            else:
+                options.update(since=parse_since(since), until=parse_since(until), limit=MAX_PERIOD + 1)
+            rows = self.store.timeline(
+                hosts=hosts, projects=self._projects(), project=_project(project),
+                exclude_projects=self.config.exclude_projects, exclude_sessions=self.config.exclude_sessions, **options)
+        except PermissionError:
+            self._receipt("read_history", args, None, denied=True)
+            raise
+        limit, left, turns, rest = MAX_READ if full else 4000, MAX_TIMELINE, [], None
+        for row in rows:
+            text = row["content"]
+            if len(text) > limit:
+                text = text[:limit] + f"… [{len(row['content']) - limit} more characters; " + (
+                    "read them with query_history and substr(content, start, length)]" if full
+                    else "read this ref with full=true]")
+            if turns and (len(text) > left or len(turns) >= MAX_PERIOD):
+                rest = row
+                break
+            left -= len(text)
+            turns.append({"ref": self.store.ref_for(row["host"], row["native_id"], row["seq"]), "turn_id": row["turn_id"],
+                          "session_pk": row["session_pk"], "host": row["host"], "project": row["project_key"],
+                          "ts": row["ts"], "role": row["role"], "kind": row["kind"], "tool_name": row["tool_name"],
+                          "text": text, "held": False})
+        outcome: dict[str, Any] = {"turns": turns, "provenance": PROVENANCE}
+        if rest is not None:
+            outcome["more_from"] = {"ref": self.store.ref_for(rest["host"], rest["native_id"], rest["seq"]), "ts": rest["ts"]}
+        if missing:
+            outcome["not_found"] = missing
         self._receipt("read_history", args, outcome)
         return outcome
 
@@ -478,6 +546,9 @@ class MemoryHistory:
 
     def read(self, ref: str, **options: Any) -> dict[str, Any]:
         return self._get().read(ref, **options)
+
+    def timeline(self, **options: Any) -> dict[str, Any]:
+        return self._get().timeline(**options)
 
     def sessions(self, **options: Any) -> dict[str, Any]:
         return self._get().sessions(**options)

@@ -344,7 +344,13 @@ class MCPServer:
             outcome = handler(arguments)
             if hosted is not None and name in WRITE:
                 hosted.after_change()
-            serialized = json.dumps(outcome, indent=2, sort_keys=True)
+            if name in HISTORY_TOOLS:
+                from atmem.history.mcp import for_agent
+
+                # The receipt below keeps every field; the agent gets what it needs to read and cite.
+                serialized = json.dumps(for_agent(name, outcome), ensure_ascii=False, separators=(",", ":"))
+            else:
+                serialized = json.dumps(outcome, indent=2, sort_keys=True)
             context_tools = {"search_memory", "list_memories", "get_profile", "receipts_status", "trace", "memory_recall", "memory_recall_decision", "memory_get_record", "memory_get_source", "memory_recall_block", "memory_persona", "memory_context_pack", "memory_list", "memory_audit", "memory_verify", "memory_graph_status", "memory_graph_merges", "memory_graph_history"}
             if context_budget is not None and name in context_tools and len(serialized.encode("utf-8")) > context_budget:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")

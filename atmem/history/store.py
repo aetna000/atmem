@@ -591,6 +591,44 @@ class HistoryStore:
         return [dict(r) for r in self.db.execute(
             "SELECT * FROM history_turns WHERE session_pk=? AND seq BETWEEN ? AND ? ORDER BY seq", (pk, low, high))]
 
+    def timeline(self, *, hosts: list[str], projects: list[str] | None = None, project: str | None = None,
+                 exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = (),
+                 turn_ids: list[str] | None = None, near: dict[str, Any] | None = None, before: int = 0, after: int = 0,
+                 since: str | None = None, until: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        """Turns of any session in the order they were said: chosen ones, those around a turn, or a period.
+
+        Around a turn and for a period, only what people and agents said is listed, without tool traffic.
+        """
+        visible = self._visible(hosts, projects, project, exclude_projects, exclude_sessions) if hosts else None
+        if visible is None:
+            return []
+        where, params = visible
+        said = "t.kind IN (" + ",".join(f"'{kind}'" for kind in sorted(rank.SAID)) + ")"
+        columns = ("t.*, s.host, s.native_id, s.project_key, s.title FROM history_turns t "
+                   "JOIN history_sessions s ON s.session_pk=t.session_pk")
+
+        def rows(extra: list[str], values: list[Any], order: str, count: int) -> list[dict[str, Any]]:
+            return [dict(row) for row in self.db.execute(
+                f"SELECT {columns} WHERE {' AND '.join([*where, *extra])} ORDER BY {order} LIMIT ?",
+                [*params, *values, count])]
+
+        forward, back = "t.ts, t.session_pk, t.seq", "t.ts DESC, t.session_pk DESC, t.seq DESC"
+        if turn_ids is not None:
+            return rows([f"t.turn_id IN ({','.join('?' * len(turn_ids))})"], list(turn_ids), forward, len(turn_ids)) \
+                if turn_ids else []
+        if near is not None:
+            at = [near["ts"], near["session_pk"], near["seq"]]
+            place = "(t.ts, t.session_pk, t.seq)"
+            earlier = rows([said, f"{place}<(?,?,?)"], at, back, before) if before else []
+            later = rows([said, f"{place}>(?,?,?)"], at, forward, after) if after else []
+            return [*reversed(earlier), *rows(["t.turn_id=?"], [near["turn_id"]], forward, 1), *later]
+        extra, values = [said], []
+        for bound, sign in ((since, ">="), (until, "<")):
+            if bound:
+                extra.append(f"t.ts{sign}?")
+                values.append(bound)
+        return rows(extra, values, forward, limit)
+
     def list_sessions(self, *, hosts: list[str], projects: list[str] | None = None, project: str | None = None,
                       since: str | None = None, limit: int = 20, exclude_projects: Iterable[str] = ()) -> list[dict[str, Any]]:
         if not hosts:
