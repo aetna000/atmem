@@ -30,7 +30,7 @@ the context. AtMem checks who is asking, verifies the signed answer and records 
 provider gets the requests you delegate to it, and no other sessions.
 
 ## Compatibility
-AtMem 2.10.0 pairs with OpenClaw bridge 2.10.0. The AtBot companion
+AtMem 2.9.3 pairs with OpenClaw bridge 2.9.3. The AtBot companion
 `atmem-atbot==0.1.3` (`atmem[atbot]`) and AtFlows 0.1.8 are optional.
 
-See the [release notes](../releases/v2.10.0.md).
+See the [release notes](../releases/v2.9.3.md).

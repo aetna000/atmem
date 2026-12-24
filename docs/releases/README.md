@@ -18,7 +18,7 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
-### [2.10.0](v2.10.0.md) · 2026-12-24
+### [2.9.3](v2.9.3.md) · 2026-12-24
 
 - Agents write their own read-only searches over past sessions and memories.
 - Past chats are searched by meaning, and limited per workspace.

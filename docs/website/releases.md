@@ -1,8 +1,8 @@
 # Releases
 
-## 2.10.0, current release
+## 2.9.3, current release
 
-AtMem 2.10.0 lets your agents search past chats by meaning and with read-only SQL they write themselves. You choose which projects each workspace can search. The write freeze now holds shortened repeats of a blocked memory, and new recipes cover eight common situations. [AtMem 2.10.0 release notes](../releases/v2.10.0.md)
+AtMem 2.9.3 lets your agents search past chats by meaning and with read-only SQL they write themselves. You choose which projects each workspace can search. The write freeze now holds shortened repeats of a blocked memory, and new recipes cover eight common situations. [AtMem 2.9.3 release notes](../releases/v2.9.3.md)
 
 ## 2.9.2
 

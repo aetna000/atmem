@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.10.0",
+  "version": "2.9.3",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -12,9 +12,9 @@
   },
   "pages": [
     {
-      "slug": "releases/2.10.0",
-      "title": "AtMem 2.10.0 \u2014 Your agents search everything you told them, their way",
-      "source": "docs/releases/v2.10.0.md"
+      "slug": "releases/2.9.3",
+      "title": "AtMem 2.9.3 \u2014 Your agents search everything you told them, their way",
+      "source": "docs/releases/v2.9.3.md"
     },
     {
       "slug": "releases/2.9.2",

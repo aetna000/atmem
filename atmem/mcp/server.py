@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.10.0"
+    SERVER_VERSION = "2.9.3"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
