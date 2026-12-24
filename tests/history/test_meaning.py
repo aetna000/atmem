@@ -152,3 +152,14 @@ def test_reconnecting_updates_an_older_note_in_place():
     assert "Old words" not in new and AGENTS_TEXT in new and new.startswith("# Mine") and new.endswith("# After\n")
     assert plan_agents(new.encode()).decode() == new
     assert b"AtMem" not in unplan_agents(new.encode())
+
+
+def test_a_script_finds_by_meaning_what_it_just_added(hist, monkeypatch):
+    from atmem import Memory
+
+    monkeypatch.setattr(meaning, "embedder", lambda store=None: Fake())
+    memory = Memory(hist.root / "m.db", auto_vectors=False)
+    memory.history.append("chat-1", [{"content": "The van is booked."}], host="helpdesk")
+    assert memory.history.search("vehicle")["results"][0]["found_by"] == ["meaning"]
+    memory.history.close()
+    memory.close()

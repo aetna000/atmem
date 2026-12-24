@@ -18,6 +18,7 @@ refused and the refusal is recorded as a denied Context Receipt.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import logging
 import os
 from pathlib import Path
 import re
@@ -28,6 +29,8 @@ from .adapters.base import KINDS, Turn
 from .config import HistoryConfig
 from .rank import PROVENANCE
 from .store import HistoryStore, project_key, session_pk, turn_id
+
+log = logging.getLogger(__name__)
 
 READ_TOOLS = ("search_history", "read_history", "history_sessions", "query_history")
 MAX_READ = 64 * 1024
@@ -431,7 +434,20 @@ class MemoryHistory:
             self._service.close()
             self._service = None
 
+    def _prepare_meaning(self) -> None:
+        """A script has no background indexer, so the newest turns get their vectors here, for about a second."""
+        from . import meaning
+
+        store = self._get().store
+        try:
+            model = meaning.embedder(store)
+            if model is not None:
+                meaning.index(store, model, 1.0)
+        except Exception as error:  # noqa: BLE001 - word search still answers
+            log.warning("Search by meaning could not be prepared (%s)", type(error).__name__)
+
     def search(self, query: str, **options: Any) -> dict[str, Any]:
+        self._prepare_meaning()
         return self._get().search(query, **options)
 
     def read(self, ref: str, **options: Any) -> dict[str, Any]:
@@ -442,6 +458,8 @@ class MemoryHistory:
 
     def query(self, sql: str | None = None, params: Any = None, **options: Any) -> dict[str, Any]:
         """Your own SELECT over ``turns``, ``sessions`` and ``memories``; call it with nothing for the guide."""
+        if "similar" in (sql or ""):
+            self._prepare_meaning()
         return self._get().query(sql, params, **{"limit": 10_000, "seconds": 120.0, **options})
 
     def append(self, session_id: str, events: Iterable[dict[str, Any]], *, host: str = "api",

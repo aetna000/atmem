@@ -352,6 +352,11 @@
       "source": "docs/website/examples.md"
     },
     {
+      "slug": "examples/recipes",
+      "title": "Recipes: set up AtMem for your situation",
+      "source": "docs/recipes.md"
+    },
+    {
       "slug": "examples/openclaw",
       "title": "OpenClaw walkthrough",
       "source": "docs/examples/onboarding/openclaw.md"

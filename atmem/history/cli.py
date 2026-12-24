@@ -95,6 +95,7 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     workspace.add_argument("action", choices=("add", "list", "remove"))
     workspace.add_argument("name", nargs="?", help="Workspace name or id")
     workspace.add_argument("--project", action="append", default=[], help="Project directory (repeat for more)")
+    workspace.add_argument("--all-projects", action="store_true", help="Every project on this computer")
 
     forget = common(commands.add_parser("forget", help="Remove index rows (your session files are not touched)"))
     which = forget.add_mutually_exclusive_group(required=True)
@@ -348,19 +349,19 @@ def _workspace(args: argparse.Namespace, config: Any) -> int:
         raise ValueError(f"give one workspace: {', '.join(sorted(names.values())) or 'none is set up here yet; run atmem setup first'}")
     folders = [os.path.abspath(os.path.expanduser(value)) for value in args.project]
     if args.action == "add":
-        if not folders:
-            raise ValueError("give at least one --project")
+        if not folders and not args.all_projects:
+            raise ValueError("give at least one --project, or --all-projects")
         missing = [folder for folder in folders if not os.path.isdir(folder)]
         if missing:
             raise ValueError(f"not a folder: {missing[0]}")
     chosen = config.workspaces.setdefault(found[0], {"projects": []})["projects"]
-    for folder in (project_key(folder) or folder for folder in folders):
-        pattern = folder.replace("[", "[[]")
+    patterns = [(project_key(folder) or folder).replace("[", "[[]") for folder in folders]
+    for pattern in patterns + (["*"] if args.all_projects else []):
         if args.action == "add" and pattern not in chosen:
             chosen.append(pattern)
         elif args.action == "remove" and pattern in chosen:
             chosen.remove(pattern)
-    if args.action == "remove" and (not folders or not chosen):
+    if args.action == "remove" and (not patterns and not args.all_projects or not chosen):
         del config.workspaces[found[0]]
         chosen = []
     config.save()

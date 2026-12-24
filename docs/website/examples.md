@@ -1,5 +1,9 @@
 # Examples you can try
 
+## Set up AtMem for your situation
+The [recipes](../recipes.md) cover one memory for all your agents, keeping clients
+apart, two computers, a wrong memory and more, each with a local and an atmem.ai setup.
+
 ## No model or API key
 Start with the [first-memory Python example](getting-started.md). It verifies both
 a positive retrieval and separation between two subjects, then removes its temporary data.

@@ -326,7 +326,8 @@ atmem history workspace list
 atmem history workspace remove "Client A" --project ~/work/client-a-api
 ```
 
-A project includes its subfolders. The limit covers every way of reading past
+For an agent that should see everything on this computer, use `--all-projects`
+instead of `--project`. A project includes its subfolders. The limit covers every way of reading past
 chats: search, reading by reference, session lists and the agent's own queries.
 Conversations an app adds from inside a workspace stay in that workspace. There
 is one index on the computer, and facts from past chats are saved to your

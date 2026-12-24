@@ -112,11 +112,11 @@ class FreezeRules:
     def match(self, content: str) -> tuple[str, str] | None:
         if not self.rules:
             return None
-        from atmem.incidents.respond import _WORD, carries_set, shingles
+        from atmem.incidents.respond import _WORD, repeats, shingles
 
         mine, words = shingles(content), set(_WORD.findall(content.casefold()))
         for subject, incident, phrases, tokens in self.rules:
-            if carries_set(mine, phrases) and tokens <= words:
+            if repeats(mine, words, phrases, tokens):
                 return subject, incident
         return None
 

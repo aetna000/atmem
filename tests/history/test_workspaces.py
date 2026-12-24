@@ -130,3 +130,12 @@ def test_a_workspace_agent_indexes_without_taking_facts(two, hist):
     assert "pnpm" in json.dumps(memory.list("default"))
     memory.close()
     store.close()
+
+
+def test_a_workspace_can_be_given_every_project(two):
+    _, homes, folders = two
+    assert cli("add", "Client C", "--all-projects").returncode == 0
+    assert all(word in seen(homes[C]) for word in ("Heron", "Osprey", "Falcon"))
+    assert cli("remove", "Client C", "--all-projects").returncode == 0
+    assert not any(word in seen(homes[C]) for word in ("Heron", "Osprey", "Falcon"))
+    assert cli("add", "Client C").returncode != 0
