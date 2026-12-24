@@ -59,6 +59,21 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     sessions.add_argument("--since")
     sessions.add_argument("--limit", type=int, default=20)
 
+    query = common(commands.add_parser(
+        "query", help="Run your own read-only SQL over sessions and memories, for scripts and agents",
+        description="Run one SELECT over the tables turns, sessions and memories. With no query it prints the "
+                    "tables, examples and your saved searches. Entries held by an incident are never returned."))
+    query.add_argument("sql", nargs="?", help="One SELECT statement, or - to read it from standard input")
+    query.add_argument("--param", action="append", default=[], metavar="NAME=VALUE", help="A value for :NAME (repeatable)")
+    query.add_argument("--jsonl", action="store_true", help="One JSON object per row, for scripts")
+    query.add_argument("--limit", type=int, default=1000, help="Rows to return (default 1000)")
+    query.add_argument("--timeout", type=float, default=120.0, metavar="SECONDS")
+    query.add_argument("--subject", help="Memory scope for the memories table")
+    query.add_argument("--save-as", metavar="NAME", help="Keep this query under a name")
+    query.add_argument("--description", default="", help="What the saved search is for")
+    query.add_argument("--saved", metavar="NAME", help="Run a saved search")
+    query.add_argument("--remove", metavar="NAME", help="Remove a saved search")
+
     brief = common(commands.add_parser("brief", help="Recent sessions in this project, for a session-start hook"),
                    json_flag=False)
     brief.add_argument("--host", choices=KNOWN_HOSTS)
@@ -319,6 +334,39 @@ def _brief(args: argparse.Namespace) -> int:
     return 0
 
 
+def _own_query(args: argparse.Namespace, service: Any) -> None:
+    from . import query
+
+    if args.remove:
+        removed = query.remove(service.store, service.agent_id or "local", args.remove)
+        _print(args, {"removed": removed}, f"Removed {args.remove}." if removed else f"No saved search named {args.remove}.")
+        return
+    params = {}
+    for item in args.param:
+        name, equals, value = item.partition("=")
+        if not equals:
+            raise ValueError("--param must look like NAME=VALUE")
+        params[name] = value
+    sql = sys.stdin.read() if args.sql == "-" else args.sql
+    result = service.query(sql, params or None, saved=args.saved, save_as=args.save_as, description=args.description,
+                           limit=args.limit, seconds=args.timeout, subject=args.subject)
+    if sql is None and args.saved is None:
+        lines = [f"{name}({columns})" for name, columns in result["tables"].items()]
+        lines += ["", result["search"], "", "Examples:", *(f"  {example}" for example in result["examples"])]
+        if result["saved"]:
+            lines += ["", "Saved searches:", *(f"  {s['name']}  {s['description']}" for s in result["saved"])]
+        _print(args, result, "\n".join(lines))
+    elif args.jsonl:
+        for row in result["rows"]:
+            print(json.dumps(row, ensure_ascii=False))
+    else:
+        lines = ["\t".join(result["columns"])]
+        lines += ["\t".join("" if v is None else " ".join(str(v).split()) for v in row.values()) for row in result["rows"]]
+        _print(args, result, "\n".join(lines))
+    if result.get("truncated"):
+        print(f"Only the first {len(result['rows'])} rows are shown; raise --limit for more.", file=sys.stderr)
+
+
 def _query(args: argparse.Namespace) -> int:
     command = args.history_command
     if command == "forget":
@@ -360,6 +408,8 @@ def _query(args: argparse.Namespace) -> int:
             lines = [f"{s['ref']}  {(s['ended_at'] or s['started_at'] or '')[:16]}  {s['turns']:5d} turns  "
                      f"{s['title'] or ''}  {s['project'] or ''}" for s in result["sessions"]]
             _print(args, result, "\n".join(lines) or "No sessions indexed yet.")
+        elif command == "query":
+            _own_query(args, service)
         elif command == "hold":
             import uuid
 

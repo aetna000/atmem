@@ -31,7 +31,7 @@ from .adapters._jsonl import os_path
 from .adapters.base import SessionInfo, Turn
 from .config import BRIEF_TAG, PRIVATE_MARKER, HistoryConfig, history_dir
 from .redact import redact
-from .store import MAX_TOOL_INDEX, HistoryStore, cap_content, now_iso, session_pk, turn_id
+from .store import HistoryStore, cap_content, now_iso, session_pk, turn_id
 
 log = logging.getLogger(__name__)
 
@@ -65,8 +65,6 @@ def prepare_turn(turn: Turn, *, source_id: str | None, config: HistoryConfig,
     content = cap_content(content)
     if turn.kind == "context" and not config.index_context:
         index_text = ""
-    elif turn.kind in {"tool_call", "tool_result"}:
-        index_text = content[:MAX_TOOL_INDEX]
     else:
         index_text = content
     return {
@@ -134,6 +132,7 @@ class Indexer:
         self._memory_factory = memory_factory
         self.home = home
         self._adapters = adapters
+        self.saved_records: list[str] = []
 
     # ---------------------------------------------------------------- memory
     @property
@@ -192,6 +191,9 @@ class Indexer:
             if deadline and time.monotonic() > deadline:
                 report["complete"] = False
                 break
+        if report["complete"]:
+            left = deadline - time.monotonic() if deadline else 2.0
+            report["tool_output_searchable"] = self.store.index_whole_tool_output(min(2.0, max(0.0, left)))
         report["seconds"] = round(time.monotonic() - started, 3)
         return report
 
@@ -421,6 +423,7 @@ class Indexer:
         records = result.get("records") or []
         for record in records:
             self.store.link_fact(row["turn_id"], subject, record["id"])
+            self.saved_records.append(record["id"])
         return len(records)
 
 
@@ -429,10 +432,11 @@ class BackgroundIndexer:
     """Runs passes every few seconds in ``atmem mcp`` while this process holds the indexer lock."""
 
     def __init__(self, *, home: str | Path | None = None, db_path: str | Path | None = None,
-                 interval: float = POLL_SECONDS) -> None:
+                 interval: float = POLL_SECONDS, activity: Any = None) -> None:
         self.home = home
         self.db_path = db_path
         self.interval = interval
+        self.activity = activity  # tells Activity on atmem.ai which facts were saved, by id only
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.passes = 0
@@ -481,6 +485,10 @@ class BackgroundIndexer:
                     indexer = Indexer(store, config, memory=memory, memory_factory=open_memory, home=self.home)
                     indexer.sync(lock=False)
                     memory = indexer._memory
+                    if self.activity is not None:
+                        for at in range(0, len(indexer.saved_records), 50):
+                            self.activity.tool_used("history_facts", {
+                                "records": [{"id": record} for record in indexer.saved_records[at:at + 50]]})
                     self.passes += 1
                 except Exception as error:  # noqa: BLE001 - keep serving MCP even if a pass fails
                     log.warning("History indexing pass failed (%s: %s)", type(error).__name__, error)
@@ -497,7 +505,8 @@ class BackgroundIndexer:
             guard.close()
 
 
-def start_background(*, db_path: str | Path | None = None, home: str | Path | None = None) -> BackgroundIndexer | None:
+def start_background(*, db_path: str | Path | None = None, home: str | Path | None = None,
+                     activity: Any = None) -> BackgroundIndexer | None:
     """Start indexing in this MCP server when the user has said yes to at least one host."""
     if os.environ.get("ATMEM_HISTORY", "").lower() in {"0", "off", "no"}:
         return None
@@ -508,4 +517,4 @@ def start_background(*, db_path: str | Path | None = None, home: str | Path | No
         return None
     if not config.consented_hosts():
         return None
-    return BackgroundIndexer(home=home, db_path=db_path).start()
+    return BackgroundIndexer(home=home, db_path=db_path, activity=activity).start()

@@ -32,6 +32,7 @@ READ = frozenset(
         "search_history",
         "read_history",
         "history_sessions",
+        "query_history",
     ]
 )
 WRITE = frozenset(
@@ -113,6 +114,16 @@ def history_items(tool, result):
                 for t in result["turns"] if t["text"] and not t["held"]]
     if tool == "history_sessions":
         return [json_item(s, "session", s["session_pk"]) for s in result["sessions"]]
+    if tool == "query_history":
+        items = {}
+        for row in result["rows"]:
+            for value in row.values():
+                if isinstance(value, str) and value.startswith(("ht_", "rec_", "hs_")):
+                    kind = "turn" if value.startswith("ht_") else "record" if value.startswith("rec_") else "session"
+                    items.setdefault(value, json_item(row, kind, value))
+        for turn in getattr(result, "possible", ()):
+            items.setdefault(turn, text_item(turn, "read by a query that did not name its entries", kind="turn"))
+        return list(items.values())
     if tool == "history_append":
         return [text_item(a["turn_id"], a["content"], source=result["host"] + ":" + result["session_id"], kind="turn")
                 for a in result["appended"] if a.get("stored") and a.get("content")]
@@ -122,7 +133,7 @@ def history_items(tool, result):
 def read_items(tool, result, selection):
     if result is None:
         return []
-    if tool in {"search_history", "read_history", "history_sessions"}:
+    if tool in {"search_history", "read_history", "history_sessions", "query_history"}:
         return history_items(tool, result)
     if tool in {"memory_list", "memory_recall"}:
         return [record_item(row) for row in result]

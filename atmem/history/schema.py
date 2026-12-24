@@ -105,4 +105,12 @@ CREATE TABLE IF NOT EXISTS history_idempotency(
   turn_id TEXT NOT NULL,
   PRIMARY KEY(session_pk, key)
 );
+CREATE TABLE IF NOT EXISTS history_saved(
+  agent TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sql TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(agent, name)
+);
 """

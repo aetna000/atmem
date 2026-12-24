@@ -61,6 +61,7 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `search_history` | Search past agent sessions (Claude Code, Codex, other hosts and app conversations); each hit has a ref. |
 | `read_history` | Read a past-session turn by ref with the turns around it. |
 | `history_sessions` | List recent past sessions, newest first. |
+| `query_history` | Run your own read-only SQL over past sessions and saved memories, and keep searches to run again. |
 | `history_append` | Add an app's conversation events to session history (idempotent per key). |
 
 `memory_remember` also accepts `metadata`, `agent_id`, `run_id` and

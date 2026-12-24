@@ -736,7 +736,7 @@ MCP tools: `receipts_status`, `trace`, `memory_capabilities`, `governance_worksp
 `memory_graph_history`, `memory_log_action`, and the Mem0/Supermemory-style
 aliases `add_memory`, `search_memory`, `list_memories`, `update_memory`, `forget_memory` and
 `get_profile`, and the session-history tools `search_history`, `read_history`,
-`history_sessions` and `history_append` (see [Session history](session-history.md)).
+`history_sessions`, `query_history` and `history_append` (see [Session history](session-history.md)).
 
 See the [integration guide](integration-guide.md),
 [audit search](audit-search.md), [semantic search](semantic-search.md),
@@ -750,7 +750,7 @@ VS Code Copilot Chat) and Cursor search their past sessions.
 without prompts); `atmem history enable <host>`, `sync`, `search`,
 `read`, `sessions`, `exclude`, `forget`, `connect <host> --apply` and
 `hold`/`release` cover the rest. Agents use the `search_history`,
-`read_history`, `history_sessions` and `history_append` MCP tools. The full
+`read_history`, `history_sessions`, `query_history` and `history_append` MCP tools. The full
 walk-through is in [Session history](session-history.md).
 
 ## Data, privacy, and recovery

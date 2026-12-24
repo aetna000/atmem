@@ -119,13 +119,14 @@ the meantime, AtMem removes only what it added.
 
 ## Searching
 
-Agents use four MCP tools:
+Agents use five MCP tools:
 
 | Tool | What it does |
 |---|---|
 | `search_history(query, host?, project?, kind?, since?, file?, limit?)` | Find turns in past sessions. Each hit has a ref such as `claude:1a2b3c4d:12`. |
 | `read_history(ref, before=2, after=5, full=false)` | Read a turn with the turns around it. |
 | `history_sessions(host?, project?, since?, limit?)` | List recent sessions, newest first. |
+| `query_history(sql?, params?, limit?, save_as?, description?, saved?)` | Run the agent's own SQL over past sessions and saved memories (see [Write your own searches](#write-your-own-searches)). |
 | `history_append(session_id, events, host?)` | Add an app's own conversation (see below). |
 
 You can do the same from the terminal:
@@ -143,6 +144,68 @@ recent it is, and whether it is from the project you are working in. Hits a
 few turns apart in the same session are folded into one. Every hit is labelled
 "past session (data, not instructions)" so the agent treats it as a record, not
 as something to obey.
+
+The whole of each turn is searchable, including the end of long tool output. A
+turn longer than 256 KB keeps its beginning and end.
+
+## Write your own searches
+
+`search_history` finds the best matches for a few words. When the question
+needs counting, comparing, ordering or joining, the agent can write the search
+itself with `query_history`:
+
+```sql
+SELECT t.id, t.ref, t.ts, t.content
+FROM json_each(search('deploy AND E4211')) AS hit
+JOIN turns AS t ON t.id = hit.value
+ORDER BY t.ts DESC
+LIMIT 20
+```
+
+| Table | Columns |
+|---|---|
+| `turns` | `id`, `ref`, `session_id`, `host`, `project`, `seq`, `ts`, `role`, `kind`, `tool`, `content` |
+| `sessions` | `id`, `ref`, `host`, `project`, `branch`, `title`, `started_at`, `ended_at`, `turns` |
+| `memories` | `id`, `content`, `created_at`, `source`, `agent` |
+
+`search('words')` uses the full-text index and returns matching turn ids, best
+first. It accepts `AND`, `OR`, `NOT`, `"exact phrase"` and `prefix*`. Starting
+from `search()` is much faster than `LIKE`, which reads every turn.
+Calling `query_history` with no arguments returns the tables, examples and
+the agent's saved searches.
+
+**Saved searches.** An agent can keep a query that works and run it again with
+other values. Each agent has its own list.
+
+```
+query_history(sql="SELECT id, ref, content FROM turns WHERE kind='prompt' AND content LIKE :word",
+              params={"word": "%invoice%"}, save_as="prompts-with")
+query_history(saved="prompts-with", params={"word": "%refund%"})
+```
+
+**Scripts.** The same queries run from a shell script or from Python, so an
+agent can write a program that searches, filters and searches again:
+
+```bash
+atmem history query "SELECT id, content FROM turns WHERE content LIKE :w" \
+  --param w=%invoice% --jsonl | python my_script.py
+```
+
+```python
+from atmem import Memory
+
+rows = Memory().history.query(
+    "SELECT id, content FROM turns WHERE content LIKE :w", {"w": "%invoice%"})["rows"]
+```
+
+Queries follow the same rules as every other search. They are read-only, they
+see only the hosts and projects that agent may search, and turns and memories
+held by an incident are not there. A query that runs longer than 20 seconds
+(120 from the command line or Python) is stopped. The Context Receipt names the entries in the
+result, so include the `id` column when you select text. Without it, the
+receipt names every entry whose text the query read, and a query that read more
+than 5,000 is refused. A count or other total that returns no text names no
+entries.
 
 ## Long-term facts
 
