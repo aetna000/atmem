@@ -1,6 +1,6 @@
 {
   "product": "memory_control_plane",
-  "version": "2.9.3",
+  "version": "2.9.2",
   "development_target": null,
   "release_status": "stable",
   "engine": "model_agnostic",

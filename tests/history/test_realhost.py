@@ -163,30 +163,3 @@ def test_codex_finds_a_codeword_from_an_earlier_session(tmp_path, monkeypatch):
     answer = last.read_text() if last.exists() else second.stdout
     assert codeword in answer, (second.stdout[-2000:], second.stderr[-2000:])
     assert "search_history" in _search_receipts(tmp_path)
-
-
-def test_claude_code_writes_its_own_query(tmp_path, monkeypatch):
-    claude = _binary("claude")
-    env = _environment(tmp_path)
-    work = tmp_path / "work"
-    work.mkdir()
-    monkeypatch.setenv("ATMEM_HOME", env["ATMEM_HOME"])
-    monkeypatch.setenv("ATMEM_DB", env["ATMEM_DB"])
-    from atmem.history.api import HistoryService
-
-    service = HistoryService()
-    for day in range(1, 8):
-        service.append(f"day-{day}", [{"content": f"Deploy {'failed' if day in (2, 5, 6) else 'passed'} for heron-service.",
-                                       "timestamp": f"2026-12-0{day}T09:00:00Z"}], host="ops")
-    service.close()
-    config = tmp_path / "mcp.json"
-    config.write_text(json.dumps({"mcpServers": {"atmem": {"command": _mcp_argv()[0], "args": _mcp_argv()[1:],
-                      "env": {k: env[k] for k in ("ATMEM_HOME", "ATMEM_DB", "ATMEM_HISTORY", "ATMEM_AGENT_ID")}}}}))
-    done = subprocess.run([claude, "-p", "How many times did the heron-service deploy fail, according to my past sessions? "
-                           "Count them with your own SQL through the query_history tool. Reply with only the number.",
-                           "--model", "haiku", "--mcp-config", str(config), "--strict-mcp-config",
-                           "--allowedTools", "mcp__atmem__query_history"],
-                          cwd=work, env=env, capture_output=True, text=True, timeout=TIMEOUT)
-    assert done.returncode == 0, done.stderr[-2000:]
-    assert "3" in done.stdout
-    assert "query_history" in _search_receipts(tmp_path)

@@ -143,7 +143,7 @@ def test_connect_codex_apply_and_restore(hist, monkeypatch, capsys):
     server = parsed["mcp_servers"]["atmem"]
     assert server["command"] == sys.executable and server["args"][-1] == "mcp" and "-m" in server["args"]
     assert server["env"]["ATMEM_HOME"]
-    assert "all search_history" in agents.read_text() and agents.read_text().startswith("# My rules")
+    assert "call search_history" in agents.read_text() and agents.read_text().startswith("# My rules")
     run(monkeypatch, capsys, "history", "connect", "codex", "--apply")
     assert config.read_text().count("[mcp_servers.atmem]") == 1
     code, out, _ = run(monkeypatch, capsys, "history", "connect", "codex", "--restore")
@@ -208,7 +208,7 @@ def test_connect_gemini_apply_and_restore(agent_homes, monkeypatch, capsys):
     groups = {g["matcher"]: g["hooks"][0] for g in value["hooks"]["SessionStart"]}
     assert set(groups) == {"startup", "resume"}
     assert "--format gemini-hook" in groups["startup"]["command"] and groups["startup"]["timeout"] == 15000
-    assert "all search_history" in context.read_text()
+    assert "call search_history" in context.read_text()
     run(monkeypatch, capsys, "history", "connect", "gemini", "--apply")
     assert len(json.loads(settings.read_text())["hooks"]["SessionStart"]) == 2
     code, _, _ = run(monkeypatch, capsys, "history", "connect", "gemini", "--restore")
@@ -251,7 +251,7 @@ def test_connect_copilot_apply_and_restore(agent_homes, monkeypatch, capsys):
     entry = hook["hooks"]["SessionStart"][0]
     assert hook["version"] == 1 and entry["timeoutSec"] == 15
     assert "--format copilot-hook" in entry["bash"] and entry["powershell"].startswith("& ")
-    assert "all search_history" in (base / "copilot-instructions.md").read_text()
+    assert "call search_history" in (base / "copilot-instructions.md").read_text()
     code, _, _ = run(monkeypatch, capsys, "history", "connect", "copilot", "--restore")
     assert code == 0 and mcp.read_bytes() == original
     assert not (base / "hooks" / "atmem-history.json").exists() and mine.exists()

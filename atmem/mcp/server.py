@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.3"
+    SERVER_VERSION = "2.9.2"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -88,9 +88,9 @@ CORE_TOOLS = frozenset({
     # Host turn-staging hooks used by integrations; not listed in tools/list.
     "memory_stage_user_message", "memory_clear_user_message",
     # Session history: search past agent sessions, add app conversations.
-    "search_history", "read_history", "history_sessions", "query_history", "history_append",
+    "search_history", "read_history", "history_sessions", "history_append",
 })
-HISTORY_TOOLS = frozenset({"search_history", "read_history", "history_sessions", "query_history", "history_append"})
+HISTORY_TOOLS = frozenset({"search_history", "read_history", "history_sessions", "history_append"})
 
 class MCPServer:
     def __init__(
@@ -250,14 +250,9 @@ class MCPServer:
         )
         if {"search_history", "read_history"} <= listed:
             text += (
-                " Past conversations are searchable too: when memory has no answer, call search_history. "
-                "Before you send, book, buy or write something for the user, look up the people, details and "
-                "preferences it depends on, and check whether a later message changed them."
+                " For questions about earlier coding sessions, call search_history, "
+                "then read_history to open a result."
             )
-            if "query_history" in listed:
-                text += (
-                    " For SQL, use query_history."
-                )
         workspace = "".join(c for c in os.environ.get("ATMEM_WORKSPACE_NAME", "") if c.isprintable())[:100]
         if workspace:
             text += f" This server is the workspace {json.dumps(workspace, ensure_ascii=False)}."
@@ -1495,7 +1490,7 @@ class MCPServer:
         for tool in tools[:2]:
             tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
         for tool in tools:
-            if tool["name"] in {"search_history", "read_history", "history_sessions", "query_history"}:
+            if tool["name"] in {"search_history", "read_history", "history_sessions"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
             if tool["name"] in {"search_memory", "list_memories", "get_profile"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}

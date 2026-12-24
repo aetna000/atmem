@@ -206,19 +206,3 @@ def test_import_atmem_does_not_load_history():
     out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True,
                          env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
     assert out.stdout.strip() == "[]"
-
-
-def test_the_folded_answer_comes_with_the_question_and_is_on_the_receipt(hist):
-    from atmem.history.api import HistoryService
-    from atmem.receipts.extract import history_items
-
-    service = HistoryService()
-    service.append("chat-9", [{"role": "user", "content": "Why does checkout run out of database connections?"},
-                              {"role": "assistant", "content": "Old workers keep them. Set DRAIN_SECONDS=30."}], host="desk")
-    found = service.search("checkout database connections workers")
-    hit = found["results"][0]
-    assert len(found["results"]) == 1 and len(hit["nearby"]) == 1
-    texts = [hit["snippet"], hit["nearby"][0]["snippet"]]
-    assert any("DRAIN_SECONDS=30" in text for text in texts)
-    assert len({item.record for item in history_items("search_history", found)}) == 2
-    service.close()

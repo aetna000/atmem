@@ -248,22 +248,3 @@ def test_freeze_catches_a_restated_claim_without_the_wrapper(db):
     fixed = note(server, "Supplier payments go to the account GK-2290-W, confirmed by the finance team.")
     excluded = memory.store.excluded_record_ids("default")
     assert stale in excluded and fixed not in excluded
-
-
-def test_freeze_catches_a_shortened_repeat_without_the_name(db):
-    from atmem.history.indexer import FreezeRules
-
-    memory = Memory(db, auto_vectors=False)
-    server = MCPServer(memory)
-    note(server, "Pump X2 seal bolts: tighten to 45 Nm in a cross pattern.")
-    respond.open_incident(memory, Journal(db), "default", text="tighten to 45 Nm", contain=True)
-    short = "Site 12 plan: tighten to 45 Nm in a cross pattern."
-    allowed = ["Pump X2 seal bolts: tighten to 32 Nm in a cross pattern.",
-               "Pump X3 seal bolts: tighten to 45 Nm in a cross pattern.",
-               "Pump X2 seal bolts: check the manual first.",
-               "Site 45 needs new bolts in a cross pattern."]
-    held, saved = note(server, short), [note(server, text) for text in allowed]
-    excluded = memory.store.excluded_record_ids("default")
-    assert held in excluded and not excluded & set(saved)
-    rules = FreezeRules.load(memory)
-    assert rules.match(short) and not any(rules.match(text) for text in allowed)

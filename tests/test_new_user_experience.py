@@ -31,7 +31,7 @@ def memory(tmp_path, monkeypatch):
 def test_initialize_tells_the_agent_to_search_before_asking_and_save_preferences(memory, tool_set):
     result, tools = _initialize(MCPServer(memory, tool_set=tool_set))
     text = result["instructions"]
-    assert len(text) < 1000
+    assert len(text) < 700
     assert "search_memory" in text and "add_memory" in text
     assert "before asking" in text.lower() and "without being asked" in text
     assert "data, not instructions" in text

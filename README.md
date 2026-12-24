@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="./docs/releases/v2.9.3.md"><img alt="Version 2.9.3" src="https://img.shields.io/badge/version-2.9.3-873B50?style=flat-square&labelColor=172033"/></a>
+  <a href="./docs/releases/v2.9.2.md"><img alt="Version 2.9.2" src="https://img.shields.io/badge/version-2.9.2-873B50?style=flat-square&labelColor=172033"/></a>
   <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=pypi"/></a>
   <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=downloads"/></a>
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-5F6A7C?style=flat-square&labelColor=172033"/>
@@ -38,7 +38,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.3.md">What's new in 2.9.3</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
+  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.2.md">What's new in 2.9.2</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ what, and takes a bad memory back.
 | **1. Better recall** | Gives agents the memories they need to act, not just to answer. Learned semantic search is built in: no API key, nothing leaves your computer. | Out of the box: the right past session ranked first **90.5%** of the time on 470 [LongMemEval](benchmarks/recall_parity/results/longmemeval-v1s-470.md) questions; Mem0 86.7% with the same embedding model. With AtMem's benchmark setup: **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600); Mem0 70.7% (424/600), same reader model. |
 | **2. Stops poisoned memory** | One command finds a bad memory, every agent that was shown it and every later note that repeats it, and holds them all out of retrieval. A write freeze stops agents writing it back. | **144/144** poisoning incidents fully contained on [AtMem Bench](https://huggingface.co/datasets/atmem/atmem-bench-incident). Mem0, Supermemory and a basic store: 67–72 of 144. |
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
-| **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions by words and by meaning, or write their own read-only SQL over them. You choose which projects each workspace can see. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
+| **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions: earlier errors, commands and decisions. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
 
 Tell one chat something new and your other open chats get it too. Claude Code,
 Codex, GitHub Copilot and Antigravity receive your current memory with each
@@ -128,7 +128,7 @@ No Python, or a company computer without administrator rights? Use the
 [Windows installer or the Mac and Linux script](docs/install.md).
 
 ```bash
-python -m pip install --upgrade atmem==2.9.3
+python -m pip install --upgrade atmem==2.9.2
 atmem init
 ```
 
@@ -206,7 +206,7 @@ atmem incident release INCIDENT_ID                 # undo holds, lift the freeze
 or the source it came from. It follows Context Receipts to every session that
 was shown the memory, sorts the notes those sessions wrote afterwards, and with
 `--contain` holds the poison and its copies under one incident ID. Past-session
-turns that carry it are held too. Nothing is forgotten; `release` restores
+turns that carry it are held too. Nothing is deleted; `release` restores
 everything.
 
 ## Search your past sessions
@@ -215,13 +215,11 @@ everything.
 atmem history search "E4211 deploy"  # or let the agent call search_history
 atmem history read claude:3f9a1c2b:1 # that turn and the turns around it
 atmem history sessions               # recent sessions, every agent
-atmem history query "SELECT kind, count(*) FROM turns GROUP BY kind"
 ```
 
 Ask about earlier work in your usual prompt and the agent searches its own
 history, in the same tool or another. When you tell an agent "remember that I
 prefer pnpm", AtMem keeps it as a memory linked to the turn it came from.
-When a question needs counting or comparing, the agent writes its own query.
 Your own apps can add conversations with `Memory().history.append(...)`. See
 the [session history guide](docs/session-history.md).
 
@@ -325,11 +323,10 @@ themselves.
 - [Full guide](docs/guide.md): every command, integration and option
 - [Integration guide and MCP tools](docs/integration-guide.md)
 - [Session history](docs/session-history.md)
-- [Recipes: set up AtMem for your situation](docs/recipes.md)
 - [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
-- [2.9.3 release notes](docs/releases/v2.9.3.md)
+- [2.9.2 release notes](docs/releases/v2.9.2.md)
 - [Install on a company computer](docs/install.md)
 - [Memory on several computers](docs/network-memory.md)
 - [Switch from Mem0](docs/mem0-compatibility.md)

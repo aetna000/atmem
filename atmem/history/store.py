@@ -15,7 +15,8 @@ from typing import Any, Iterable, Iterator
 from . import rank
 from .schema import SCHEMA, SCHEMA_VERSION
 
-MAX_CONTENT = 256 * 1024
+MAX_CONTENT = 64 * 1024
+MAX_TOOL_INDEX = 2 * 1024
 
 
 def now_iso() -> str:
@@ -225,33 +226,6 @@ class HistoryStore:
         else:
             self.db.execute("COMMIT")
 
-    def index_whole_tool_output(self, seconds: float = 2.0) -> bool:
-        """Make tool output saved by AtMem 2.9 and earlier searchable past its first 2 KB. True when done.
-
-        Works through old rows in small steps and remembers where it stopped, so a large index never
-        holds up a pass.
-        """
-        def meta(key: str) -> int | None:
-            row = self.db.execute("SELECT value FROM history_meta WHERE key=?", (key,)).fetchone()
-            return int(row[0]) if row else None
-
-        last = meta("tool_index_last")
-        if last is None:
-            last = self.db.execute("SELECT coalesce(max(rowid),0) FROM history_turns").fetchone()[0]
-            self.db.execute("INSERT OR IGNORE INTO history_meta VALUES('tool_index_last',?)", (str(last),))
-        at, deadline = meta("tool_index_at") or 0, time.monotonic() + seconds
-        while at < last:
-            if time.monotonic() > deadline:
-                return False
-            upper = min(last, at + 2000)
-            with self.transaction():
-                self.db.execute("""UPDATE history_turns SET index_text=content WHERE rowid>? AND rowid<=?
-                                   AND kind IN ('tool_call','tool_result') AND length(index_text)<length(content)""",
-                                (at, upper))
-                self.db.execute("INSERT OR REPLACE INTO history_meta VALUES('tool_index_at',?)", (str(upper),))
-            at = upper
-        return True
-
     # ---------------------------------------------------------------- sources
     def source(self, source_id: str) -> dict[str, Any] | None:
         row = self.db.execute("SELECT * FROM history_sources WHERE source_id=?", (source_id,)).fetchone()
@@ -412,7 +386,7 @@ class HistoryStore:
                project: str | None = None, kind: str | None = None, since: str | None = None,
                file: str | None = None, limit: int = 10, boost_project: str | None = None,
                exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
-        limit = max(1, min(int(limit), rank.MAX_HITS))
+        limit = max(1, min(int(limit), 20))
         if not hosts:
             return []
         tokens = rank.query_tokens(query)
@@ -461,19 +435,7 @@ class HistoryStore:
                 hits[row["turn_id"]] = dict(row)
             if len(hits) >= pool:
                 break
-        # Word matches and turns close in meaning are two ranked lists; a turn high on either comes first.
         now = datetime.now(timezone.utc)
-        words = sorted(hits, key=lambda tid: rank.score(hits[tid]["bm"], hits[tid]["kind"], hits[tid]["ts"],
-                                                        hits[tid]["project_key"], boost_project, now), reverse=True)
-        from . import meaning
-
-        close = dict(meaning.closest(self, query, " AND ".join(where), params))
-        for tid in close:
-            if tid not in hits:
-                hits[tid] = {**self.turn(tid), "bm": None}
-        near = sorted(close, key=lambda tid: close[tid] * rank.near_weight(
-            hits[tid]["kind"], hits[tid]["ts"], hits[tid]["project_key"], boost_project, now), reverse=True)
-        scores = rank.combine(words, near)
         prepared = []
         for row in hits.values():
             prepared.append({
@@ -492,9 +454,7 @@ class HistoryStore:
                 "snippet": rank.snippet(row["content"], tokens),
                 "content_sha256": row["content_sha256"],
                 "provenance": rank.PROVENANCE,
-                "found_by": [name for name, found in (("words", row["bm"] is not None), ("meaning", row["turn_id"] in close))
-                             if found],
-                "score": scores[row["turn_id"]],
+                "score": rank.score(row["bm"], row["kind"], row["ts"], row["project_key"], boost_project, now),
             })
         return rank.merge_hits(prepared, limit)
 
@@ -578,10 +538,6 @@ class HistoryStore:
             return {"sessions": len(pks), "turns": turns}
 
     # ----------------------------------------------------------------- status
-    def has_app_sessions(self) -> bool:
-        """Whether an app added its own conversations, which need no session files."""
-        return bool(self.db.execute("SELECT EXISTS (SELECT 1 FROM history_sessions WHERE origin='api')").fetchone()[0])
-
     def status(self) -> dict[str, Any]:
         hosts: dict[str, Any] = {}
         for row in self.db.execute(
@@ -597,7 +553,5 @@ class HistoryStore:
                 unknown[key] = unknown.get(key, 0) + int(value)
         held = self.db.execute("SELECT COUNT(DISTINCT turn_id) FROM history_holds").fetchone()[0]
         facts = self.db.execute("SELECT COUNT(*) FROM history_facts").fetchone()[0]
-        from . import meaning
-
-        return {"hosts": hosts, "meaning": meaning.progress(self), "held_turns": held, "linked_facts": facts, "unknown_record_types": unknown,
+        return {"hosts": hosts, "held_turns": held, "linked_facts": facts, "unknown_record_types": unknown,
                 "path": str(self.path)}

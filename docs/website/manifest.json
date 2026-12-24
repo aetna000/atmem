@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.3",
+  "version": "2.9.2",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,11 +11,6 @@
     "releases": "Releases"
   },
   "pages": [
-    {
-      "slug": "releases/2.9.3",
-      "title": "AtMem 2.9.3 \u2014 Your agents search everything you told them, their way",
-      "source": "docs/releases/v2.9.3.md"
-    },
     {
       "slug": "releases/2.9.2",
       "title": "AtMem 2.9.2 \u2014 Every extra on Python 3.15, clearer documentation",
@@ -355,11 +350,6 @@
       "slug": "examples",
       "title": "Examples",
       "source": "docs/website/examples.md"
-    },
-    {
-      "slug": "examples/recipes",
-      "title": "Recipes: set up AtMem for your situation",
-      "source": "docs/recipes.md"
     },
     {
       "slug": "examples/openclaw",
