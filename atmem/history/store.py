@@ -408,14 +408,9 @@ class HistoryStore:
             "SELECT turn_id FROM history_facts WHERE subject_id=? AND record_id=?", (subject, record_id))]
 
     # ----------------------------------------------------------------- search
-    def search(self, query: str, *, hosts: list[str], projects: list[str] | None = None,
-               project: str | None = None, kind: str | None = None, since: str | None = None,
-               file: str | None = None, limit: int = 10, boost_project: str | None = None,
-               exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
-        limit = max(1, min(int(limit), rank.MAX_HITS))
-        if not hosts:
-            return []
-        tokens = rank.query_tokens(query)
+    def _visible(self, hosts: list[str], projects: list[str] | None, project: str | None,
+                 exclude_projects: Iterable[str], exclude_sessions: Iterable[str]) -> tuple[list[str], list[Any]] | None:
+        """The conditions a turn must meet for this caller, or None when nothing can."""
         where = [f"s.host IN ({','.join('?' * len(hosts))})",
                  "NOT EXISTS (SELECT 1 FROM history_holds h WHERE h.turn_id=t.turn_id)"]
         params: list[Any] = list(hosts)
@@ -424,7 +419,7 @@ class HistoryStore:
             params += [project, project]
         if projects is not None:
             if not projects:
-                return []
+                return None
             where.append("(" + " OR ".join("coalesce(s.project_key,'') GLOB ?" for _ in projects) + ")")
             params += list(projects)
         for pattern in exclude_projects:
@@ -433,6 +428,20 @@ class HistoryStore:
         for native in exclude_sessions:
             where.append("s.native_id<>?")
             params.append(native.split(":", 1)[-1])
+        return where, params
+
+    def search(self, query: str, *, hosts: list[str], projects: list[str] | None = None,
+               project: str | None = None, kind: str | None = None, since: str | None = None,
+               file: str | None = None, limit: int = 10, boost_project: str | None = None,
+               exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
+        limit = max(1, min(int(limit), rank.MAX_HITS))
+        if not hosts:
+            return []
+        tokens = rank.query_tokens(query)
+        visible = self._visible(hosts, projects, project, exclude_projects, exclude_sessions)
+        if visible is None:
+            return []
+        where, params = visible
         if kind:
             where.append("t.kind=?")
             params.append(kind)
@@ -497,6 +506,61 @@ class HistoryStore:
                 "score": scores[row["turn_id"]],
             })
         return rank.merge_hits(prepared, limit)
+
+    def standing_rules(self, doing: str, *, hosts: list[str], projects: list[str] | None = None,
+                       project: str | None = None, exclude_projects: Iterable[str] = (),
+                       exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
+        """Short things the user said about how work like ``doing`` should be done, oldest first.
+
+        Rules are often spread over a few messages in a row, so the short ones around a match come too.
+        """
+        visible = self._visible(hosts, projects, project, exclude_projects, exclude_sessions) if hosts else None
+        if visible is None or not doing.strip():
+            return []
+        where, params = visible
+        where = [*where, "t.kind='prompt'", f"length(t.content)<={rank.RULE_CHARS}"]
+        condition = " AND ".join(where)
+        from . import meaning
+
+        found = [tid for tid, _ in meaning.closest(self, doing, condition, params, limit=600)]
+        if not found:
+            match = rank.fts_queries(" ".join(w for w in rank.query_tokens(doing) if len(w) > 3))
+            found = [row[0] for row in self.db.execute(
+                f"""SELECT t.turn_id FROM history_fts JOIN history_turns t ON t.rowid=history_fts.rowid
+                    JOIN history_sessions s ON s.session_pk=t.session_pk
+                    WHERE history_fts MATCH ? AND {condition} ORDER BY bm25(history_fts) LIMIT 600""",
+                [match[-1], *params])] if match else []
+        chosen: dict[str, dict[str, Any]] = {}
+        texts: set[str] = set()
+
+        def take(turn: dict[str, Any] | None) -> bool:
+            if turn is None or turn["turn_id"] in chosen:
+                return False
+            text = " ".join(rank.query_tokens(turn["content"]))
+            if text in texts:
+                return False
+            texts.add(text)
+            chosen[turn["turn_id"]] = turn
+            return True
+
+        rules = 0
+        for tid in found:
+            turn = self.turn(tid)
+            if turn is None or not rank.is_rule(turn["content"]) or not take(turn):
+                continue
+            rules += 1
+            around = self.db.execute(
+                f"""SELECT t.turn_id FROM history_turns t JOIN history_sessions s ON s.session_pk=t.session_pk
+                    WHERE {condition} AND s.host=? AND coalesce(s.project_key,'')=? AND t.ts BETWEEN ? AND ?
+                    ORDER BY t.ts, t.seq LIMIT 6""",
+                [*params, turn["host"], turn["project_key"] or "", *rank.around(turn["ts"])]) if turn["ts"] else []
+            for row in around:
+                take(self.turn(row[0]))
+            if rules >= rank.RULES:
+                break
+        return [{"ref": self.ref_for(t["host"], t["native_id"], t["seq"]), "turn_id": t["turn_id"],
+                 "session_pk": t["session_pk"], "ts": t["ts"], "text": " ".join(t["content"].split())}
+                for t in sorted(chosen.values(), key=lambda t: (t["ts"] or "", t["seq"]))]
 
     def find_text(self, text: str, limit: int = 200) -> list[dict[str, Any]]:
         """Turns containing ``text``: an exact-phrase search first, then a plain substring scan."""

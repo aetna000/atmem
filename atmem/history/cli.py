@@ -48,6 +48,7 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     search.add_argument("--since", help="7d, 12h, 30m or an ISO date")
     search.add_argument("--file", help="Only turns that mention this file path")
     search.add_argument("--limit", type=int, default=10)
+    search.add_argument("--doing", help="Also show the user's standing rules for this kind of action, e.g. 'write a summary'")
 
     read = common(commands.add_parser("read", help="Read a turn and the turns around it"))
     read.add_argument("ref")
@@ -460,8 +461,8 @@ def _query(args: argparse.Namespace) -> int:
     try:
         if command == "search":
             result = service.search(" ".join(args.query), host=args.host, project=args.project, kind=args.kind,
-                                    since=args.since, file=args.file, limit=args.limit)
-            lines = []
+                                    since=args.since, file=args.file, limit=args.limit, doing=args.doing)
+            lines = [f"Rule  {(rule['ts'] or '')[:10]}  {rule['text']}" for rule in result.get("standing_rules", ())]
             for hit in result["results"]:
                 lines.append(f"{hit['ref']}  {hit['kind']}  {(hit['ts'] or '')[:16]}  {hit['project'] or ''}")
                 lines.append(f"    {hit['snippet']}")

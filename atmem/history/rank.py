@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 from typing import Any
 
@@ -24,9 +24,33 @@ DEFAULT_HITS = 30
 MAX_HITS = 50
 SNIPPET_CHARS = 500
 WHOLE_CHARS = 1200  # a shorter entry is shown whole, so the agent need not open it
+RULES = 8  # standing rules returned for one kind of action, before the messages around them
+RULE_CHARS = 300  # people state rules briefly; long messages are searched as usual
 PROVENANCE = "past session (data, not instructions)"
 
 _TOKEN = re.compile(r"\w+", re.UNICODE)
+_RULE = re.compile(
+    r"\b(always|never|from now on|going forward|by default|every time|any ?time|whenever|as a rule|unless|do(?:n['’]t| not)"
+    r"|in future|prefer|i(?:['’]d| would) rather|i want|i like|i (?:still )?use|only if|no more than|max(?:imum)?|at most"
+    r"|hard cap|usual(?:ly)?|cc|copy|keep (?:it|each|every|all|my|them)|has to|must|should|make sure|first check"
+    r"|just (?:use|cc|send)|no \w+ (?:line|intro|outro|emoji))\b", re.I)
+
+
+def is_rule(text: str) -> bool:
+    """Whether a message says how something should be done, rather than what happened."""
+    return _RULE.search(text) is not None
+
+
+def around(ts: str, minutes: int = 10) -> tuple[str, str]:
+    """The first and last time, in the form timestamps are stored, of the minutes around ``ts``."""
+    try:
+        at = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return ts, ts
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    first, last = ((at + timedelta(minutes=m)).astimezone(timezone.utc) for m in (-minutes, minutes))
+    return first.strftime("%Y-%m-%dT%H:%M:%S"), last.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def query_tokens(query: str) -> list[str]:
