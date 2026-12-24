@@ -31,6 +31,7 @@ READ = frozenset(
         "context_read",
         "search_history",
         "read_history",
+        "check_draft",
         "history_sessions",
         "query_history",
     ]
@@ -115,6 +116,9 @@ def history_items(tool, result):
         session = result.get("session") or {}
         return [text_item(t["turn_id"], t["text"], source=t.get("session_pk") or session["session_pk"], kind="turn")
                 for t in result["turns"] if t["text"] and not t["held"]]
+    if tool == "check_draft":
+        return [text_item(row["turn_id"], row["text"], source=row["session_pk"], kind="turn")
+                for row in (*result["left_out"], *result["standing_rules"])]
     if tool == "history_sessions":
         return [json_item(s, "session", s["session_pk"]) for s in result["sessions"]]
     if tool == "query_history":
@@ -136,7 +140,7 @@ def history_items(tool, result):
 def read_items(tool, result, selection):
     if result is None:
         return []
-    if tool in {"search_history", "read_history", "history_sessions", "query_history"}:
+    if tool in {"search_history", "read_history", "check_draft", "history_sessions", "query_history"}:
         return history_items(tool, result)
     if tool in {"memory_list", "memory_recall"}:
         return [record_item(row) for row in result]

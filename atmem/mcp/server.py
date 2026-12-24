@@ -88,9 +88,9 @@ CORE_TOOLS = frozenset({
     # Host turn-staging hooks used by integrations; not listed in tools/list.
     "memory_stage_user_message", "memory_clear_user_message",
     # Session history: search past agent sessions, add app conversations.
-    "search_history", "read_history", "history_sessions", "query_history", "history_append",
+    "search_history", "read_history", "check_draft", "history_sessions", "query_history", "history_append",
 })
-HISTORY_TOOLS = frozenset({"search_history", "read_history", "history_sessions", "query_history", "history_append"})
+HISTORY_TOOLS = frozenset({"search_history", "read_history", "check_draft", "history_sessions", "query_history", "history_append"})
 
 class MCPServer:
     def __init__(
@@ -1501,7 +1501,7 @@ class MCPServer:
         for tool in tools[:2]:
             tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
         for tool in tools:
-            if tool["name"] in {"search_history", "read_history", "history_sessions", "query_history"}:
+            if tool["name"] in {"search_history", "read_history", "check_draft", "history_sessions", "query_history"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}
             if tool["name"] in {"search_memory", "list_memories", "get_profile"}:
                 tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False}

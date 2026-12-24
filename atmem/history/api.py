@@ -33,7 +33,7 @@ from .store import HistoryStore, project_key, session_pk, turn_id
 
 log = logging.getLogger(__name__)
 
-READ_TOOLS = ("search_history", "read_history", "history_sessions", "query_history")
+READ_TOOLS = ("search_history", "read_history", "check_draft", "history_sessions", "query_history")
 MAX_REFS = 50  # entries read together in one call
 MAX_PERIOD = 100  # entries of a period in one call
 MAX_TIMELINE = 60_000  # characters in one such call
@@ -290,6 +290,37 @@ class HistoryService:
         if missing:
             outcome["not_found"] = missing
         self._receipt("read_history", args, outcome)
+        return outcome
+
+    def check(self, draft: str, *, refs: list[str] | None = None, doing: str | None = None) -> dict[str, Any]:
+        """What a draft leaves out of the entries it relies on, what they do not support, and the user's rules."""
+        if not isinstance(draft, str) or not draft.strip():
+            raise ValueError("draft must be non-empty text")
+        args = {"draft_characters": len(draft), "refs": refs, "doing": doing}
+        recorder, self.recorder = self.recorder, None  # one receipt for the whole check
+        try:
+            if refs:
+                turns = self.timeline(refs=refs, full=True)["turns"]
+            else:
+                found = self.search(" ".join(draft.split())[:600], limit=8)["results"]
+                turns = [{**hit, "text": hit["snippet"]} for hit in sorted(found, key=lambda hit: hit["ts"] or "")]
+            rules = self.store.standing_rules(
+                str(doing), hosts=self.readable_hosts(), projects=self._projects(),
+                exclude_projects=self.config.exclude_projects,
+                exclude_sessions=self.config.exclude_sessions) if doing and str(doing).strip() else []
+        except PermissionError:
+            self.recorder = recorder
+            self._receipt("check_draft", args, None, denied=True)
+            raise
+        finally:
+            self.recorder = recorder
+        from .check import compare
+
+        keys = ("ref", "turn_id", "session_pk", "ts", "kind", "text")
+        left, unsupported = compare(draft, [{key: turn.get(key) for key in keys} for turn in turns])
+        outcome = {"checked": [turn["ref"] for turn in turns], "left_out": left, "not_in_sources": unsupported,
+                   "standing_rules": rules}
+        self._receipt("check_draft", args, outcome)
         return outcome
 
     def query(self, sql: str | None = None, params: Any = None, *, saved: str | None = None, save_as: str | None = None,
@@ -549,6 +580,9 @@ class MemoryHistory:
 
     def timeline(self, **options: Any) -> dict[str, Any]:
         return self._get().timeline(**options)
+
+    def check(self, draft: str, **options: Any) -> dict[str, Any]:
+        return self._get().check(draft, **options)
 
     def sessions(self, **options: Any) -> dict[str, Any]:
         return self._get().sessions(**options)

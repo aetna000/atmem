@@ -29,7 +29,7 @@ SAVED_TOOLS = frozenset({"add_memory", "memory_remember", "update_memory", "hist
 SEARCHED_TOOLS = frozenset({"search_memory", "memory_recall", "memory_recall_block", "memory_context_pack",
                             "get_profile", "list_memories"})
 CHAT_SEARCH_TOOLS = frozenset({"search_history", "query_history", "history_sessions"})
-CHAT_READ_TOOLS = frozenset({"read_history"})
+CHAT_READ_TOOLS = frozenset({"read_history", "check_draft"})
 DELETED_TOOLS = frozenset({"forget_memory", "delete_memory", "memory_forget"})
 MAX_QUEUE = 200
 MAX_EVENTS_PER_REPORT = 50
