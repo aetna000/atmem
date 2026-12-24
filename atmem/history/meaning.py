@@ -21,6 +21,7 @@ KINDS = ("prompt", "answer", "summary", "compaction")
 MAX_CHARS = 1500
 BATCH = 16
 CANDIDATES = 200
+SWITCH_AFTER = 24 * 3600.0
 _LOCK = threading.RLock()
 _EMBEDDER: tuple[str, Any] | None = None
 
@@ -29,15 +30,44 @@ def enabled() -> bool:
     return os.environ.get("ATMEM_HISTORY_MEANING", "").lower() not in {"0", "off", "no"}
 
 
-def embedder() -> Any | None:
+def _choice(store: Any | None) -> Any | None:
+    """The model for this index. It stays with the one it began with: another model means every vector anew,
+    so a local model server that is briefly away only pauses search by meaning."""
+    from atmem.semantic.defaults import choose_default
+
+    def meta(key: str) -> str | None:
+        row = store.db.execute("SELECT value FROM history_meta WHERE key=?", (key,)).fetchone()
+        return row[0] if row else None
+
+    choice = choose_default()
+    if store is None:
+        return choice if choice.learned else None
+    began, now = meta("meaning_model"), f"{choice.provider}:{choice.model}" if choice.learned else None
+    if began is None or began == now or choice.reason == "configured":
+        if now is not None and began != now:
+            store.db.execute("INSERT OR REPLACE INTO history_meta VALUES('meaning_model',?)", (now,))
+        if meta("meaning_away") and now is not None:
+            store.db.execute("DELETE FROM history_meta WHERE key='meaning_away'")
+        return choice if now is not None else None
+    away = meta("meaning_away")
+    if away is None:
+        store.db.execute("INSERT OR REPLACE INTO history_meta VALUES('meaning_away',?)", (str(time.time()),))
+    elif now is not None and time.time() - float(away) > SWITCH_AFTER:
+        store.db.execute("INSERT OR REPLACE INTO history_meta VALUES('meaning_model',?)", (now,))
+        store.db.execute("DELETE FROM history_meta WHERE key='meaning_away'")
+        return choice
+    return None
+
+
+def embedder(store: Any | None = None) -> Any | None:
     """The learned model already chosen for memories, or None when only word search is available."""
     global _EMBEDDER
     if not enabled():
         return None
-    from atmem.semantic.defaults import choose_default, create_default_embedder
+    from atmem.semantic.defaults import create_default_embedder
 
-    choice = choose_default()
-    if not choice.learned:
+    choice = _choice(store)
+    if choice is None:
         return None
     key = f"{choice.provider}:{choice.model}"
     with _LOCK:
@@ -110,7 +140,7 @@ def closest(store: Any, text: str, where: str, params: tuple | list = (), limit:
     if not store.db.execute("SELECT EXISTS (SELECT 1 FROM history_vectors)").fetchone()[0]:
         return []
     try:
-        model = embedder()
+        model = embedder(store)
         if model is None:
             return []
         import numpy as np

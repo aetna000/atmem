@@ -33,7 +33,7 @@ class Fake:
 
 @pytest.fixture
 def indexed(hist, monkeypatch):
-    monkeypatch.setattr(meaning, "embedder", lambda: Fake())
+    monkeypatch.setattr(meaning, "embedder", lambda store=None: Fake())
     hist.consent("claude")
     hist.write(hist.project / "a.jsonl", [hist.user("Book the van for Friday.", sid="a"),
                                           hist.user("Pay the invoice ending 4417.", sid="a")])
@@ -91,14 +91,14 @@ def test_forgetting_a_session_removes_its_vectors(indexed):
 def test_a_missing_or_failing_model_leaves_word_search(indexed, monkeypatch):
     _, store = indexed
     service = HistoryService(store=store)
-    monkeypatch.setattr(meaning, "embedder", lambda: None)
+    monkeypatch.setattr(meaning, "embedder", lambda store=None: None)
     assert service.search("invoice")["results"][0]["found_by"] == ["words"]
 
     class Broken(Fake):
         def embed_query(self, text):
             raise OSError("model file missing")
 
-    monkeypatch.setattr(meaning, "embedder", lambda: Broken())
+    monkeypatch.setattr(meaning, "embedder", lambda store=None: Broken())
     assert service.search("invoice")["results"][0]["found_by"] == ["words"]
     assert service.search("vehicle")["results"] == []
 
@@ -109,7 +109,7 @@ def test_vectors_of_another_model_are_not_compared(indexed, monkeypatch):
     class Newer(Fake):
         model_version = "fake-2"
 
-    monkeypatch.setattr(meaning, "embedder", lambda: Newer())
+    monkeypatch.setattr(meaning, "embedder", lambda store=None: Newer())
     assert HistoryService(store=store).search("vehicle")["results"] == []
     meaning.index(store, Newer(), 5)
     assert HistoryService(store=store).search("vehicle")["results"]
@@ -122,3 +122,33 @@ def test_text_with_only_a_session_id_still_names_the_turns_read(indexed):
     assert out["entries_read"] >= 1 and out.possible
     fake = service.query("SELECT 'ht_made_up' AS id, content FROM turns WHERE content LIKE '%4417%'")
     assert fake.possible
+
+
+def test_the_index_keeps_its_model_while_the_model_server_is_away(indexed, monkeypatch):
+    from atmem.semantic import defaults
+
+    _, store = indexed
+    monkeypatch.undo()
+    ollama = defaults.EmbedderChoice("ollama", "nomic-embed-text", True, "here", "ollama-present")
+    builtin = defaults.EmbedderChoice("onnx", "built-in", True, "here", "built-in")
+    now = [ollama]
+    monkeypatch.setattr(defaults, "choose_default", lambda **_: now[0])
+    assert meaning._choice(store) is ollama
+    now[0] = builtin
+    assert meaning._choice(store) is None and meaning._choice(store) is None
+    now[0] = ollama
+    assert meaning._choice(store) is ollama
+    now[0] = builtin
+    assert meaning._choice(store) is None
+    monkeypatch.setattr(meaning, "SWITCH_AFTER", -1.0)
+    assert meaning._choice(store) is builtin and meaning._choice(store) is builtin
+
+
+def test_reconnecting_updates_an_older_note_in_place():
+    from atmem.history.connect import AGENTS_END, AGENTS_START, AGENTS_TEXT, plan_agents, unplan_agents
+
+    old = f"# Mine\n\n{AGENTS_START}\n## Past sessions (AtMem)\nOld words.\n{AGENTS_END}\n\n# After\n".encode()
+    new = plan_agents(old).decode()
+    assert "Old words" not in new and AGENTS_TEXT in new and new.startswith("# Mine") and new.endswith("# After\n")
+    assert plan_agents(new.encode()).decode() == new
+    assert b"AtMem" not in unplan_agents(new.encode())

@@ -314,7 +314,7 @@ def _finish_meaning(store: Any, budget: float | None) -> None:
 
     from . import meaning
 
-    model = meaning.embedder()
+    model = meaning.embedder(store)
     if model is None:
         print("Search by meaning needs the local model: run `atmem semantic download`.", file=sys.stderr)
         return

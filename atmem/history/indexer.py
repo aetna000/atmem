@@ -505,7 +505,7 @@ class BackgroundIndexer:
                     # Vectors take the computer's time, so they get about half of it and only when a pass is done.
                     from . import meaning
 
-                    model = meaning.embedder()
+                    model = meaning.embedder(store)
                     if model is not None:
                         meaning.index(store, model, self.interval)
                 except Exception as error:  # noqa: BLE001 - keep serving MCP even if a pass fails
