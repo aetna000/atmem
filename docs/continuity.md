@@ -15,7 +15,7 @@ and LangGraph keeps its own scheduler and checkpointer.
 
 ## Try a real document
 
-Install `python -m pip install "atmem[langgraph-provider]==2.9.2"`.
+Install `python -m pip install "atmem[langgraph-provider]==2.9.3"`.
 Run `atmem init`, then `atmem status` to find your
 dashboard URL. Sign in and replace any temporary administrator password. Commands
 below assume the reported URL is `http://127.0.0.1:8768`; add `--url` otherwise.

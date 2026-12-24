@@ -25,7 +25,7 @@ PROVIDERS: tuple[dict, ...] = (
     {"name": "AtMem", "kind": "memory", "executables": ("atmem",), "modules": ("atmem", "atmem.cli"),
      "packages": ("atmem",), "hosts": ("atmem.ai",), "hints": ("atmem",),
      "tools": ("search_memory", "add_memory", "memory_recall", "memory_remember", "memory_recall_block",
-               "memory_context_pack", "search_history", "read_history", "history_sessions", "list_memories",
+               "memory_context_pack", "search_history", "read_history", "history_sessions", "query_history", "list_memories",
                "memory_list", "memory_get_record", "trace", "receipts_status")},
     {"name": "Mem0", "kind": "memory", "packages": ("mem0-mcp", "mem0-mcp-server", "@mem0/mcp-server", "mem0ai"),
      "hosts": ("mem0.ai",), "hints": ("mem0",), "cloud_env": ("MEM0_API_KEY",),

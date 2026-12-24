@@ -1,7 +1,7 @@
 # Compatibility and upgrades
 
-AtMem 2.9.2 runs on Python 3.10 to 3.15, on Windows, macOS and Linux. It pairs with OpenClaw
-bridge 2.9.2. AtBot 0.1.3 and AtFlows 0.1.8 are optional add-ons.
+AtMem 2.9.3 runs on Python 3.10 to 3.15, on Windows, macOS and Linux. It pairs with OpenClaw
+bridge 2.9.3. AtBot 0.1.3 and AtFlows 0.1.8 are optional add-ons.
 
 ## Check your installation
 
@@ -19,7 +19,7 @@ Back up the AtMem home, memory database and encryption keys. Let active tasks
 finish and stop the services you own before changing installed packages.
 
 ```bash
-python -m pip install --upgrade atmem==2.9.2
+python -m pip install --upgrade atmem==2.9.3
 ```
 
 Run your `atmem setup` command again for each agent, then restart the agents. If you use OpenClaw, run `atmem openclaw upgrade` and
@@ -32,4 +32,4 @@ Keep the pre-upgrade backup. A package downgrade does not undo a data migration.
 Restore a compatible backup into a separate environment rather than replacing a
 live data store with an older copy. Follow the [upgrade and support guide](../upgrade-and-support.md).
 
-See the [release notes](../releases/v2.9.2.md) for this version’s defaults and changes.
+See the [release notes](../releases/v2.9.3.md) for this version’s defaults and changes.

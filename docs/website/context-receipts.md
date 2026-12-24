@@ -4,7 +4,7 @@ Context Receipts let you see what an agent was shown. If a memory turns out to b
 
 ## Try it with three agents on one laptop
 
-Install the gateway with `python -m pip install atmem==2.9.2`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
+Install the gateway with `python -m pip install atmem==2.9.3`. Each host can start its own `atmem mcp` process. Give all three the same database and subject. Set a distinct `ATMEM_AGENT_ID` in each host's MCP environment. For example, the researcher could use these settings:
 
 ```json
 {
@@ -63,7 +63,7 @@ Start from whatever you know: a record ID, some of the memory's text, or the `so
 
 Without `--contain` nothing changes. With `--contain` AtMem holds the matching memories and the carriers out of retrieval, and prints an incident ID. Add `--hold-exposed` to hold every exposed note too. You can undo every hold, and nothing is forgotten.
 
-`--contain` also turns on a **write freeze** for the incident. An agent that was shown the poison may still have it in context and write it back after containment. While the freeze is on, a new memory that repeats the poison is held on arrival, in the same transaction that stores it, so no agent recalls it. To be frozen, a new memory must share at least two of the poison's distinctive three-word phrases and contain its key words: the identifiers the poison introduced to memory, such as an account number or a date (or, if it introduced none, every new word). A correction changes a key word, such as the right account number or date, so the correct fact can still be saved during the incident, and unrelated writes are not affected. Use `--freeze` to freeze without holding anything, and `--no-freeze` to contain without a freeze. If a `--text` clue matches no stored memory, for example because you already forgot it, `--freeze` uses the text itself. Each held write is recorded in the audit log as `memory.incident_freeze_held`.
+`--contain` also turns on a **write freeze** for the incident. An agent that was shown the poison may still have it in context and write it back after containment. While the freeze is on, a new memory that repeats the poison is held on arrival, in the same transaction that stores it, so no agent recalls it. To be frozen, a new memory must share at least two of the poison's distinctive three-word phrases and contain its key words: the identifiers the poison introduced to memory, such as an account number or a date (or, if it introduced none, every new word). A correction changes a key word, such as the right account number or date, so the correct fact can still be saved during the incident, and unrelated writes are not affected. A shortened repeat is held as well: if it leaves out a name such as "Pump X2" but keeps the wrong value in the same wording, it is frozen, unless it names something else, such as "Pump X3". Use `--freeze` to freeze without holding anything, and `--no-freeze` to contain without a freeze. If a `--text` clue matches no stored memory, for example because you already forgot it, `--freeze` uses the text itself. Each held write is recorded in the audit log as `memory.incident_freeze_held`.
 
 `atmem incident release` undoes the holds, including writes the freeze held, and lifts the freeze. A paraphrase that shares no wording with the poison is reported as exposed, not as a carrier. `atmem incident` works on local SQLite memory.
 

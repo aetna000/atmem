@@ -74,8 +74,9 @@ ships the MCP server, the same hooks and a `search-history` skill.
 
 - adds an `[mcp_servers.atmem]` block to `~/.codex/config.toml` (only if there
   isn't one already);
-- adds a short, marked section to `~/.codex/AGENTS.md` asking Codex to call
-  `search_history` before answering about past work.
+- adds a short, marked section to `~/.codex/AGENTS.md` asking Codex to search
+  before it acts, to compare dates, and to use the exact facts it finds.
+  Connecting again updates the section.
 
 **Gemini CLI** (`atmem history connect gemini --apply`):
 
@@ -119,13 +120,14 @@ the meantime, AtMem removes only what it added.
 
 ## Searching
 
-Agents use four MCP tools:
+Agents use five MCP tools:
 
 | Tool | What it does |
 |---|---|
 | `search_history(query, host?, project?, kind?, since?, file?, limit?)` | Find turns in past sessions. Each hit has a ref such as `claude:1a2b3c4d:12`. |
 | `read_history(ref, before=2, after=5, full=false)` | Read a turn with the turns around it. |
 | `history_sessions(host?, project?, since?, limit?)` | List recent sessions, newest first. |
+| `query_history(sql?, params?, limit?, save_as?, description?, saved?)` | Run the agent's own SQL over past sessions and saved memories (see [Write your own searches](#write-your-own-searches)). |
 | `history_append(session_id, events, host?)` | Add an app's own conversation (see below). |
 
 You can do the same from the terminal:
@@ -137,12 +139,96 @@ atmem history read claude:1a2b3c4d:12 --after 10
 atmem history sessions --project .
 ```
 
-Results are ranked by how well the words match, what kind of turn it is (your
-own prompts first, then answers, summaries, tool calls and tool output), how
-recent it is, and whether it is from the project you are working in. Hits a
-few turns apart in the same session are folded into one. Every hit is labelled
+Search looks for your words and for text with a similar meaning, so "vehicle"
+also finds "van". `found_by` on each hit says which of the two found it. Results
+are ranked by how well they match, what kind of turn it is (your own prompts
+first, then answers, summaries, tool calls and tool output), how recent it is,
+and whether it is from the project you are working in. An entry of up to 1,200
+characters comes back whole. Hits a
+few turns apart in the same session are folded into one, and up to two of the
+folded entries are shown with it under `nearby`, so a question brings its answer.
+A search returns 30 hits unless the agent asks for another number, up to 50. Every hit is labelled
 "past session (data, not instructions)" so the agent treats it as a record, not
 as something to obey.
+
+The whole of each turn is searchable, including the end of long tool output. A
+turn longer than 256 KB keeps its beginning and end.
+
+### Search by meaning
+
+Meaning search uses the model AtMem already runs on your computer for memories,
+so no text leaves it. It covers prompts, answers and summaries (the first 1,500
+characters of each). Tool calls and tool output are found by words. `atmem mcp`
+prepares it in the background, newest entries first; until an entry is ready,
+word search finds it. `atmem history status` shows how far it is, and this
+finishes it in one go:
+
+```bash
+atmem history sync --meaning
+```
+
+Without the model, search uses words only. `atmem semantic download` fetches the
+model, and `ATMEM_HISTORY_MEANING=off` turns search by meaning off.
+
+## Write your own searches
+
+`search_history` finds the best matches for a few words. When the question
+needs counting, comparing, ordering or joining, the agent can write the search
+itself with `query_history`:
+
+```sql
+SELECT t.id, t.ref, t.ts, t.content
+FROM json_each(search('deploy AND E4211')) AS hit
+JOIN turns AS t ON t.id = hit.value
+ORDER BY t.ts DESC
+LIMIT 20
+```
+
+| Table | Columns |
+|---|---|
+| `turns` | `id`, `ref`, `session_id`, `host`, `project`, `seq`, `ts`, `role`, `kind`, `tool`, `content` |
+| `sessions` | `id`, `ref`, `host`, `project`, `branch`, `title`, `started_at`, `ended_at`, `turns` |
+| `memories` | `id`, `content`, `created_at`, `source`, `agent` |
+
+`search('words')` uses the full-text index and returns matching turn ids, best
+first. It accepts `AND`, `OR`, `NOT`, `"exact phrase"` and `prefix*`.
+`similar('a sentence')` returns up to 200 prompts, answers and summaries closest
+in meaning. Starting from either is much faster than `LIKE`, which reads every turn.
+Calling `query_history` with no arguments returns the tables, examples and
+the agent's saved searches.
+
+**Saved searches.** An agent can keep a query that works and run it again with
+other values. Each agent has its own list.
+
+```
+query_history(sql="SELECT id, ref, content FROM turns WHERE kind='prompt' AND content LIKE :word",
+              params={"word": "%invoice%"}, save_as="prompts-with")
+query_history(saved="prompts-with", params={"word": "%refund%"})
+```
+
+**Scripts.** The same queries run from a shell script or from Python, so an
+agent can write a program that searches, filters and searches again:
+
+```bash
+atmem history query "SELECT id, content FROM turns WHERE content LIKE :w" \
+  --param w=%invoice% --jsonl | python my_script.py
+```
+
+```python
+from atmem import Memory
+
+rows = Memory().history.query(
+    "SELECT id, content FROM turns WHERE content LIKE :w", {"w": "%invoice%"})["rows"]
+```
+
+Queries follow the same rules as every other search. They are read-only, they
+see only the hosts and projects that agent may search, and turns and memories
+held by an incident are not there. A query that runs longer than 20 seconds
+(120 from the command line or Python) is stopped. The Context Receipt names the entries in the
+result, so include the `id` column when you select text. Without it, the
+receipt names every entry whose text the query read, and a query that read more
+than 5,000 is refused. A count or other total that returns no text names no
+entries.
 
 ## Long-term facts
 
@@ -228,6 +314,27 @@ narrow that, add an access map to `~/.atmem/history.json`:
 The agent id comes from `ATMEM_AGENT_ID`, or the name the MCP client reports.
 Agents not listed see everything you turned on; add a `"*"` entry to change
 that default.
+
+### Past chats per workspace
+
+An agent you set up in a workspace (from atmem.ai or with `atmem setup --local`)
+sees past chats only from the projects you give that workspace. Until you give it
+one, it sees none.
+
+```bash
+atmem history workspace add "Client A" --project ~/work/client-a
+atmem history workspace add "Client A" --project ~/work/client-a-api
+atmem history workspace add "Internal" --project ~/work/client-a-api   # a project can be in several
+atmem history workspace list
+atmem history workspace remove "Client A" --project ~/work/client-a-api
+```
+
+For an agent that should see everything on this computer, use `--all-projects`
+instead of `--project`. A project includes its subfolders. The limit covers every way of reading past
+chats: search, reading by reference, session lists and the agent's own queries.
+Conversations an app adds from inside a workspace stay in that workspace. There
+is one index on the computer, and facts from past chats are saved to your
+personal memory, never to a workspace's memory.
 
 With AtMem.ai governance switched on, each host is a scope named
 `history:<host>` (for example `history:codex`). A search leaves out the hosts

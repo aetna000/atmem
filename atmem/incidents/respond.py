@@ -25,8 +25,10 @@ A frozen write must share at least two distinctive phrases with the poison and
 contain its key words: the identifiers it introduced to memory (words with a
 digit, such as an account number or date), or every new word if it introduced
 none. A correction changes a key word (the right amount, date or account), so
-the correct fact can still be saved during the incident. Re-wordings that drop
-a key word are not frozen; run ``incident open`` again to find them. Releasing
+the correct fact can still be saved during the incident. A shortened repeat that
+drops a name ("Pump X2") but keeps the wrong value ("45 Nm") in the poison's own
+wording is frozen too, unless it names something else ("Pump X3"). Re-wordings
+that drop a value are not frozen; run ``incident open`` again to find them. Releasing
 the incident lifts the freeze and restores what it held. If a ``--text`` clue
 matches no stored memory (it was already deleted), the freeze uses the text
 itself. Paraphrases that share no wording are not detected as carriers;
@@ -106,9 +108,24 @@ def frozen_by(conn, subject: str, content: str) -> str | None:
             "SELECT incident, shingles, tokens FROM incident_freezes WHERE subject=? ORDER BY created_at", (subject,)):
         if mine is None:
             mine, words = shingles(content), set(_WORD.findall(content.casefold()))
-        if carries_set(mine, {tuple(p.split(" ")) for p in json.loads(phrases)}) and set(json.loads(tokens)) <= words:
+        if repeats(mine, words, {tuple(p.split(" ")) for p in json.loads(phrases)}, set(json.loads(tokens))):
             return str(incident)
     return None
+
+
+def repeats(mine: set[tuple[str, ...]], words: set[str], phrases: set[tuple[str, ...]], tokens: set[str]) -> bool:
+    """Whether a new entry repeats a frozen one: its wording and every key word, or a shortened form that
+    leaves out a name but states every value in the frozen wording and names nothing else."""
+    if not carries_set(mine, phrases):
+        return False
+    if tokens <= words:
+        return True
+    values = {word for word in tokens if word[0].isdigit()}
+    if not values or not values <= words:
+        return False
+    names = {word for word in words if word[0].isalpha() and any(ch.isdigit() for ch in word)}
+    known = {word for phrase in phrases for word in phrase}
+    return names <= known and len({p for p in mine & phrases if values & set(p)}) >= MIN_SHARED
 
 
 def _novelty(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tuple[str, ...]], set[str]]:
