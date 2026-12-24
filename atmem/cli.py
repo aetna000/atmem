@@ -2628,9 +2628,12 @@ or input errors.""",
             return
         if args.db != ":memory:" and "://" not in str(args.db):
             from atmem.core.keys import ensure_new_household_encrypted
+            from atmem.home.layout import resolve_home
 
-            # A new memory file is encrypted wherever --db puts it; an existing file opens as it is.
-            ensure_new_household_encrypted(args.db)
+            # A new file in this AtMem Home is encrypted with the home's key. A file elsewhere may be shared with
+            # agents that have another home, and so another key.
+            if Path(args.db).expanduser().resolve(strict=False).is_relative_to(resolve_home().resolve(strict=False)):
+                ensure_new_household_encrypted(args.db)
         memory = Memory(args.db, retain_query_text=args.retain_query_text)
         server = MCPServer(
             memory,

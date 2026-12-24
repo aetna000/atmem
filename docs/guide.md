@@ -54,7 +54,9 @@ environment variables; AtMem does not save them.
 #### Encryption at rest
 
 Your default memory store is encrypted at rest (SQLCipher, AES-256), and so is
-every new file `atmem mcp --db PATH` creates. Nothing extra to install. `atmem init` creates the store encrypted and tells you where
+every new file `atmem mcp --db PATH` creates inside AtMem Home. A file you put
+anywhere else is plain SQLite until you run `atmem household migrate PATH`.
+Nothing extra to install. `atmem init` creates the store encrypted and tells you where
 the key is:
 
 ```text
