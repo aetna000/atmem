@@ -2626,6 +2626,11 @@ or input errors.""",
                 if remote.activity is not None:
                     remote.activity.stop()
             return
+        if args.db != ":memory:" and "://" not in str(args.db):
+            from atmem.core.keys import ensure_new_household_encrypted
+
+            # A new memory file is encrypted wherever --db puts it; an existing file opens as it is.
+            ensure_new_household_encrypted(args.db)
         memory = Memory(args.db, retain_query_text=args.retain_query_text)
         server = MCPServer(
             memory,

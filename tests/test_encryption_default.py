@@ -278,3 +278,26 @@ def test_discover_reads_and_labels_an_encrypted_store(home) -> None:
     assert summary["problems"] == []
     line = atmem_line({"atmem": {**summary, "memory_count": 1, "home": "~/.atmem"}})
     assert "encryption on" in line
+
+
+def test_mcp_creates_a_new_file_encrypted_and_opens_an_existing_one_as_it_is(home, tmp_path) -> None:
+    def serve(path: Path) -> None:
+        done = subprocess.run([sys.executable, "-m", "atmem.cli", "mcp", "--db", str(path)], input="",
+                              text=True, capture_output=True, timeout=60, env={**os.environ, "ATMEM_HOME": str(home)})
+        assert done.returncode == 0, done.stderr
+
+    new, plain = tmp_path / "shared" / "memory.db", tmp_path / "plain.db"
+    new.parent.mkdir()
+    serve(new)
+    assert new.read_bytes()[:16] != SQLITE_HEADER
+    memory = Memory(new, auto_vectors=False)
+    memory.add("The office is in Leuven", user_id="ann", infer=False)
+    memory.close()
+    serve(new)
+    memory = Memory(new, auto_vectors=False)
+    assert "Leuven" in str(memory.get_all(user_id="ann"))
+    memory.close()
+
+    Memory(plain, auto_vectors=False).close()
+    serve(plain)
+    assert plain.read_bytes()[:16] == SQLITE_HEADER
