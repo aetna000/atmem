@@ -117,7 +117,7 @@ capture, injection, exposure, tool, failure, and multi-agent examples.
 ## AtBot intelligence companion
 
 AtBot is an optional add-on that uses a model to interpret memory. It is never
-installed automatically. `pip install "atmem[atbot]==2.9.2"` installs
+installed automatically. `pip install "atmem[atbot]==2.10.0"` installs
 `atmem-atbot==0.1.3`. You choose the model and whether it may send data to a remote
 provider.
 

@@ -10,7 +10,7 @@ Open Command Prompt. PowerShell works too: these commands run no scripts, so its
 scripts is disabled on this system" setting does not matter.
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.2/atmem-setup-windows-x64.exe
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.10.0/atmem-setup-windows-x64.exe
 ```
 
 Then run one of these:
@@ -32,7 +32,7 @@ info**, then **Run anyway**, if your company allows it. If `.exe` files are bloc
 plain folder. It runs the Python Software Foundation's signed `python.exe`:
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.2/atmem-windows-x64.zip
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.10.0/atmem-windows-x64.zip
 mkdir .atmem-app
 tar.exe -xf atmem-windows-x64.zip -C .atmem-app
 .\.atmem-app\atmem.cmd --version
@@ -42,7 +42,7 @@ With Python 3.10 or newer you can use pip instead:
 
 ```bat
 py -m venv .atmem-app
-.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.2
+.\.atmem-app\Scripts\python.exe -m pip install atmem==2.10.0
 .\.atmem-app\Scripts\python.exe -m atmem.cli --version
 ```
 

@@ -7,7 +7,7 @@ needs no model and no network.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install atmem==2.9.2
+python -m pip install atmem==2.10.0
 ```
 
 No Python, or a company computer without administrator rights? Use the [Windows installer or the Mac and Linux script](../install.md).

@@ -24,7 +24,7 @@ Review [AtBot setup](atbot.md), endpoint and selected model. AtMem keeps
 working without them. Leave provider keys out of issue reports.
 
 ## AtFlows says Bun is missing
-Install `python -m pip install "atmem[atflows]==2.9.2"` and run `atmem init --with-atflows`. If compatible Bun is absent, AtMem
+Install `python -m pip install "atmem[atflows]==2.10.0"` and run `atmem init --with-atflows`. If compatible Bun is absent, AtMem
 announces the official pinned download, verifies its SHA-256, and keeps the
 runtime private under `~/.atmem/runtime/bun` without changing global `PATH`.
 Pip installation alone does not download Bun. If initialization reports a
@@ -33,7 +33,7 @@ network error, allow HTTPS access to the pinned GitHub release or install Bun
 
 ## Upgrade did not change the running version
 Restart dashboard and host processes after installing into the correct environment.
-Use the [2.9.2 upgrade checklist](../releases/v2.9.2.md).
+Use the [2.10.0 upgrade checklist](../releases/v2.10.0.md).
 
 ## Why is the receipt timeline empty?
 

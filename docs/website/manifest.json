@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.2",
+  "version": "2.10.0",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.10.0",
+      "title": "AtMem 2.10.0 \u2014 Your agents search everything you told them, their way",
+      "source": "docs/releases/v2.10.0.md"
+    },
     {
       "slug": "releases/2.9.2",
       "title": "AtMem 2.9.2 \u2014 Every extra on Python 3.15, clearer documentation",

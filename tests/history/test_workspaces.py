@@ -139,3 +139,17 @@ def test_a_workspace_can_be_given_every_project(two):
     assert cli("remove", "Client C", "--all-projects").returncode == 0
     assert not any(word in seen(homes[C]) for word in ("Heron", "Osprey", "Falcon"))
     assert cli("add", "Client C").returncode != 0
+
+
+def test_an_agent_without_projects_is_told_what_the_user_can_do(two, monkeypatch):
+    from atmem.history.api import HistoryService
+
+    _, homes, _ = two
+    monkeypatch.setenv("ATMEM_HOME", str(homes[C]))
+    monkeypatch.setenv("ATMEM_WORKSPACE_NAME", "Client C")
+    service = HistoryService()
+    try:
+        for outcome in (service.search("Falcon"), service.sessions()):
+            assert 'atmem history workspace add "Client C" --project DIR' in outcome["hint"]
+    finally:
+        service.close()
