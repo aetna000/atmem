@@ -120,17 +120,18 @@ the meantime, AtMem removes only what it added.
 
 ## Searching
 
-Agents use five MCP tools:
+Agents use six MCP tools:
 
 | Tool | What it does |
 |---|---|
-| `search_history(query, host?, project?, kind?, since?, file?, limit?)` | Find turns in past sessions. Each hit has a ref such as `claude:1a2b3c4d:12`. |
-| `read_history(ref, before=2, after=5, full=false)` | Read a turn with the turns around it. |
+| `search_history(query, doing?, host?, project?, kind?, since?, file?, limit?)` | Find turns in past sessions, oldest first. Each hit has a ref such as `claude:1a2b3c4d:12`, and `best` names the closest matches. With `doing`, it also returns your standing rules for that kind of action. |
+| `read_history(ref?, refs?, since?, until?, across?, project?, before=2, after=5, full=false)` | Read a turn with the turns around it, several turns together, or everything said in a period, in date order. |
+| `check_draft(draft, refs?, doing?)` | Check a text before it is sent (see [Check a draft](#check-a-draft)). |
 | `history_sessions(host?, project?, since?, limit?)` | List recent sessions, newest first. |
 | `query_history(sql?, params?, limit?, save_as?, description?, saved?)` | Run the agent's own SQL over past sessions and saved memories (see [Write your own searches](#write-your-own-searches)). |
 | `history_append(session_id, events, host?)` | Add an app's own conversation (see below). |
 
-You can do the same from the terminal:
+You can search and read from the terminal:
 
 ```bash
 atmem history search "E4211 deploy"
@@ -169,6 +170,43 @@ atmem history sync --meaning
 
 Without the model, search uses words only. `atmem semantic download` fetches the
 model, and `ATMEM_HISTORY_MEANING=off` turns search by meaning off.
+
+## Standing rules
+
+People state how they want things done in passing: "for outside email, copy Sarah", "summaries are five bullets at
+most". An agent that is about to act passes the kind of action as `doing`, in general words without names:
+
+```json
+{"query": "Kestrel page draft", "doing": "email someone outside the company"}
+```
+
+AtMem returns the short messages in which you said how such work should be done, with the messages written around the
+same time, oldest first, so a later rule replaces an earlier one. From the terminal:
+
+```bash
+atmem history search "Kestrel page draft" --doing "email someone outside the company"
+```
+
+## Check a draft
+
+Before an agent sends, posts or saves a text, it can call `check_draft` with the text and the refs it relies on. AtMem
+compares the two on your computer, without a language model, and returns:
+
+- `left_out`: names, numbers, dates and quoted terms that are in those entries but not in the draft, with the sentence
+  each comes from;
+- `not_in_sources`: names and numbers in the draft that those entries do not contain;
+- `standing_rules`: your rules for the kind of action given as `doing`.
+
+The agent decides what the reader needs. A detail listed as left out can be right to leave out, and one that is not in
+the sources can come from your request. The check compares words and numbers, so it does not notice a sentence that uses
+the right names and says something false about them.
+
+```python
+found = memory.history.check("The audit closed on 28 November.", refs=["claude:1a2b3c4d:12"])
+```
+
+The check changes nothing and sends nothing. Its Context Receipt names the entries it returned and does not store the
+draft.
 
 ## Write your own searches
 

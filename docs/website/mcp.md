@@ -42,7 +42,8 @@ The same server lets agents search past sessions:
 | Tool | Result |
 | --- | --- |
 | `search_history` | Past turns that match by words or meaning |
-| `read_history` | One turn with the turns around it |
+| `read_history` | One turn with the turns around it, several turns together, or a period, in date order |
+| `check_draft` | What a text leaves out of the entries it relies on, what they do not contain, and your standing rules |
 | `history_sessions` | Recent sessions, newest first |
 | `query_history` | The rows of a read-only SQL query the agent wrote over past sessions and memories |
 | `history_append` | Adds your app's own conversation |

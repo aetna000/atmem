@@ -17,7 +17,8 @@ _COMMON = frozenset(
     "a an and any are as at but by do each every first for from had has have he her his how i if in is it its let my "
     "never no not now of ok on once only or our please she so still that the their then there these they this those "
     "to today tomorrow two use we was what when where which who will with yes yesterday you your "
-    "im ive id ill thats dont".split())
+    "im ive id ill thats dont all both some many more most none each also after before while during since until about "
+    "add ask check confirm create draft find give keep leave make post read reply review send tell update write".split())
 
 
 def _plain(word: str) -> str:

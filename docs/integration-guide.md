@@ -59,7 +59,8 @@ atmem mcp --db ~/.atmem/memories.db --subject user-1
 | `forget_memory` | Forget one memory by id, with its earlier versions: the text is erased and a receipt stays. Mem0's name `delete_memory` is accepted too. |
 | `get_profile` | Supermemory-style profile: a compact persona built live from active memories. |
 | `search_history` | Search past agent sessions (Claude Code, Codex, other hosts and app conversations); each hit has a ref. |
-| `read_history` | Read a past-session turn by ref with the turns around it. |
+| `read_history` | Read a past-session turn by ref with the turns around it, several refs together, or a period, in date order. |
+| `check_draft` | Compare a text with the past-session entries it relies on before it is sent. |
 | `history_sessions` | List recent past sessions, newest first. |
 | `query_history` | Run your own read-only SQL over past sessions and saved memories, and keep searches to run again. |
 | `history_append` | Add an app's conversation events to session history (idempotent per key). |
