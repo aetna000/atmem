@@ -28,7 +28,7 @@ def tool_definitions(make_tool: Any) -> list[dict[str, Any]]:
                 "kind": {"type": "string", "enum": sorted(KINDS), "description": "Only this kind of turn."},
                 "since": {"type": "string", "description": "Only turns newer than this: 7d, 12h or an ISO date."},
                 "file": {"type": "string", "description": "Only turns that mention this file path."},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Hits to return (default 10)."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Hits to return (default 30). Ask for 50 when one detail decides the result."},
             },
             ["query"],
         ),
@@ -147,7 +147,7 @@ class HistoryTools:
         return self.service().search(
             arguments.get("query", ""), host=arguments.get("host"), project=arguments.get("project"),
             kind=arguments.get("kind"), since=arguments.get("since"), file=arguments.get("file"),
-            limit=int(arguments.get("limit") or 10))
+            limit=int(arguments.get("limit") or 30))
 
     def read(self, arguments: dict[str, Any]) -> Any:
         self._only(arguments, {"ref", "before", "after", "full"})

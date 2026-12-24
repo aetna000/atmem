@@ -27,7 +27,7 @@ from typing import Any, Iterable
 from .adapters import KNOWN_HOSTS
 from .adapters.base import KINDS, Turn
 from .config import HistoryConfig
-from .rank import PROVENANCE
+from .rank import DEFAULT_HITS, MAX_HITS, PROVENANCE
 from .store import HistoryStore, project_key, session_pk, turn_id
 
 log = logging.getLogger(__name__)
@@ -136,12 +136,12 @@ class HistoryService:
 
     # ----------------------------------------------------------------- reads
     def search(self, query: str, *, host: str | None = None, project: str | None = None, kind: str | None = None,
-               since: str | None = None, file: str | None = None, limit: int = 10, cwd: str | None = None) -> dict[str, Any]:
+               since: str | None = None, file: str | None = None, limit: int = DEFAULT_HITS, cwd: str | None = None) -> dict[str, Any]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query must be non-empty text")
         if kind is not None and kind not in KINDS:
             raise ValueError(f"kind must be one of {', '.join(sorted(KINDS))}")
-        limit = max(1, min(int(limit or 10), 20))
+        limit = max(1, min(int(limit or DEFAULT_HITS), MAX_HITS))
         args = {"query": query, "host": host, "project": project, "kind": kind, "since": since, "file": file,
                 "limit": limit}
         try:

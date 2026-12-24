@@ -107,7 +107,8 @@ def source_items(result, source):
 def history_items(tool, result):
     """One item per past-session turn shown (or stored), keyed by its ht_ turn id."""
     if tool == "search_history":
-        return [text_item(h["turn_id"], h["snippet"], source=h["session_pk"], kind="turn") for h in result["results"]]
+        return [text_item(h["turn_id"], h["snippet"], source=hit["session_pk"], kind="turn")
+                for hit in result["results"] for h in (hit, *hit.get("nearby", ()))]
     if tool == "read_history":
         source = result["session"]["session_pk"]
         return [text_item(t["turn_id"], t["text"], source=source, kind="turn")

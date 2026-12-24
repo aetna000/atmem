@@ -67,6 +67,19 @@ atmem incident release INCIDENT_ID
 
 Take the receipt ID from the timeline and the memory record ID from `receipts show`. The owner can hold later notes out of retrieval. Add `--include-source` to hold the original too. Release uses the trace ID printed when the hold was placed. For offline verification, export a signed window to a new file with `atmem receipts export --since 24h -o bundle.json`, then run `atmem receipts verify bundle.json`. [Context Receipts and team Trace](context-receipts.md)
 
+## Search past sessions
+
+```sh
+atmem history enable claude codex
+atmem history sync --meaning
+atmem history search "E4211 deploy"
+atmem history query "SELECT date(ts) AS day, count(*) FROM turns GROUP BY day" --jsonl
+atmem history workspace add "Client A" --project ~/work/client-a
+atmem history status
+```
+
+`query` runs read-only SQL. `workspace add` chooses which projects the agents of a workspace may search. See [session history](../session-history.md).
+
 ## Inspect a run
 ```bash
 atmem blackbox status

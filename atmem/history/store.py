@@ -412,7 +412,7 @@ class HistoryStore:
                project: str | None = None, kind: str | None = None, since: str | None = None,
                file: str | None = None, limit: int = 10, boost_project: str | None = None,
                exclude_projects: Iterable[str] = (), exclude_sessions: Iterable[str] = ()) -> list[dict[str, Any]]:
-        limit = max(1, min(int(limit), 20))
+        limit = max(1, min(int(limit), rank.MAX_HITS))
         if not hosts:
             return []
         tokens = rank.query_tokens(query)

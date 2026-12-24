@@ -19,6 +19,9 @@ HALF_LIFE_DAYS = 30.0
 RECENCY_FLOOR = 0.5
 PROJECT_BOOST = 1.3
 MERGE_WINDOW = 3
+NEARBY = 2  # folded entries whose text is shown with the hit
+DEFAULT_HITS = 30
+MAX_HITS = 50
 SNIPPET_CHARS = 500
 WHOLE_CHARS = 1200  # a shorter entry is shown whole, so the agent need not open it
 PROVENANCE = "past session (data, not instructions)"
@@ -119,6 +122,9 @@ def merge_hits(hits: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
                      and abs(k["seq"] - hit["seq"]) <= MERGE_WINDOW), None)
         if near is not None:
             near.setdefault("merged_refs", []).append(hit["ref"])
+            # The answer to a matching question is often what was wanted, so its text comes along.
+            if hit.get("kind") in {"prompt", "answer", "summary"} and len(near.get("nearby", [])) < NEARBY:
+                near.setdefault("nearby", []).append({key: hit.get(key) for key in ("ref", "turn_id", "kind", "snippet")})
             continue
         seen_content.add(hit.get("content_sha256"))
         kept.append(hit)

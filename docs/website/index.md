@@ -14,7 +14,8 @@ AtMem gives your AI agents one shared memory. It does four things:
   rules, and signed [Context Receipts](context-receipts.md) record what each
   agent was shown.
 - **Session history.** Claude Code, Codex, Gemini CLI, Antigravity, Copilot and
-  Cursor search their own past sessions. See the
+  Cursor search their own past sessions by words and by meaning, or with
+  queries they write themselves. See the
   [session history guide](../session-history.md).
 
 Your memory store is encrypted from the first run, and `atmem discover` shows
@@ -23,7 +24,8 @@ what all your agents remember, where it is stored and who shares it
 
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs
-without an API key. Then [connect an agent](integrations.md).
+without an API key. Then [connect an agent](integrations.md), or pick
+your situation from the [recipes](../recipes.md).
 
 ## Memory for one code project
 
