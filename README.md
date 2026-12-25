@@ -16,7 +16,7 @@
   </picture>
 </p>
 
-<h1 align="center">Shared memory your agents can <em>trust</em>.</h1>
+<h1 align="center">Shared AI memory with governance</h1>
 
 <p align="center">
   <b>AtMem gives Claude Code, Codex, Gemini CLI, Copilot, Cursor and your own agents one memory: better recall than Mem0 out of the box, a poisoned memory taken back out of every agent with one command, and a receipt for every read.</b><br/>

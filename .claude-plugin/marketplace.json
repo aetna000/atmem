@@ -5,7 +5,7 @@
     "url": "https://atmem.ai"
   },
   "metadata": {
-    "description": "AtMem: local-first agent memory with signed Context Receipts."
+    "description": "AtMem: shared AI memory with governance, on your own machine."
   },
   "plugins": [
     {
