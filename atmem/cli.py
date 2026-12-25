@@ -556,7 +556,7 @@ def _main() -> None:
         raise SystemExit(rag_main(sys.argv[2:]))
     parser = argparse.ArgumentParser(
         prog="atmem",
-        description="Shared memory for AI agent teams: better recall, poisoned memory stopped, every agent under control.",
+        description="Shared AI memory with governance: better recall, poisoned memory stopped, every agent under control.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Start here:
   atmem setup --token-stdin --agent my-agent

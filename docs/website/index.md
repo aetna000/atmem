@@ -1,6 +1,6 @@
-# Shared memory your agents can trust
+# Shared AI memory with governance
 
-AtMem gives your AI agents one shared memory. It does four things:
+AtMem gives your AI agents one shared memory, and gives you control of it. It does four things:
 
 - **Better recall.** Learned semantic search is built in and runs on your
   machine, with no API key. Out of the box, AtMem ranks the right past session
