@@ -249,3 +249,10 @@ def test_a_fact_stated_inside_a_task_is_pointed_out_so_it_gets_saved(base, tmp_p
     assert "is blue" in changed and "is red" in changed and "update_memory" in changed
     config.write_text("{}")
     assert say("my fav colour is blue") == "{}"
+
+
+def test_the_note_explains_that_another_chat_may_have_changed_a_value():
+    from atmem.prompt_hook import context
+
+    note = context([{"memory": "User's favourite colour is red.", "created_at": "2026-12-26T11:59:47+00:00"}])
+    assert "other chats and agents share this memory" in note and "do not ask which is right" in note
