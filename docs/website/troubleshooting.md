@@ -1,7 +1,7 @@
 # Troubleshooting
 
 ## No memory reaches the model
-For Claude Code, Codex, GitHub Copilot, Cursor, Antigravity and Grok, run your `atmem setup` command
+For Claude Code, Codex, GitHub Copilot and Antigravity, run your `atmem setup` command
 again and restart the agent. In Codex, also type `/hooks` once and trust the AtMem hook. If you set up one
 folder, open the agent in that folder or in one inside it.
 
