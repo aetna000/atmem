@@ -109,6 +109,6 @@ default; add `--human` to read it in the terminal. The report lists the errors A
 that session. See the [AtFlows guide](atflows.md) for setup.
 
 ## Upgrade and recovery
-Follow the [2.9.3 release commands](../releases/v2.9.3.md) and
+Follow the [2.9.4b1 release commands](../releases/v2.9.4b1.md) and
 [portable Home recovery](../data-storage-and-backup.md).
 Run `atmem users --help` for account administration and local recovery commands.

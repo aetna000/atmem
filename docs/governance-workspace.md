@@ -12,7 +12,7 @@ You sign in, choose a plan and create a setup key. Your coding agent does the re
 API or MCP, with no more web forms. You can also manage workspaces, policy and keys in the dashboard.
 
 ```sh
-python -m pip install --upgrade atmem==2.9.3
+python -m pip install --upgrade atmem==2.9.4b1
 atmem setup --token-stdin --agent coder --json
 ```
 

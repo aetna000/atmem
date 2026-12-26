@@ -238,9 +238,12 @@ def _settings(args: argparse.Namespace) -> int:
 def _connect(args: argparse.Namespace) -> int:
     from . import connect
 
+    def shown(item: dict) -> str:
+        return item["path"] + (f" (linked from {item['linked_from']})" if item.get("linked_from") else "")
+
     if args.restore:
         report = connect.restore(args.host)
-        text = "\n".join(f"Restored {f.get('path', f['file'])} ({f.get('method', f.get('reason'))})"
+        text = "\n".join(f"{'Restored' if f['restored'] else 'Unchanged:'} {f.get('path', f['file'])} ({f.get('method', f.get('reason'))})"
                          for f in report["files"])
         if report.get("mcp"):
             text += f"\nClaude Code MCP server: {report['mcp']['status']}"
@@ -249,7 +252,7 @@ def _connect(args: argparse.Namespace) -> int:
     if not args.apply:
         report = connect.preview(args.host)
         lines = [f"Preview for {DISPLAY_NAMES[args.host]} (nothing changed):"]
-        lines += [f"  {f['path']}: {'will change' if f['changes'] else 'already set up'}" for f in report["files"]]
+        lines += [f"  {shown(f)}: {'will change' if f['changes'] else 'already set up'}" for f in report["files"]]
         if report.get("mcp"):
             lines.append(f"  MCP server: {report['mcp']['command']}")
         lines.append(f"Run `atmem history connect {args.host} --apply` to make the change; --restore undoes it.")
@@ -257,7 +260,7 @@ def _connect(args: argparse.Namespace) -> int:
         return 0
     report = connect.apply(args.host)
     lines = [f"{DISPLAY_NAMES[args.host]} connected to session history."]
-    lines += [f"  {f['path']}: {'updated' if f['changed'] else 'already set up'}" for f in report["files"]]
+    lines += [f"  {shown(f)}: {'updated' if f['changed'] else 'already set up'}" for f in report["files"]]
     if report.get("mcp"):
         mcp = report["mcp"]
         lines.append(f"  MCP server: {mcp['status']}" + (f" ({mcp.get('reason')})" if mcp.get("reason") else ""))

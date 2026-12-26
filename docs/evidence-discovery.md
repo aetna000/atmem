@@ -7,7 +7,7 @@ the evidence and chooses its actions. AtMem controls access and memory state.
 
 This is an **opt-in SDK/host integration**. Ordinary `remember`/`recall`, Code hooks,
 OpenClaw setup and the default retrieval profile work the same with or without it.
-See the [stable release note](releases/v2.9.3.md) for upgrade and compatibility.
+See the [stable release note](releases/v2.9.4b1.md) for upgrade and compatibility.
 
 ## 1. Install in a separate environment
 
@@ -16,7 +16,7 @@ AtMem supports Python 3.10 to 3.15. On macOS/Linux:
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade "atmem[encrypted]==2.9.3"
+python -m pip install --upgrade "atmem[encrypted]==2.9.4b1"
 atmem --version
 ```
 
@@ -25,11 +25,11 @@ On Windows PowerShell:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade "atmem[encrypted]==2.9.3"
+python -m pip install --upgrade "atmem[encrypted]==2.9.4b1"
 atmem --version
 ```
 
-The default install (`atmem==2.9.3`) already includes SQLCipher. The `encrypted` extra
+The default install (`atmem==2.9.4b1`) already includes SQLCipher. The `encrypted` extra
 is kept so that older commands still work.
 
 Installing the package does not install Torch or AtBot, download a model, enable remote
@@ -92,7 +92,7 @@ See the [wire/authority contract](contracts/evidence-discovery-v1.md).
 To use the native vector backend, which you must configure yourself, add:
 
 ```sh
-python -m pip install "atmem[encrypted,context-retrieval]==2.9.3"
+python -m pip install "atmem[encrypted,context-retrieval]==2.9.4b1"
 ```
 
 `context-retrieval` pins `sqlite-vec==0.1.9`, which is a vector search extension and

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.3",
+  "version": "2.9.4b1",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.9.4b1",
+      "title": "AtMem 2.9.4b1 \u2014 Connect agents whose settings files are links",
+      "source": "docs/releases/v2.9.4b1.md"
+    },
     {
       "slug": "releases/2.9.3",
       "title": "AtMem 2.9.3 \u2014 Your agents search everything you told them, their way",

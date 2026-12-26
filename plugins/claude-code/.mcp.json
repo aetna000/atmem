@@ -2,7 +2,7 @@
   "mcpServers": {
     "atmem": {
       "command": "uvx",
-      "args": ["--from", "atmem==2.9.3", "atmem", "mcp"]
+      "args": ["--from", "atmem==2.9.4b1", "atmem", "mcp"]
     }
   }
 }

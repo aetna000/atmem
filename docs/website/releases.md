@@ -1,5 +1,9 @@
 # Releases
 
+## 2.9.4b1, beta
+
+AtMem 2.9.4b1 connects agents whose settings files are links. Read the [2.9.4b1 release notes](../releases/v2.9.4b1.md).
+
 ## 2.9.3, current release
 
 AtMem 2.9.3 lets your agents search past chats by meaning and with read-only SQL they write themselves. You choose which projects each workspace can search. The write freeze now holds shortened repeats of a blocked memory, and new recipes cover eight common situations. [AtMem 2.9.3 release notes](../releases/v2.9.3.md)

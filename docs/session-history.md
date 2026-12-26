@@ -118,6 +118,13 @@ what to add by hand.
 `--restore` puts every file back the way it was. If the host edited the file in
 the meantime, AtMem removes only what it added.
 
+**Linked settings files.** If a settings file is a link, for example into a
+dotfiles folder, AtMem changes the file it points to and keeps the link. The
+preview shows both paths. When several agents link to one instructions file, they
+share one AtMem note, and it stays until you restore the last of them. AtMem
+changes nothing if a link is broken. If you cannot write to the real file, as
+with Nix, AtMem prints the lines to add yourself.
+
 ## Searching
 
 Agents use six MCP tools:

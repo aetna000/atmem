@@ -18,6 +18,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
+### [2.9.4b1](v2.9.4b1.md) · 2026-12-26
+
+Connect agents whose settings files are links, as in a dotfiles folder or on Omarchy.
+
 ### [2.9.3](v2.9.3.md) · 2026-12-24
 
 - Agents write their own read-only searches over past sessions and memories.
