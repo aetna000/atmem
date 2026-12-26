@@ -19,7 +19,7 @@ python -m pip install atmem-atbot==0.1.3
 atbot --version
 ```
 
-You use AtBot through AtMem: its command line, MCP server or dashboard. AtBot 0.1.3 works with AtMem 2.9.3. It can also
+You use AtBot through AtMem: its command line, MCP server or dashboard. AtBot 0.1.3 works with AtMem 2.9.4. It can also
 review actions, check quoted sources, and call a command you provide.
 
 ## Companion development

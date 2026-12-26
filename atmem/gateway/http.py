@@ -8,6 +8,11 @@ from atmem.governance.client import NoRedirect,load_connection
 from atmem.gateway.mcp import GatewayMCPServer
 
 
+class GatewayDenied(PermissionError):
+    """The gateway said no. The message is fixed, so it is safe to show."""
+    code='gateway_access_denied'
+
+
 class RemoteGatewayClient:
     def __init__(self,endpoint,credential_file=None):
         parsed=urlsplit(endpoint)
@@ -22,7 +27,7 @@ class RemoteGatewayClient:
             if len(raw)>262144:raise ValueError('gateway response too large')
             return json.loads(raw)['result']
         except HTTPError as error:
-            if error.code in {401,403}:raise PermissionError('gateway access denied') from None
+            if error.code in {401,403}:raise GatewayDenied('gateway access denied: check this agent and its access to the source on atmem.ai') from None
             raise RuntimeError('gateway request failed; verify access, subscription and source health') from None
         except Exception:raise RuntimeError('gateway request failed; verify access, subscription and source health') from None
     def list(self):return self.request({'operation':'list'})

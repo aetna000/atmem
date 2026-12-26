@@ -13,14 +13,14 @@ AtMem gives your AI agents one shared memory, and gives you control of it. It do
 - **Every agent under your control.** Each agent gets its own key and access
   rules, and signed [Context Receipts](context-receipts.md) record what each
   agent was shown.
-- **Session history.** Claude Code, Codex, Gemini CLI, Antigravity, Copilot and
-  Cursor search their own past sessions by words and by meaning, or with
+- **Session history.** Claude Code, Codex, Gemini CLI, Antigravity and Copilot
+  search their own past sessions by words and by meaning, or with
   queries they write themselves. See the
   [session history guide](../session-history.md).
 
 Your memory store is encrypted from the first run, and `atmem discover` shows
 what all your agents remember, where it is stored and who shares it
-([discover guide](../discover.md)). What is new: [AtMem 2.9.3](../releases/v2.9.3.md).
+([discover guide](../discover.md)). What is new: [AtMem 2.9.4](../releases/v2.9.4.md).
 
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs
@@ -51,5 +51,5 @@ AtMem records the memory each agent was shown and what its program reported. A p
 or a message is confirmed by the system that sent it. See
 [evidence and roles](evidence.md) to choose what is recorded.
 
-These pages describe AtMem 2.9.3. For an older version, read
+These pages describe AtMem 2.9.4. For an older version, read
 [its release notes](releases.md).

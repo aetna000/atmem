@@ -15,7 +15,7 @@ and LangGraph keeps its own scheduler and checkpointer.
 
 ## Try a real document
 
-Install `python -m pip install "atmem[langgraph-provider]==2.9.3"`.
+Install `python -m pip install "atmem[langgraph-provider]==2.9.4"`.
 Run `atmem init`, then `atmem status` to find your
 dashboard URL. Sign in and replace any temporary administrator password. Commands
 below assume the reported URL is `http://127.0.0.1:8768`; add `--url` otherwise.
@@ -149,7 +149,7 @@ operator exports and deletes finished workflows through the normal evidence
 controls. Operator stop actions have a small extra allowance. The limit does not
 reserve disk space: if the disk or key fails, AtMem may be unable to save a
 receipt. Never repeat the action because of that.
-The supported LangGraph versions are 1.1.5, 1.2.12 and 1.2.14; other versions are
+The supported LangGraph versions are 1.1.5, 1.2.12, 1.2.14 and 1.3.6; other versions are
 refused. Set a stable application
 `configurable.continuity_namespace` if using several governed nodes; do not use
 LangGraph's task-scoped `checkpoint_ns`. Editing arguments under an existing

@@ -13,6 +13,7 @@ import tempfile
 import atmem.private_paths as _private_paths
 
 from atmem.home.layout import resolve_home
+from atmem.installs import module_arguments, without_flags
 from atmem.locking import ProcessFileLock
 from atmem.private_paths import private_path, protect_private_path
 from .client import GovernanceClient, load_connection, save_connection
@@ -45,8 +46,8 @@ def _publish_config(target: Path, entries: dict, lock_root: Path, *, container: 
             existing=servers.get(name)
             existing_env=existing.get('env') if isinstance(existing,dict) else None
             expected_env=value.get('env')
-            existing_args=existing.get('args') if isinstance(existing,dict) else None
-            expected_args=value.get('args')
+            existing_args=without_flags(existing.get('args')) if isinstance(existing,dict) else None
+            expected_args=without_flags(value.get('args'))
             managed_same_home=(
                 isinstance(existing_env,dict) and isinstance(expected_env,dict)
                 and bool(expected_env.get('ATMEM_HOME'))
@@ -223,7 +224,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     entries=result['mcp_config']['mcpServers']
     if label:entries['atmem']['env']['ATMEM_WORKSPACE_NAME']=''.join(c for c in label if c.isprintable())[:100]
     if management:
-        entries['atmem-admin']={'command':sys.executable,'args':['-m','atmem.cli','workspace','mcp','--credential-file',str(management)],'env':{'ATMEM_HOME':str(project_home)}}
+        entries['atmem-admin']={'command':sys.executable,'args':module_arguments('atmem.cli','workspace','mcp','--credential-file',str(management)),'env':{'ATMEM_HOME':str(project_home)}}
     stage('verify_memory_mcp')
     checks={'memory':_verify_mcp(entries['atmem'],'memory_capabilities')}
     if management:
@@ -247,7 +248,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':agent if manager else identity['agentId'],'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
             'memory_location':'user','database':db,'encryption':encryption,'hosted':kept,'lookup':looked,'agent_home':str(project_home),'mcp_config':str(target),
-            'host_configuration':published,'verification':checks,'management_credential_file':str(management) if management else None,
+            'host_configuration':published,'add_by_hand':None if targets else entries,'verification':checks,'management_credential_file':str(management) if management else None,
             'next_steps':['Use the generated MCP entries in your host; reload MCP if your host requires it.','Use CLI/API immediately and MCP after the host loads its configuration.','Discover context providers with atmem provider capabilities --json.'],
             'billing_access':False,'entitlements':entitlements}
 
@@ -274,6 +275,12 @@ def host_name(agent: str | None, host_config: str | None) -> str:
     return 'your agent'
 
 
+def by_hand_lines(entries: dict, without: str) -> list[str]:
+    """The servers to add, for an agent whose settings AtMem does not know. Entries never hold a key."""
+    return [f'Add these to your agent’s MCP settings. {without} They contain no key:','',
+            json.dumps({'mcpServers':entries},indent=2,ensure_ascii=False)]
+
+
 def describe_kept(kept: dict) -> str:
     from atmem.hosted import describe
     return describe(kept)
@@ -297,7 +304,8 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
         from atmem.prompt_hook import describe
         lines.append('  Looks up memory on each message: '+describe(result['lookup']))
     published=result.get('host_configuration') or {}
-    if published.get('path'):
+    by_hand=result.get('add_by_hand')
+    if published.get('path') and not by_hand:
         state='updated' if published.get('changed') else 'already up to date'
         label=(host+' settings') if host!='your agent' else 'MCP settings'
         lines.append(f"  {label}: {published['path']} ({state})")
@@ -307,10 +315,14 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
     if published.get('replaced_workspaces'):
         lines.append('  Replaced:   workspace '+', '.join(published['replaced_workspaces'])+'. Its memories are still on this computer. To use both, add --add-workspace.')
     restart=('Restart '+host) if host!='your agent' else 'Restart your agent'
-    if not published.get('path') and result.get('mcp_config'):
+    if by_hand:
+        restart='Restart your agent once it has them'
+    elif not published.get('path') and result.get('mcp_config'):
         restart='Add the AtMem server from that file to your agent’s MCP settings, then restart it'
     if result.get('project') and published.get('path'):
         restart=f"Close {host} and open it in this folder{', or in a folder inside it' if published.get('inside') else ''}: {result['project']}"
+    if by_hand:
+        lines+=['',*by_hand_lines(by_hand,'It has no memory until you do.')]
     lines+=['',
             *([f"{host} has this memory only there"+('.' if published.get('inside') else ', not in another folder or a folder inside it.'),
                'To have it in every folder, run the same command again without --project.',''] if result.get('project') and published.get('path') else []),
@@ -320,4 +332,7 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
             '',
             *(['See what your agents save and receive, and control them: atmem dashboard'] if local else []),
             'Full details: run the same command with --json.']
+    from atmem.installs import describe as describe_other,other_copy_first
+    other=other_copy_first()
+    if other:lines+=['',describe_other(other)]
     return '\n'.join(lines)

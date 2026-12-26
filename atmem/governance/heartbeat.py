@@ -146,6 +146,7 @@ class Heartbeat:
         self._thread: threading.Thread | None = None
         self.sent = 0
         self.rejected = False
+        self.key_ended = False
 
     def tool_used(self, name: str, outcome=None) -> None:
         """Queue one successful memory action: its kind, time, record IDs and result count."""
@@ -188,7 +189,7 @@ class Heartbeat:
             status = getattr(error, "status", None)
             # A report the server calls malformed would block every later one, so it is dropped.
             self.outbox.done(taken, keep=status != 400)
-            self.rejected = status in {401, 403}
+            self.rejected, self.key_ended = status in {401, 403}, status == 401
             return False
         self.outbox.done(taken, keep=False)
         self.rejected = False

@@ -1,8 +1,8 @@
 # Session history
 
 Your coding agents already keep a record of every session: Claude Code, Codex,
-Gemini CLI, Antigravity, GitHub Copilot (the CLI and Copilot Chat in VS Code)
-and Cursor all write one to disk. AtMem turns
+Gemini CLI, Antigravity and GitHub Copilot (the CLI and Copilot Chat in VS Code)
+all write one to disk. AtMem turns
 those records into something your agents can search, so a new session can find
 what an earlier one did: the error you hit last Tuesday, the command that fixed
 it, the decision you made and why.
@@ -29,8 +29,8 @@ pip install --upgrade atmem
 atmem init
 ```
 
-`atmem init` looks for Claude Code, Codex, Gemini CLI, Antigravity, Copilot CLI, VS Code
-Copilot Chat and Cursor, shows how many sessions each has,
+`atmem init` looks for Claude Code, Codex, Gemini CLI, Antigravity, Copilot CLI and VS Code
+Copilot Chat, shows how many sessions each has,
 and asks before reading anything:
 
 ```
@@ -49,9 +49,9 @@ atmem init --history no       # leave session history off
 Or turn hosts on one at a time:
 
 ```bash
-atmem history enable claude codex gemini antigravity copilot vscode cursor
+atmem history enable claude codex gemini antigravity copilot vscode
 atmem history sync              # index now (atmem mcp also does this in the background)
-atmem history connect claude --apply     # or codex, gemini, antigravity, copilot, vscode, cursor
+atmem history connect claude --apply     # or codex, gemini, antigravity, copilot, vscode
 ```
 
 Nothing is indexed for a host until you say yes to it. AtMem opens the session
@@ -108,15 +108,19 @@ All three follow `$COPILOT_HOME` if you set it.
   Chat in agent mode can call `search_history`;
 - adds `atmem-history.instructions.md` to your VS Code user prompts folder.
 
-**Cursor** (`atmem history connect cursor --apply`) adds the `atmem` MCP server
-to `~/.cursor/mcp.json`.
-
 If a settings file has comments in it, AtMem leaves it alone and tells you
 what to add by hand.
 
 `atmem history connect <host>` without `--apply` shows what would change.
 `--restore` puts every file back the way it was. If the host edited the file in
 the meantime, AtMem removes only what it added.
+
+**Linked settings files.** If a settings file is a link, for example into a
+dotfiles folder, AtMem changes the file it points to and keeps the link. The
+preview shows both paths. When several agents link to one instructions file, they
+share one AtMem note, and it stays until you restore the last of them. AtMem
+changes nothing if a link is broken. If you cannot write to the real file, as
+with Nix, AtMem prints the lines to add yourself.
 
 ## Searching
 
@@ -447,7 +451,6 @@ counts.
 | Antigravity | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl` (also the app and IDE folders) |
 | GitHub Copilot CLI | `~/.copilot/session-state/<session>/events.jsonl` (or `$COPILOT_HOME`) |
 | VS Code Copilot Chat | `chatSessions` in VS Code's `workspaceStorage`, opened read-only |
-| Cursor | Cursor's `state.vscdb`, opened read-only |
 | Your app | whatever you send to `history_append` / `Memory.history.append` |
 
 Session history works the same on macOS, Linux and Windows.

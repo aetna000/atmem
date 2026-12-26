@@ -12,7 +12,7 @@ CATEGORIES={'Business & Operations','Communication','Creativity','Data & Analyti
 
 
 def load_files():
-    files={str(p.relative_to(SOURCE)):p.read_bytes() for p in SOURCE.rglob('*') if p.is_file() and not p.is_symlink()}
+    files={p.relative_to(SOURCE).as_posix():p.read_bytes() for p in SOURCE.rglob('*') if p.is_file() and not p.is_symlink()}
     for name in ['SETUP.md','ARCHITECTURE.md','OPERATIONS.md','PRIVACY-DRAFT.md','TERMS-SUPPORT-DRAFT.md','SUBMISSION.md','CHANGELOG.md']:
         files['references/'+name]=(ROOT/'docs/chatgpt'/name).read_bytes()
     return files
@@ -102,7 +102,7 @@ def archive(output:Path,files:dict[str,bytes]):
             info=zipfile.ZipInfo('atmem-chatgpt/'+path,date_time=(2026,11,6,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16
             z.writestr(info,data)
     with zipfile.ZipFile(output) as z:
-        readback={str(Path(name).relative_to('atmem-chatgpt')):z.read(name) for name in z.namelist()}
+        readback={name.removeprefix('atmem-chatgpt/'):z.read(name) for name in z.namelist()}
     assert readback==files
     return hashlib.sha256(output.read_bytes()).hexdigest()
 

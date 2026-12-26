@@ -5,6 +5,7 @@ from pathlib import Path
 import ssl
 import sys
 from atmem.home.layout import resolve_home
+from atmem.installs import module_arguments
 from atmem.gateway.registry import SourceRegistry,read_private
 from atmem.gateway.client import source_operation
 
@@ -14,10 +15,11 @@ def main(argv=None):
     sub=parser.add_subparsers(dest='command',required=True)
     guided=sub.add_parser('setup',help='Start here: connect a source to an agent by answering a few questions')
     guided.add_argument('--source',required=True,help='The source ID shown on atmem.ai')
-    guided.add_argument('--agent',default='claude',help='The agent that will use it: claude, codex or cursor')
-    guided.add_argument('--type',choices=['sqlite','postgres','http','mem0','supermemory']);guided.add_argument('--database',help='SQLite file')
-    guided.add_argument('--tables',help='Tables the agent may read, separated by commas, or all');guided.add_argument('--url',help='Address of a web API')
+    guided.add_argument('--agent',default='claude',help='The agent that will use it: the name shown on atmem.ai')
+    guided.add_argument('--type',choices=['sqlite','postgres','http','mem0','mem0-local','supermemory']);guided.add_argument('--database',help='SQLite file')
+    guided.add_argument('--tables',help='Tables the agent may read, separated by commas, or all');guided.add_argument('--url',help='Address of a web API, or of your own Mem0 server')
     guided.add_argument('--namespace',help='User ID in Mem0 or container tag in Supermemory')
+    guided.add_argument('--reconnect',action='store_true',help='Enter the connection again instead of using the one this computer already has')
     guided.add_argument('--secret-stdin',action='store_true',help='Read the database address or API key from standard input')
     guided.add_argument('--workspace');guided.add_argument('--host-config',help="The agent's settings file, when AtMem does not know it")
     guided.add_argument('--server',action='store_true',help='Prepare a gateway server; agents on other computers connect to it')
@@ -58,7 +60,7 @@ def main(argv=None):
             from atmem.governance.client import load_connection
             credential_path=Path(args.credential_file).expanduser().absolute()
             load_connection(credential_path)
-            entry={'command':sys.executable,'args':['-m','atmem.cli','gateway','mcp','--endpoint',args.endpoint,'--credential-file',str(Path(args.credential_file).expanduser().absolute())]}
+            entry={'command':sys.executable,'args':module_arguments('atmem.cli','gateway','mcp','--endpoint',args.endpoint,'--credential-file',str(Path(args.credential_file).expanduser().absolute()))}
             result={'mcpServers':{'atmem-context':entry}}
             if args.host_config:
                 from atmem.governance.setup import _publish_config

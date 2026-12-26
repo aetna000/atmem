@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from atmem.installs import module_arguments
 from atmem.governance import host_files
 from atmem.governance.host_files import HOSTS, _loads, host_kind, host_targets
 from atmem.local_connect import connect, installed
@@ -39,7 +40,8 @@ def test_every_agent_is_set_up_without_a_settings_path(machine):
         done = connect(agent=agent)
         path = Path(done["mcp_config"])
         servers = _loads(path.read_text())["mcp_servers"] if path.suffix == ".toml" else json.loads(path.read_text())["mcpServers"]
-        assert servers["atmem"]["args"][:3] == ["-m", "atmem.cli", "mcp"] and servers["atmem"]["env"]["ATMEM_AGENT_ID"] == agent
+        start = module_arguments("atmem.cli", "mcp")
+        assert servers["atmem"]["args"][:len(start)] == start and servers["atmem"]["env"]["ATMEM_AGENT_ID"] == agent
         assert connect(agent=agent)["host_configuration"]["changed"] is False
     copilot = json.loads((machine / ".copilot/mcp-config.json").read_text())["mcpServers"]["atmem"]
     assert copilot["type"] == "local" and copilot["tools"] == ["*"] and copilot["deferTools"] == "never"
@@ -52,6 +54,12 @@ def test_claude_cowork_from_the_windows_store(machine, monkeypatch):
     monkeypatch.setattr(host_files.sys, "platform", "win32")
     (machine / "AppData/Local/Packages/Claude_abc").mkdir(parents=True)
     assert host_targets("cowork", None, None)[0][0] == machine / "AppData/Local/Packages/Claude_abc/LocalCache/Roaming/Claude/claude_desktop_config.json"
+    # Newer builds moved their data and leave the older folder behind.
+    (machine / "AppData/Local/Claude-Data").mkdir()
+    (machine / "AppData/Local/Claude-Data/README.txt").write_text("")
+    assert "Packages" in host_targets("cowork", None, None)[0][0].parts
+    (machine / "AppData/Local/Claude-Data/claude_abc").mkdir()
+    assert host_targets("cowork", None, None)[0][0] == machine / "AppData/Local/Claude-Data/claude_abc/claude_desktop_config.json"
 
 
 def test_one_project_only(machine):

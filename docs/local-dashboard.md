@@ -5,7 +5,7 @@ is sent to atmem.ai.
 
 ```bash
 python -m pip install --upgrade atmem
-atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
+atmem setup --local --agent claude    # or codex, copilot, cowork, agy
 atmem dashboard
 ```
 

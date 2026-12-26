@@ -282,11 +282,11 @@ def trace(journal, subject, record, store=None):
     }
 
 
-def holds(memory, subject, *, result=None, include_source=False, release=None):
+def holds(memory, subject, *, result=None, include_source=False, release=None, trace=None):
     """Keep overlapping trace holds and external exclusions independent."""
     from atmem.store.postgres import PostgreSQLStore
 
-    tid = release or uuid.uuid4().hex
+    tid = release or trace or uuid.uuid4().hex
     ids = (
         []
         if release

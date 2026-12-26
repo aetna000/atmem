@@ -101,9 +101,10 @@ export function extractTypeFields(source, typeName) {
     // direct-turn (default v1) factory, whose declared branch is the base type.
     // Match that exact declaration; do not infer safety for an unknown alias.
     // 2026.11.5 adds an optional requester-model field to the v2 branch.
+    // 2026.12.21 adds an optional sessionExec to the v2 branch.
     // The default remains v1 -> the same base. Recognize only these reviewed
     // branches, never infer fields/authority for an unknown alias or default.
-    const reviewedToolAlias = /type OpenClawPluginToolContext<Version extends 1 \| 2 = 1> = Version extends 2 \? OpenClawPluginToolContextBase & \{\s*assertInvocationCurrent: \(\) => void;\s*(?:(?:\/\*\* Optional on older hosts and on turns without admitted requester\/session authority\. \*\/\s*)?runtimeContext\?: \{\s*models\?: PluginRequesterModels;\s*\};\s*)?\} : OpenClawPluginToolContextBase;/;
+    const reviewedToolAlias = /type OpenClawPluginToolContext<Version extends 1 \| 2 = 1> = Version extends 2 \? OpenClawPluginToolContextBase & \{\s*assertInvocationCurrent: \(\) => void;\s*(?:sessionExec\?: \(input: \{\s*argv: readonly string\[\];\s*timeoutSeconds\?: number;\s*signal\?: AbortSignal;\s*\}\) => ReturnType<AnyAgentTool\["execute"\]>;\s*)?(?:(?:\/\*\* Optional on older hosts and on turns without admitted requester\/session authority\. \*\/\s*)?runtimeContext\?: \{\s*models\?: PluginRequesterModels;\s*\};\s*)?\} : OpenClawPluginToolContextBase;/;
     if (typeName === "OpenClawPluginToolContext" && reviewedToolAlias.test(source)) {
       return extractTypeFields(source, "OpenClawPluginToolContextBase");
     }

@@ -16,6 +16,7 @@ import uuid
 from typing import Any
 
 from atmem.governance.host_files import HOSTS
+from atmem.installs import module_arguments
 from atmem.show import agent_homes, main_home
 
 LEVELS = ("full", "read", "off")
@@ -39,11 +40,18 @@ def access(home: Path) -> str:
     return value if value in LEVELS else "off"
 
 
+def changes_memory(tool: str) -> bool:
+    """Anything not known to only read counts as a change, so a new tool is refused until it is listed."""
+    from atmem.receipts.extract import READ
+
+    return tool not in READ and tool not in {"memory_capabilities", "search_history", "read_history", "check_draft", "history_sessions",
+                                             "query_history", "receipts_status", "trace", "memory_verify"}
+
+
 def refusal(tool: str) -> str | None:
     """Why the owner's setting stops this call, for the agent whose AtMem Home this is."""
     from atmem.governance.host_files import linked_workspace
     from atmem.home.layout import resolve_home
-    from atmem.receipts.extract import READ
 
     home = resolve_home()
     if linked_workspace(str(home)) is None or tool == "memory_capabilities":
@@ -51,8 +59,7 @@ def refusal(tool: str) -> str | None:
     level = access(home)
     if level == "off":
         return "the owner turned this agent's memory off in the AtMem dashboard"
-    if level == "read" and tool not in READ and tool not in {"search_history", "read_history", "check_draft", "history_sessions", "query_history",
-                                                             "receipts_status", "trace"}:
+    if level == "read" and changes_memory(tool):
         return "the owner lets this agent read memory, not change it"
     return None
 
@@ -181,9 +188,10 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
         protect_private_path(folder)
     encryption = _encrypt(str(database))
     write_private(home / "config" / "local.json", json.dumps({"format": "atmem-local-agent-v1", "agent": agent}).encode())
-    entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE],
+    entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE),
              "env": {"ATMEM_HOME": str(home), "ATMEM_AGENT_ID": agent, "ATMEM_WORKSPACE_NAME": name}}
     _verify_mcp(entry, "memory_capabilities")
+    known = bool(targets)
     targets = targets or [(base / "mcp" / selected / (home.name + ".json"), ("mcpServers",))]
     target = targets[0][0]
     published = _publish_all(targets, {"atmem": entry}, base / "locks" / "mcp-configuration", label=name, add=add_workspace)
@@ -191,4 +199,4 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
     return {"ready": True, "local": True, "agent_id": agent, "workspace_id": selected, "workspace_name": name,
             "project": str(project_folder(project)) if project else None, "database": str(database),
             "encryption": encryption, "lookup": install(target, base, enabled=lookup), "agent_home": str(home),
-            "mcp_config": str(target), "host_configuration": published}
+            "mcp_config": str(target), "host_configuration": published, "add_by_hand": None if known else {"atmem": entry}}

@@ -8,8 +8,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import standing_facts  # noqa: E402
+if __package__:
+    from atmem import standing_facts
+else:
+    # Started as a file of its own. Never when imported: this folder on the path would hide the `mcp` package behind atmem/mcp.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import standing_facts  # noqa: E402
 
 TOOL = {'name': 'fact_search',
         'description': ('Search source-linked model-generated statements about the user (rules, preferences, defaults, policies, '

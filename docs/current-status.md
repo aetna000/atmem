@@ -1,7 +1,7 @@
 # Current status
 
-The current release is AtMem 2.9.3, for Python 3.10 to 3.15 on macOS, Linux and Windows. It pairs with OpenClaw bridge 2.9.3.
-AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. [Release notes](releases/v2.9.3.md)
+The current release is AtMem 2.9.4, for Python 3.10 to 3.15 on macOS, Linux and Windows. It pairs with OpenClaw bridge 2.9.4.
+AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. [Release notes](releases/v2.9.4.md)
 
 ## In every install
 
@@ -10,7 +10,7 @@ AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. 
 - The Mem0-compatible Python API, the memory MCP server and the command line.
 - Session history, `atmem discover`, incidents, and signed
   [Context Receipts](website/context-receipts.md) for the memory each agent was shown.
-- Setup for Claude Code, Claude Cowork, Codex, GitHub Copilot, Cursor, Antigravity and Grok.
+- Setup for Claude Code, Claude Cowork, Codex, GitHub Copilot and Antigravity.
 
 ## You turn these on
 

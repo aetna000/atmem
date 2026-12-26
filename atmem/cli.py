@@ -170,6 +170,12 @@ def _run_install_status(args: argparse.Namespace) -> None:
             shell_python and Path(sys.executable).resolve() == Path(shell_python).resolve()
         ),
     }
+    from atmem.installs import other_copy_first
+
+    launcher["other_copy_first"] = other_copy_first()
+    from atmem.governance.client import ended_keys
+
+    keys_ended = ended_keys()
     bot_state = AtBotServiceManager().status()
     bot = {
         "installed": bool(bot_state.get("installed")),
@@ -205,6 +211,7 @@ def _run_install_status(args: argparse.Namespace) -> None:
             atflows_status = "Status unavailable; run `atflows status` to retry."
     report = {
         "format": "atmem-install-status-v1",
+        "agents_with_ended_key": keys_ended,
         "packages": {
             "atmem": _installed_version(),
             "atmem-atbot": _companion_version("atmem-atbot"),
@@ -256,6 +263,13 @@ def _run_install_status(args: argparse.Namespace) -> None:
     for label, package in (("AtBot", "atmem-atbot"), ("AtFlows", "atflows")):
         if report['packages'][package] != "not installed":
             print(f"  {label:<18}{report['packages'][package]}")
+    if launcher["other_copy_first"]:
+        from atmem.installs import describe
+
+        print(f"  {'ACTION':<18}{describe(launcher['other_copy_first'])}")
+    for agent in keys_ended:
+        print(f"  {'ACTION':<18}atmem.ai no longer accepts the key of {agent}: it was revoked or expired. Open "
+              "https://atmem.ai/account/, choose Connect an agent, run the setup command it shows, then restart the agent.")
     print(f"  {'AtMem Home':<18}{report['home']}")
     print(f"  {'Encryption':<18}{_encryption_line(report['encryption'])}")
     if report["encryption"].get("memory_files", 1) > 1:
@@ -424,47 +438,38 @@ def _run_workspace_cli(args: argparse.Namespace) -> None:
 
 
 def _run_incident(args) -> int:
-    from contextlib import ExitStack
-
     from atmem.incidents import respond
-    from atmem.memory import Memory
     from atmem.receipts import cloud
-    from atmem.receipts.journal import Journal
+    from atmem.show import memory_files
 
-    db, subject = args.db, args.subject
-    if db is None and subject is None and (getattr(args, "record", None) or getattr(args, "incident_id", None)):
-        # Setup keeps one memory file per workspace; find the right one from the ID.
-        from atmem.show import locate
-
-        db, subject = locate(getattr(args, "record", None), incident=getattr(args, "incident_id", None)) or (None, None)
-    db, args.subject = db or DEFAULT_MCP_DB, subject or "default"
-    if str(db).startswith(("postgresql://", "postgres://")):
+    if str(args.db or "").startswith(("postgresql://", "postgres://")):
         print("atmem incident supports local SQLite memory in this release.", file=sys.stderr)
         return 2
+    # Each atmem.ai workspace has a memory file of its own, so with no --db every one of them is searched.
+    files = [args.db] if args.db else memory_files()
+    history = None
     try:
-        with ExitStack() as stack:
-            memory = Memory(db, auto_vectors=False)
-            stack.callback(memory.close)
-            history = respond.open_history()
-            if history is not None:
-                stack.callback(history.close)
-            if args.incident_command == "release":
-                report = respond.release(memory, args.subject, args.incident_id, history=history)
-            else:
-                _, binding = cloud.connection()
-                journal = Journal(db, workspace=binding.get("workspaceId"))
-                stack.callback(journal.db.close)
-                report = respond.open_incident(
-                    memory, journal, args.subject, record=args.record, text=args.text, source=args.source,
-                    turn=args.turn, contain=args.contain, hold_exposed=args.hold_exposed,
-                    freeze=False if args.no_freeze else (True if args.freeze else None), history=history)
+        history = respond.open_history()
+        if args.incident_command == "release":
+            report = respond.release_everywhere(files, args.incident_id, subject=args.subject, history=history)
+        else:
+            _, binding = cloud.connection()
+            report = respond.open_everywhere(
+                files, subject=args.subject, workspace=binding.get("workspaceId"), record=args.record, text=args.text,
+                source=args.source, turn=args.turn, contain=args.contain, hold_exposed=args.hold_exposed,
+                freeze=False if args.no_freeze else (True if args.freeze else None), history=history)
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         print(json.dumps({"message": str(error)}) if args.json else f"Incident failed: {error}", file=sys.stderr)
         return 1
+    finally:
+        if history is not None:
+            history.close()
     print(json.dumps(report, ensure_ascii=False, default=str) if args.json else respond.human(report))
-    return 0 if report.get("seeds", True) or report.get("freeze") else 3
-
-
+    if report.get("unread"):
+        return 1
+    if args.incident_command == "release":
+        return 3 if report.get("message") else 0
+    return 0 if report["seeds"] or report.get("historyTurns") or report.get("freeze") else 3
 
 
 def _user_home() -> Path:
@@ -599,7 +604,7 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     setup_parser.add_argument("--token-stdin", action="store_true")
     setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
     setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
-    setup_parser.add_argument("--agent", default="coding-agent", help="claude, cowork, codex, copilot, cursor, agy or grok; or your own name for another agent")
+    setup_parser.add_argument("--agent", default="coding-agent", help="claude, cowork, codex, copilot or agy; or your own name for another agent")
     setup_parser.add_argument("--scope", default="project:shared")
     setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
     setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
@@ -2223,8 +2228,8 @@ or input errors.""",
     incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")
     incident_release.add_argument("incident_id")
     for sub in (incident_open, incident_release):
-        sub.add_argument("--subject", help="Memory scope (default: found from the ID, otherwise default)")
-        sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB or AtMem Home)")
+        sub.add_argument("--subject", help="Memory scope (default: every scope)")
+        sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB, or every memory file on this computer)")
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)
     args = parser.parse_args()

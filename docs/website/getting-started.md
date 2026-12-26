@@ -7,7 +7,7 @@ needs no model and no network.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install atmem==2.9.3
+python -m pip install atmem==2.9.4
 ```
 
 No Python, or a company computer without administrator rights? Use the [Windows installer or the Mac and Linux script](../install.md).
@@ -53,7 +53,7 @@ change it. The dashboard runs on your computer. See [accounts and evidence](evid
 One command connects a coding agent:
 
 ```bash
-atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
+atmem setup --local --agent claude    # or codex, copilot, cowork, agy
 ```
 
 Restart the agent afterwards. For OpenClaw, frameworks and your own programs, choose

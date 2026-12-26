@@ -92,3 +92,15 @@ def test_source_quote_presence_does_not_verify_model_interpretation():
     assert 'unverified' in sf.SELECT_PROMPT
     description = facts_stdio.handle({}, {'method': 'tools/list'})['tools'][0]['description']
     assert 'does not verify' in description
+
+
+def test_loading_the_fact_server_does_not_hide_other_packages():
+    import subprocess, sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    code = "import sys; sys.path.insert(0, sys.argv[1]); before = list(sys.path); import atmem.facts_stdio; assert sys.path == before, sys.path[0]"
+    done = subprocess.run([sys.executable, "-c", code, str(root)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    alone = subprocess.run([sys.executable, "-I", str(root / "atmem" / "facts_stdio.py")], capture_output=True, text=True, input="")
+    assert "ModuleNotFoundError" not in alone.stderr

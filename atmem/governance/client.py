@@ -30,6 +30,33 @@ def endpoint(value: str) -> str:
     return value.rstrip("/")
 
 
+KEY_ENDED = ("atmem.ai no longer accepts this agent's key: it was revoked, or it expired because it was not used. "
+             "Its memories are still on this computer, but this agent cannot use them until it has a new key. "
+             "To fix it: open https://atmem.ai/account/, choose Connect an agent, run the setup command it shows on this "
+             "computer, paste the new key, then restart this agent.")
+
+
+
+def ended_keys() -> list[str]:
+    """The agents on this computer whose key atmem.ai no longer accepts. Silent about any it cannot reach."""
+    from concurrent.futures import ThreadPoolExecutor
+    from atmem.show import agent_homes, main_home
+
+    def ended(home: Path) -> str | None:
+        try:
+            client, binding = load_connection(home / "config" / "governance" / "connection.json")
+            client.request("/v1/identity", timeout=4)
+        except Exception as error:
+            return str(binding.get("agentId")) if getattr(error, "status", None) == 401 else None
+        return None
+
+    homes = [home for home in [main_home(), *agent_homes()] if (home / "config" / "governance" / "connection.json").is_file()]
+    if not homes:
+        return []
+    with ThreadPoolExecutor(8) as pool:
+        return sorted({name for name in pool.map(ended, homes) if name})
+
+
 class GovernanceClient:
     def __init__(self, api_base: str, token: str):
         self.api_base = endpoint(api_base)
@@ -37,10 +64,10 @@ class GovernanceClient:
             raise ValueError("enter a scoped AtMem API key")
         self.token = token
 
-    def request(self, path: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15):
+    def request(self, path: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15, headers: dict | None = None):
         request = Request(self.api_base + path, method=method,
             data=json.dumps(body).encode() if body is not None else None,
-            headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json"})
+            headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json", **(headers or {})})
         try:
             with build_opener(NoRedirect).open(request, timeout=timeout) as response:
                 raw = response.read(262145)
@@ -51,7 +78,9 @@ class GovernanceClient:
                 details=json.loads(error.read(4097));candidate=details.get('error','')
                 if isinstance(candidate,str) and fullmatch(r'[a-z][a-z0-9_]{0,95}',candidate):code=candidate
             except (ValueError,OSError,AttributeError):pass
-            if error.code in {401,403}:
+            if error.code==401:
+                failure=PermissionError("atmem.ai does not accept this key: it was revoked, it expired, or it was not copied in full. Create a new key at https://atmem.ai/account/ and run atmem setup again")
+            elif error.code==403:
                 failure=PermissionError("governance access denied; verify key expiry, scopes and delegated permissions")
             elif error.code==409:
                 failure=RuntimeError("governance configuration conflict; inspect current policy or key and retry")
@@ -97,7 +126,8 @@ class GovernanceClient:
         return value
 
     def policy(self, identity: dict) -> dict:
-        return self.request("/v1/workspaces/" + identity["workspaceId"] + "/policy")
+        # Says this version stops saves by an agent that may only read. Without it atmem.ai refuses such an agent.
+        return self.request("/v1/workspaces/" + identity["workspaceId"] + "/policy", headers={"X-AtMem-Supports": "read-only"})
 
 
 def save_connection(client: GovernanceClient, identity: dict, path: Path | None = None, *, enforce: bool = False, registration: dict | None = None) -> dict:

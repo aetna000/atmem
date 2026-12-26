@@ -1,7 +1,7 @@
 # Connect your runtime
 
-For Claude Code, Claude Cowork, Codex, GitHub Copilot, Cursor, Antigravity and Grok, one command connects
-your agent: `atmem setup`. See [connect your agent](../install.md#connect-your-agent).
+For Claude Code, Claude Cowork, Codex, GitHub Copilot and Antigravity, one command connects
+your agent: `atmem setup`. For another agent that uses MCP, it prints what to add. See [connect your agent](../install.md#connect-your-agent).
 
 For everything else, choose a row:
 
@@ -30,7 +30,7 @@ the context. AtMem checks who is asking, verifies the signed answer and records 
 provider gets the requests you delegate to it, and no other sessions.
 
 ## Compatibility
-AtMem 2.9.3 pairs with OpenClaw bridge 2.9.3. The AtBot companion
+AtMem 2.9.4 pairs with OpenClaw bridge 2.9.4. The AtBot companion
 `atmem-atbot==0.1.3` (`atmem[atbot]`) and AtFlows 0.1.8 are optional.
 
-See the [release notes](../releases/v2.9.3.md).
+See the [release notes](../releases/v2.9.4.md).

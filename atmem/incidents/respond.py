@@ -38,6 +38,7 @@ itself. Paraphrases that share no wording are not detected as carriers;
 from __future__ import annotations
 
 import re
+import sqlite3
 import time
 from typing import Any
 
@@ -300,13 +301,14 @@ def _turn_seed(turn: dict[str, Any]) -> dict[str, Any]:
 
 def open_incident(memory, journal, subject: str, *, record=None, text=None, source=None, turn=None,
                   contain: bool = False, hold_exposed: bool = False, freeze: bool | None = None,
-                  history=None) -> dict[str, Any]:
+                  history=None, incident: str | None = None) -> dict[str, Any]:
     """With ``contain``, hold the seeds and carriers. ``freeze`` (default: on with ``contain``) holds new
     memories that repeat the poison until the incident is released.
 
     With a session-history index, a ``text`` clue also finds past-session turns, ``turn`` starts from one
     turn and a ``history:<host>:<session>`` source finds the turns of that session. Those turns, and the
-    facts extracted from them, are held out of every agent's search with the rest.
+    facts extracted from them, are held out of every agent's search with the rest. ``incident`` gives the
+    incident an id chosen by the caller, so one incident can cover several memory files.
     """
     from atmem.receipts.queries import holds
 
@@ -343,7 +345,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
             # Nothing left to hold (it may already be deleted), but the text can still be kept from coming back.
             import uuid
 
-            report["freeze"] = start_freeze(memory.store, subject, uuid.uuid4().hex, [], text=text)
+            report["freeze"] = start_freeze(memory.store, subject, incident or uuid.uuid4().hex, [], text=text)
             if not report["freeze"]["phrases"]:
                 end_freeze(memory.store, subject, report["freeze"]["incident"])
                 del report["freeze"]
@@ -357,7 +359,6 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
     kept = {s["record"] for s in found["seeds"]}
     found["seeds"] = [s for s in found["seeds"] if not str(s["record"]).startswith("ht_")]
     report.update(found)
-    incident = None
     if contain:
         held = [s["record"] for s in report["seeds"]] + [n["record"] for n in report["carriers"]]
         held += [f["record"] for f in report.get("historyFacts", [])]
@@ -365,7 +366,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
             held += [n["record"] for n in report["exposedOnly"]]
         held = [rid for rid in dict.fromkeys(held) if not str(rid).startswith("ht_")]
         result = {"record": None, "derivedNotes": [{"record": rid} for rid in held]}
-        report["containment"] = holds(memory, subject, result=result)
+        report["containment"] = holds(memory, subject, result=result, trace=incident)
         report["containment"]["held"] = len(held)
         incident = report["containment"]["trace_id"]
         if turns:
@@ -393,8 +394,157 @@ def release(memory, subject: str, incident_id: str, history=None) -> dict[str, A
     return report
 
 
+def _places(files, subject: str | None, found) -> tuple[list[tuple[str, str]], list[str]]:
+    """The (file, scope) pairs ``found`` accepts, and the files that could not be opened."""
+    from atmem.memory import Memory
+
+    places, unread = [], []
+    for path in dict.fromkeys(str(path) for path in files):
+        try:
+            memory = Memory(path, auto_vectors=False)
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
+            unread.append(f"{path}: {error}")
+            continue
+        try:
+            places += [(path, scope) for scope in ([subject] if subject else memory.store.subject_ids() or ["default"])
+                       if found(memory, scope)]
+        finally:
+            memory.close()
+    return places, unread
+
+
+def _at(place: tuple[str, str], workspace: str | None, work):
+    from atmem.memory import Memory
+    from atmem.receipts.journal import Journal
+
+    memory = Memory(place[0], auto_vectors=False)
+    try:
+        journal = Journal(place[0], workspace=workspace)
+        try:
+            return work(memory, journal, place[1])
+        finally:
+            journal.db.close()
+    finally:
+        memory.close()
+
+
+def open_everywhere(files, *, subject: str | None = None, workspace: str | None = None, contain: bool = False,
+                    freeze: bool | None = None, history=None, **options) -> dict[str, Any]:
+    """One incident over every given memory file and scope that holds the poison.
+
+    An agent connected to atmem.ai keeps its workspace's memory in a file of its own, so a clue such as a text
+    has to be looked for in all of them. When none holds it, a freeze covers them all. If a file fails part of
+    the way, what was already held is released again and the error is raised.
+    """
+    import uuid
+
+    clue = {name: options.get(name) for name in ("record", "text", "source") if options.get(name) is not None}
+
+    def holds_it(memory, scope: str) -> bool:
+        if clue and find_seeds(memory.store, scope, **clue):
+            return True
+        turns = find_history_turns(history, text=options.get("text"), turn=options.get("turn"), source=options.get("source"))
+        facts = history.facts_for(t["turn_id"] for t in turns) if turns else []
+        return any(f["subject_id"] == scope and memory.store.get_record(scope, f["record_id"]) for f in facts)
+
+    places, unread = _places(files, subject, holds_it)
+    if not places:
+        everywhere, _ = _places(files, subject, lambda memory, scope: True)
+        places = everywhere if (contain if freeze is None else freeze) else everywhere[:1]
+    if not places:
+        raise RuntimeError("no memory file could be opened: " + "; ".join(unread))
+    incident = uuid.uuid4().hex
+    reports: list[dict[str, Any]] = []
+    try:
+        for place in places:
+            reports.append(_at(place, workspace, lambda memory, journal, scope: open_incident(
+                memory, journal, scope, contain=contain, freeze=freeze, history=history, incident=incident, **options)))
+    except BaseException:
+        for place in places[:len(reports) + 1]:
+            try:
+                _at(place, workspace, lambda memory, journal, scope: release(memory, scope, incident, history=history))
+            except Exception:
+                pass
+        raise
+    report = _together(reports)
+    if len(places) > 1:
+        report["places"] = [{"database": path, "subject": scope} for path, scope in places]
+    if unread:
+        report["unread"] = unread
+    return report
+
+
+def _together(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    first = reports[0]
+    if len(reports) == 1:
+        return first
+    for name in ("seeds", "agents", "carriers", "exposedOnly", "copies", "historyFacts"):
+        rows = [row for report in reports for row in report.get(name, [])]
+        if rows or name in first:
+            first[name] = [row for i, row in enumerate(rows) if row not in rows[:i]]
+    agents: dict[str, dict[str, Any]] = {}
+    for agent in first["agents"]:
+        mine = agents.setdefault(agent["agentId"], agent)
+        if mine is not agent:
+            mine["exposures"] += agent["exposures"]
+            mine["firstSeen"] = min(mine["firstSeen"], agent["firstSeen"])
+    first["agents"] = sorted(agents.values(), key=lambda a: a["firstSeen"])
+    first["exposedRequests"] = sum(report.get("exposedRequests", 0) for report in reports)
+    first["truncated"] = any(report.get("truncated") for report in reports)
+    first["seconds"] = round(sum(report.get("seconds", 0) for report in reports), 3)
+    held = [report["containment"] for report in reports if "containment" in report]
+    if held:
+        first["containment"] = {**held[0], "changed": [rid for one in held for rid in one["changed"]],
+                                "held": sum(one["held"] for one in held)}
+        if any("heldTurns" in one for one in held):
+            first["containment"]["heldTurns"] = sum(one.get("heldTurns", 0) for one in held)
+    frozen = [report["freeze"] for report in reports if "freeze" in report]
+    if frozen:
+        first["freeze"] = max(frozen, key=lambda one: (one["phrases"], one["words"]))
+    return first
+
+
+def release_everywhere(files, incident_id: str, *, subject: str | None = None, history=None) -> dict[str, Any]:
+    """Undo one incident in every memory file it covered."""
+    def covered(memory, scope: str) -> bool:
+        for sql in ("SELECT 1 FROM receipt_trace_holds WHERE subject=? AND trace=?",
+                    "SELECT 1 FROM incident_freezes WHERE subject=? AND incident=?"):
+            try:
+                if memory.store._conn.execute(sql, (scope, incident_id)).fetchone():
+                    return True
+            except sqlite3.OperationalError:  # That table is created by the first incident.
+                continue
+        return False
+
+    places, unread = _places(files, subject, covered)
+    reports = [_at(place, None, lambda memory, journal, scope: release(memory, scope, incident_id, history=history))
+               for place in places]
+    turns = sum(report.get("released_turns", 0) for report in reports)
+    if history is not None and not reports:
+        with history.transaction():
+            turns = len(history.release(incident_id))
+    report = {"trace_id": incident_id, "changed": [rid for one in reports for rid in one["changed"]], "released": True,
+              "freeze_lifted": any(one["freeze_lifted"] for one in reports)}
+    if history is not None:
+        report["released_turns"] = turns
+    if not reports and not turns:
+        report["message"] = "No open incident with that ID on this computer."
+    if unread:
+        report["unread"] = unread
+    return report
+
+
 def human(report: dict[str, Any]) -> str:
+    text = _human(report)
+    if report.get("unread"):
+        text += "\nWarning: these memory files could not be opened and were not included:\n  " + "\n  ".join(report["unread"])
+    return text
+
+
+def _human(report: dict[str, Any]) -> str:
     if "released" in report and "format" not in report:
+        if report.get("message"):
+            return report["message"]
         lifted = " Write freeze lifted." if report.get("freeze_lifted") else ""
         turns = (f" Released {report['released_turns']} session-history turn(s)."
                  if report.get("released_turns") else "")

@@ -1,8 +1,8 @@
 # AtMem release roadmap
 
-## Current stable: 2.9.3
+## Current stable: 2.9.4
 
-Read the [2.9.3 release notes](releases/v2.9.3.md), or [every release](releases/README.md).
+Read the [2.9.4 release notes](releases/v2.9.4.md), or [every release](releases/README.md).
 
 ## Next
 

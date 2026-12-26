@@ -18,6 +18,11 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
+### [2.9.4](v2.9.4.md) · 2026-12-27
+
+Your agents follow a change you made in another chat, on Windows too. Shared memory can be read-only for an agent, and
+one command finds a poisoned memory everywhere.
+
 ### [2.9.3](v2.9.3.md) · 2026-12-24
 
 - Agents write their own read-only searches over past sessions and memories.

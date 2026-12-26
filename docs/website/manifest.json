@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.3",
+  "version": "2.9.4",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -12,78 +12,83 @@
   },
   "pages": [
     {
+      "slug": "releases/2.9.4",
+      "title": "AtMem 2.9.4 — A change in one chat reaches all of them",
+      "source": "docs/releases/v2.9.4.md"
+    },
+    {
       "slug": "releases/2.9.3",
-      "title": "AtMem 2.9.3 \u2014 Your agents search everything you told them, their way",
+      "title": "AtMem 2.9.3 — Your agents search everything you told them, their way",
       "source": "docs/releases/v2.9.3.md"
     },
     {
       "slug": "releases/2.9.2",
-      "title": "AtMem 2.9.2 \u2014 Every extra on Python 3.15, clearer documentation",
+      "title": "AtMem 2.9.2 — Every extra on Python 3.15, clearer documentation",
       "source": "docs/releases/v2.9.2.md"
     },
     {
       "slug": "releases/2.9.1",
-      "title": "AtMem 2.9.1 \u2014 Your agents use their memory without being told",
+      "title": "AtMem 2.9.1 — Your agents use their memory without being told",
       "source": "docs/releases/v2.9.1.md"
     },
     {
       "slug": "releases/2.9.0",
-      "title": "AtMem 2.9.0 \u2014 Better recall by default, session history, encrypted by default",
+      "title": "AtMem 2.9.0 — Better recall by default, session history, encrypted by default",
       "source": "docs/releases/v2.9.0.md"
     },
     {
       "slug": "releases/2.8.0",
-      "title": "AtMem 2.8.0 \u2014 Three jobs, Mem0-compatible, lighter install",
+      "title": "AtMem 2.8.0 — Three jobs, Mem0-compatible, lighter install",
       "source": "docs/releases/v2.8.0.md"
     },
     {
       "slug": "releases/2.7.0",
-      "title": "AtMem 2.7.0 \u2014 Write freeze for memory incidents",
+      "title": "AtMem 2.7.0 — Write freeze for memory incidents",
       "source": "docs/releases/v2.7.0.md"
     },
     {
       "slug": "releases/2.6.0",
-      "title": "AtMem 2.6.0 \u2014 Incident response for poisoned memory",
+      "title": "AtMem 2.6.0 — Incident response for poisoned memory",
       "source": "docs/releases/v2.6.0.md"
     },
     {
       "slug": "releases/2.5.1",
-      "title": "AtMem 2.5.1 \u2014 Framework quick-start fix and Claude Code plugin",
+      "title": "AtMem 2.5.1 — Framework quick-start fix and Claude Code plugin",
       "source": "docs/releases/v2.5.1.md"
     },
     {
       "slug": "releases/2.5.0",
-      "title": "AtMem 2.5.0 \u2014 Context Receipts and Trace",
+      "title": "AtMem 2.5.0 — Context Receipts and Trace",
       "source": "docs/releases/v2.5.0.md"
     },
     {
       "slug": "releases/2.4.0",
-      "title": "AtMem 2.4.0 \u2014 Governed sources for multiple agents",
+      "title": "AtMem 2.4.0 — Governed sources for multiple agents",
       "source": "docs/releases/v2.4.0.md"
     },
     {
       "slug": "releases/2.3.19",
-      "title": "AtMem 2.3.19 \u2014 Visible setup and workspace recovery",
+      "title": "AtMem 2.3.19 — Visible setup and workspace recovery",
       "source": "docs/releases/v2.3.19.md"
     },
     {
       "slug": "releases/2.3.18",
-      "title": "AtMem 2.3.18 \u2014 Agent-first setup and Windows MCP",
+      "title": "AtMem 2.3.18 — Agent-first setup and Windows MCP",
       "source": "docs/releases/v2.3.18.md"
     },
     {
       "slug": "releases/2.3.17",
-      "title": "AtMem 2.3.17 \u2014 Agent-first context and governance",
+      "title": "AtMem 2.3.17 — Agent-first context and governance",
       "source": "docs/releases/v2.3.17.md"
     },
     {
       "slug": "releases/2.3.16",
-      "title": "AtMem 2.3.16 \u2014 Portable agent handoffs",
+      "title": "AtMem 2.3.16 — Portable agent handoffs",
       "source": "docs/releases/v2.3.16.md"
     },
     {
       "slug": "releases/2.3.15",
-      "title": "AtMem 2.3.15 \u2014 Governed memory tools and measured evaluation",
+      "title": "AtMem 2.3.15 — Governed memory tools and measured evaluation",
       "source": "docs/releases/v2.3.15.md"
     },
     {
@@ -108,17 +113,17 @@
     },
     {
       "slug": "releases/2.3.14",
-      "title": "AtMem 2.3.14 \u2014 Pink branding",
+      "title": "AtMem 2.3.14 — Pink branding",
       "source": "docs/releases/v2.3.14.md"
     },
     {
       "slug": "releases/2.3.13",
-      "title": "AtMem 2.3.13 \u2014 Stable release",
+      "title": "AtMem 2.3.13 — Stable release",
       "source": "docs/releases/v2.3.13.md"
     },
     {
       "slug": "releases/2.3.10",
-      "title": "AtMem 2.3.10 \u2014 Bounded evidence discovery",
+      "title": "AtMem 2.3.10 — Bounded evidence discovery",
       "source": "docs/releases/v2.3.10.md"
     },
     {
@@ -138,7 +143,7 @@
     },
     {
       "slug": "releases/2.3.9",
-      "title": "AtMem 2.3.9 \u2014 Shared coding memory",
+      "title": "AtMem 2.3.9 — Shared coding memory",
       "source": "docs/releases/v2.3.9.md"
     },
     {
@@ -153,7 +158,7 @@
     },
     {
       "slug": "releases/2.3.8",
-      "title": "AtMem 2.3.8 \u2014 Governed context and one-command Hermes setup",
+      "title": "AtMem 2.3.8 — Governed context and one-command Hermes setup",
       "source": "docs/releases/v2.3.8.md"
     },
     {

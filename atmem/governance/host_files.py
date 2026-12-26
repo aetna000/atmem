@@ -57,10 +57,14 @@ def _app_data() -> Path:
 
 
 def _claude_desktop() -> Path:
-    # The Windows Store build of Claude keeps its own private copy of the application data folder.
-    packages = Path(os.environ.get("LOCALAPPDATA") or "~/AppData/Local").expanduser() / "Packages"
-    if sys.platform == "win32" and packages.is_dir():
-        for package in sorted(packages.glob("Claude_*")):
+    if sys.platform == "win32":
+        local = Path(os.environ.get("LOCALAPPDATA") or "~/AppData/Local").expanduser()
+        # Newer builds of Claude moved their data here; the older folder stays behind and is no longer read.
+        for moved in sorted((local / "Claude-Data").glob("claude_*")):
+            if moved.is_dir():
+                return moved
+        # The Windows Store build before that kept its own private copy of the application data folder.
+        for package in sorted((local / "Packages").glob("Claude_*")):
             return package / "LocalCache" / "Roaming" / "Claude"
     return _app_data() / "Claude"
 

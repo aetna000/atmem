@@ -46,7 +46,7 @@ def certificate(tmp_path_factory):
 @pytest.fixture
 def cloud(certificate, monkeypatch):
     """atmem.ai's side: who the agent is, and which sources it may read."""
-    state = {"allowed": ["database"], "reported": []}
+    state = {"allowed": ["database"], "operations": ["read"], "reported": []}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -62,7 +62,7 @@ def cloud(certificate, monkeypatch):
             elif path.endswith("/sources"):
                 result = [{"id": name} for name in state["allowed"]]
             elif path.endswith("/authorize"):
-                status = 200 if source in state["allowed"] and body == {"operation": "read"} else 403
+                status = 200 if source in state["allowed"] and body["operation"] in state["operations"] else 403
                 result = {"scope": "project:shared", "maxContextBytes": 4096, "authorizationId": "a" * 8 + "-aaaa-aaaa-aaaa-" + "a" * 12}
             else:
                 state["reported"].append(body)
@@ -235,3 +235,65 @@ def test_one_command_connects_postgres(home, cloud):
                   given=address.replace("testpw", "wrong") + "\n")
     assert wrong.returncode == 2 and "refused the user name or password" in wrong.stderr and "wrong@" not in wrong.stderr
     assert inspect({"connector": "postgres"}, address)["public.Orders"]["held_back"] == ["api_token"]
+
+
+def test_a_second_agent_uses_the_connection_this_computer_already_has(home, shop, cloud):
+    from atmem.local_api import write_private
+
+    first = ("setup", "--source", "database", "--type", "sqlite", "--database", shop, "--tables", "orders")
+    assert atmem(*first).returncode == 0
+    connection = home / ".atmem" / "agents" / WORKSPACE / "agent-one" / "config" / "governance" / "connection.json"
+    write_private(home / ".atmem" / "agents" / WORKSPACE / "agent-two" / "config" / "governance" / "connection.json",
+                  connection.read_bytes().replace(b'"claude"', b'"codex"'))
+    done = atmem("setup", "--source", "database", "--agent", "codex", "--type", "sqlite")
+    assert done.returncode == 0 and "already had this connection" in done.stdout and "codex can now use database" in done.stdout, done.stderr
+    from atmem.governance.host_files import _loads
+
+    entry = _loads((home / ".codex" / "config.toml").read_text())["mcp_servers"]["atmem-context"]
+    assert ask(entry, "context_read", source_id="database", query="Bob")["result"]["rows"][0]["customer"] == "Bob Jones"
+    anew = atmem("setup", "--source", "database", "--agent", "codex", "--type", "sqlite", "--reconnect")
+    assert anew.returncode == 2 and "--database" in anew.stderr  # It asks again, and here there is nobody to answer.
+
+
+def test_an_agent_atmem_does_not_know_is_shown_the_server_to_add(home, shop, cloud):
+    from atmem.local_api import write_private
+
+    folder = home / ".atmem" / "agents" / WORKSPACE
+    first = folder / "agent-one" / "config" / "governance" / "connection.json"
+    write_private(folder / "agent-two" / "config" / "governance" / "connection.json", first.read_bytes().replace(b'"claude"', b'"my-bot"'))
+    done = atmem("setup", "--source", "database", "--agent", "my-bot", "--type", "sqlite", "--database", shop, "--tables", "orders")
+    assert done.returncode == 0, done.stderr
+    assert "It cannot use this source until you do." in done.stdout and TOKEN not in done.stdout
+    entry = json.JSONDecoder().raw_decode(done.stdout[done.stdout.index("{"):])[0]["mcpServers"]["atmem-context"]
+    assert ask(entry, "context_read", source_id="database", query="Bob")["result"]["rows"][0]["customer"] == "Bob Jones"
+
+
+@pytest.mark.skipif(not os.environ.get("ATMEM_TEST_MEM0_URL"), reason="needs a Mem0 server")
+def test_one_command_connects_mem0_on_this_computer(home, cloud):
+    """A real Mem0 server: ATMEM_TEST_MEM0_URL is its address and ATMEM_TEST_MEM0_KEY its key."""
+    import time
+
+    address, key = os.environ["ATMEM_TEST_MEM0_URL"], os.environ["ATMEM_TEST_MEM0_KEY"]
+    person = "qa-" + str(time.time_ns())
+    cloud.update(allowed=["my-mem0"], operations=["read", "write"])
+
+    def connect(url=address, secret=key):
+        return atmem("setup", "--source", "my-mem0", "--type", "mem0-local", "--url", url, "--namespace", person, "--secret-stdin", given=secret + "\n")
+
+    before = (home / ".claude.json").read_text()
+    for done, said in ((connect(secret="not-the-key"), ("refused the key",)), (connect(url="http://127.0.0.1:9"), ("could not be reached", "did not answer in time"))):  # Windows is slow to refuse
+        assert done.returncode == 2 and any(text in done.stderr for text in said) and "Traceback" not in done.stderr, done.stderr
+        assert (home / ".claude.json").read_text() == before and not list((home / ".atmem" / "gateway").glob("*check-key*"))
+    done = connect(url=address.replace("http://127.0.0.1", "localhost"))
+    assert done.returncode == 0 and "Mem0 at http://127.0.0.1" in done.stdout and "found nothing for " + person in done.stdout, done.stderr
+    assert key not in done.stdout + done.stderr + (home / ".claude.json").read_text()
+    entry = json.loads((home / ".claude.json").read_text())["mcpServers"]["atmem-context"]
+    saved = ask(entry, "context_write", source_id="my-mem0", text="The office kettle is purple.")
+    assert "purple" in json.dumps(saved), saved
+    found = ask(entry, "context_read", source_id="my-mem0", query="what colour is the office kettle")
+    assert found["result"]["results"][0]["memory"] == "The office kettle is purple."
+    again = connect()
+    assert again.returncode == 0 and "found nothing" not in again.stdout and "a request as claude went through" in again.stdout, again.stderr
+    cloud["operations"].remove("write")  # The owner lets the agent read only.
+    assert isinstance(ask(entry, "context_write", source_id="my-mem0", text="The office kettle is green."), str)
+    assert "green" not in json.dumps(ask(entry, "context_read", source_id="my-mem0", query="office kettle"))

@@ -26,6 +26,7 @@ import threading
 import time
 from typing import Any
 
+from atmem.installs import module_arguments
 from atmem.local_api import workspace_of, write_private
 from atmem.locking import ProcessFileLock
 from atmem.mcp.server import MCPServer
@@ -397,7 +398,7 @@ class RemoteMCPServer(MCPServer):
                 raise PermissionError(stopped)
             budget = None
             if self.governance_guard is not None and name != "memory_capabilities":
-                budget = self.governance_guard.check(self.default_subject)
+                budget = self.governance_guard.check(self.default_subject, tool=name)
             result = request(self.link, "/v1/call", self.link["key"], {"name": name, "arguments": arguments},
                              timeout=self.link.get("timeout", 60))
             text = result["content"][0]["text"]
@@ -458,7 +459,7 @@ def join(code: str, *, agent: str, host_config: str | None = None, project: str 
     link.update(name=given["name"], key=given["key"], workspace=given["workspace"], scope=given["scope"], atmem_ai=reporting)
     saved = home / "config" / "network.json"
     write_private(saved, (json.dumps(link, indent=2) + "\n").encode())
-    entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "mcp", "--remote", str(saved)], "env": {"ATMEM_HOME": str(home)}}
+    entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "mcp", "--remote", str(saved)), "env": {"ATMEM_HOME": str(home)}}
     request(link, "/v1/call", link["key"], {"name": "memory_capabilities", "arguments": {}})
     published = _publish_all(targets, {"atmem": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)
     from atmem.prompt_hook import install

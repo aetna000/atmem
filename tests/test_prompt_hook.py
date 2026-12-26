@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -41,7 +42,8 @@ def entry(base, workspace):
 def send(settings: Path, prompt, cwd):
     """Run the installed hook exactly as the agent does."""
     command = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["command"]
-    done = subprocess.run(command, shell=True, input=json.dumps({"prompt": prompt, "cwd": str(cwd)}), capture_output=True, text=True, timeout=60)
+    codex = os.name == "nt" and settings.name == "hooks.json"  # Codex on Windows starts it with PowerShell.
+    done = subprocess.run(["powershell.exe", "-NoProfile", "-Command", command] if codex else command, shell=not codex, input=json.dumps({"prompt": prompt, "cwd": str(cwd)}), capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout else ""
 
@@ -99,6 +101,15 @@ def test_codex_reads_its_own_settings_and_ignores_an_untrusted_project(base, tmp
     with config.open("a") as stream:
         stream.write(f"\n[projects.{json.dumps(str(repo.resolve()))}]\ntrust_level = \"trusted\"\n")
     assert "purple" in send(hooks, "What is my favourite colour?", repo)
+
+
+def test_codex_on_windows_gets_a_powershell_line(monkeypatch, tmp_path):
+    # Only for this module: Python 3.10 and 3.11 cannot make any path once os.name itself says Windows.
+    monkeypatch.setattr(prompt_hook, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))
+    home = tmp_path / "Jo O'Neil $x & co"
+    line = prompt_hook._command("codex", tmp_path / "config.toml", home)
+    assert line.startswith("& '") and str(home).replace("'", "''") in line
+    assert prompt_hook._command("claude", tmp_path / "config.toml", home).startswith('"')
 
 
 def test_memory_outside_atmem_home_is_never_read(base, tmp_path):
@@ -249,3 +260,10 @@ def test_a_fact_stated_inside_a_task_is_pointed_out_so_it_gets_saved(base, tmp_p
     assert "is blue" in changed and "is red" in changed and "update_memory" in changed
     config.write_text("{}")
     assert say("my fav colour is blue") == "{}"
+
+
+def test_the_note_explains_that_another_chat_may_have_changed_a_value():
+    from atmem.prompt_hook import context
+
+    note = context([{"memory": "User's favourite colour is red.", "created_at": "2026-12-26T11:59:47+00:00"}])
+    assert "other chats and agents share this memory" in note and "do not ask which is right" in note

@@ -34,17 +34,25 @@ def agent_homes(home: Path | None = None) -> list[Path]:
     return sorted(path for path in (main_home(home) / "agents").glob("*/agent-*") if path.is_dir())
 
 
-def locate(record: str | None = None, *, incident: str | None = None) -> tuple[str, str] | None:
-    """The memory file and scope that hold a record, or an incident's holds. None when neither is here."""
+def locate(record: str | None = None, *, incident: str | None = None, db: str | None = None) -> tuple[str, str] | None:
+    """The memory file and scope that hold a record, or an incident's holds. None when neither is here.
+
+    Looks in every memory file on this computer, or only in ``db``. A file that could not be opened is reported
+    when nothing was found, so a busy file is never mistaken for a memory that does not exist.
+    """
     from atmem.memory import Memory
 
     queries = ([("SELECT subject_id FROM records WHERE id=?", record)] if record else
                [("SELECT subject FROM receipt_trace_holds WHERE trace=?", incident),
                 ("SELECT subject FROM incident_freezes WHERE incident=?", incident)])
-    for path in databases():
+    unread: list[str] = []
+    for path in [Path(db)] if db else databases():
+        if not path.is_file():
+            continue
         try:
             memory = Memory(str(path), auto_vectors=False)
-        except (OSError, RuntimeError, ValueError, sqlite3.Error):
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
+            unread.append(f"{path}: {error}")
             continue
         try:
             for sql, value in queries:
@@ -56,6 +64,8 @@ def locate(record: str | None = None, *, incident: str | None = None) -> tuple[s
                     return str(path), row[0]
         finally:
             memory.close()
+    if unread:
+        raise RuntimeError("not found, but these memory files could not be opened: " + "; ".join(unread))
     return None
 
 

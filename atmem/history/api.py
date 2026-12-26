@@ -411,7 +411,7 @@ class HistoryService:
         args = {"session_id": session_id, "host": host, "events": len(events)}
         if self.guard is not None:
             try:
-                self.guard.check(f"history:{host}")
+                self.guard.check(f"history:{host}", tool="history_append")
             except PermissionError:
                 self._receipt("history_append", args, None, denied=True)
                 raise

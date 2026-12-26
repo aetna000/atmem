@@ -15,7 +15,7 @@ from .adapters.base import KINDS
 
 def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(
-        "history", help="Search your past agent sessions (Claude Code, Codex, Gemini, Antigravity, Copilot, Cursor); set up, exclude and forget",
+        "history", help="Search your past agent sessions (Claude Code, Codex, Gemini, Antigravity, Copilot); set up, exclude and forget",
         description="Session history: AtMem reads your agent session files read-only, keeps a searchable index on "
                     "this machine and lets your agents search it through MCP.")
     commands = parser.add_subparsers(dest="history_command", required=True)
@@ -104,7 +104,7 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     which.add_argument("--session")
     which.add_argument("--all", action="store_true")
 
-    connect = common(commands.add_parser("connect", help="Let an agent (Claude Code, Codex, Gemini CLI, Antigravity, Copilot, VS Code, Cursor) search this history"))
+    connect = common(commands.add_parser("connect", help="Let an agent (Claude Code, Codex, Gemini CLI, Antigravity, Copilot, VS Code) search this history"))
     connect.add_argument("host", choices=CONNECTABLE)
     mode = connect.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="Make the change (default: preview only)")
@@ -238,9 +238,12 @@ def _settings(args: argparse.Namespace) -> int:
 def _connect(args: argparse.Namespace) -> int:
     from . import connect
 
+    def shown(item: dict) -> str:
+        return item["path"] + (f" (linked from {item['linked_from']})" if item.get("linked_from") else "")
+
     if args.restore:
         report = connect.restore(args.host)
-        text = "\n".join(f"Restored {f.get('path', f['file'])} ({f.get('method', f.get('reason'))})"
+        text = "\n".join(f"{'Restored' if f['restored'] else 'Unchanged:'} {f.get('path', f['file'])} ({f.get('method', f.get('reason'))})"
                          for f in report["files"])
         if report.get("mcp"):
             text += f"\nClaude Code MCP server: {report['mcp']['status']}"
@@ -249,7 +252,7 @@ def _connect(args: argparse.Namespace) -> int:
     if not args.apply:
         report = connect.preview(args.host)
         lines = [f"Preview for {DISPLAY_NAMES[args.host]} (nothing changed):"]
-        lines += [f"  {f['path']}: {'will change' if f['changes'] else 'already set up'}" for f in report["files"]]
+        lines += [f"  {shown(f)}: {'will change' if f['changes'] else 'already set up'}" for f in report["files"]]
         if report.get("mcp"):
             lines.append(f"  MCP server: {report['mcp']['command']}")
         lines.append(f"Run `atmem history connect {args.host} --apply` to make the change; --restore undoes it.")
@@ -257,7 +260,7 @@ def _connect(args: argparse.Namespace) -> int:
         return 0
     report = connect.apply(args.host)
     lines = [f"{DISPLAY_NAMES[args.host]} connected to session history."]
-    lines += [f"  {f['path']}: {'updated' if f['changed'] else 'already set up'}" for f in report["files"]]
+    lines += [f"  {shown(f)}: {'updated' if f['changed'] else 'already set up'}" for f in report["files"]]
     if report.get("mcp"):
         mcp = report["mcp"]
         lines.append(f"  MCP server: {mcp['status']}" + (f" ({mcp.get('reason')})" if mcp.get("reason") else ""))
