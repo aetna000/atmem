@@ -31,12 +31,13 @@ from atmem.core.policy import (
     forget_needle,
     initial_status,
     is_forget_request,
+    without_forget_requests,
     normalize_content,
     trust_tier_for_source,
 )
 from atmem.extract import extract_facts
 from atmem.extract.validation import screen_content
-from atmem.extract.rules import CandidateFact
+from atmem.extract.rules import CandidateFact, facts_beyond, is_request
 from atmem.graph import GRAPH_EXTRACTOR_VERSION, GraphIndex
 from atmem.media import MediaObservationEnvelope, normalize_media_sha256
 from atmem.retrieve import (
@@ -84,17 +85,8 @@ _MAX_METADATA_BYTES = 16_384
 _MAX_VERBATIM_CHARS = 8_000
 _AGENT_ID_RE = re.compile(r"[^\x00-\x1f\x7f]{1,256}")
 _QUESTION_RE = re.compile(
-    r"^\s*(?:am|are|is|do|does|did|can|could|should|would|will|what|which|who|"
+    r"^\s*(?:am|are|is|do(?!\s+not\b|n)|does|did|can|could|should|would|will|what|which|who|"
     r"whom|whose|where|when|why|how)\b",
-    re.I,
-)
-# A message that opens with one of these is a task for the assistant, not a
-# statement about the user or their world ("Write a haiku", "Please fix it").
-_REQUEST_RE = re.compile(
-    r"^\s*(?:please|pls|help|write|fix|refactor|explain|show|create|make|give|"
-    r"tell|find|list|summari[sz]e|translate|generate|run|open|check|draft|review|"
-    r"rewrite|implement|debug|compute|calculate|search|look\s+up|describe|"
-    r"compare|convert|send|book|order|let'?s)\b",
     re.I,
 )
 _ACKNOWLEDGEMENTS = frozenset(
@@ -236,14 +228,15 @@ def _normalize_agent_id(agent_id: Any) -> str | None:
 
 def _verbatim_skip_reason(text: str) -> str | None:
     """Why ordinary user text should not become a verbatim memory, or None."""
-    stripped = text.strip()
-    if not stripped:
+    whole = text.strip()
+    if not whole:
         return "empty_message"
-    if is_forget_request(stripped):
+    if is_forget_request(whole):
         return "forget_request"
+    stripped = without_forget_requests(whole).strip()
     if stripped.endswith("?") or _QUESTION_RE.match(stripped):
         return "question_not_stored"
-    if _REQUEST_RE.match(stripped):
+    if is_request(stripped):
         return "request_not_stored"
     terms = [
         term for term in _paraphrase_terms(stripped)
@@ -251,7 +244,7 @@ def _verbatim_skip_reason(text: str) -> str | None:
     ]
     words = re.findall(r"[^\W_]+", stripped.lower())
     if not terms or all(word in _ACKNOWLEDGEMENTS for word in words):
-        return "no_memorable_content"
+        return "no_memorable_content" if stripped == whole else "forget_request"
     if len(stripped) > _MAX_VERBATIM_CHARS:
         return "too_long_for_verbatim_memory"
     return None
@@ -3773,7 +3766,7 @@ class Memory(Mem0CompatibleAPI):
                 # do not recognise is kept verbatim as an unkeyed note.
                 candidates = [
                     CandidateFact(
-                        content=_explicit_note(text),
+                        content=_explicit_note(text if (force or explicit_fact) else without_forget_requests(text)),
                         confidence=0.7,
                         source_type=source,
                         trust_tier=trust_tier_for_source(source),
@@ -3787,7 +3780,10 @@ class Memory(Mem0CompatibleAPI):
         records: list[dict[str, Any]] = []
         duplicate_ids: list[str] = []
         events: list[dict[str, Any]] = []
-        for candidate in candidates:
+        correcting = str((raw or {}).get("source_binding") or "").endswith("exact-record-correction")
+        pending = list(candidates)
+        while pending:
+            candidate = pending.pop(0)
             status = initial_status(candidate.trust_tier)
             # A trusted statement only dedupes against active records — a
             # quarantined copy must never swallow a user-confirmed fact.
@@ -3835,6 +3831,22 @@ class Memory(Mem0CompatibleAPI):
                 },
             )
             old_ids = [record["id"] for record in old_records]
+            if candidate.fact_key and not correcting:
+                # Older versions filed a whole message under its first fact; keep the rest of it.
+                said = {normalize_content(other.content) for other in candidates}
+                pending = [
+                    CandidateFact(
+                        content=kept.content, confidence=float(record.get("confidence") or 0.7),
+                        source_type=record["source_type"], trust_tier=record["trust_tier"],
+                        fact_key=kept.fact_key, scope=record.get("scope") or "user_note",
+                    )
+                    for record in old_records
+                    for kept in facts_beyond(str(record.get("content") or ""), candidate.fact_key)
+                    if normalize_content(kept.content) not in said
+                    and not (kept.fact_key and (
+                        any(other.fact_key == kept.fact_key for other in candidates)
+                        or self.store.active_records_for_fact_key(subject_id, kept.fact_key)))
+                ] + pending
             events.append(
                 {
                     "record_id": record_id,

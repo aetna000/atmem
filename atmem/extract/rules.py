@@ -21,7 +21,9 @@ from atmem.core.policy import (
     classify_source,
     initial_status,
     is_forget_request,
+    sentences,
     trust_tier_for_source,
+    without_forget_requests,
 )
 
 
@@ -72,7 +74,7 @@ _USE_AS_RE = re.compile(
 # "I avoid beef at business dinners", "I don't eat shellfish"
 _AVOID_RE = re.compile(
     r"\bI\s+(?:avoid|never\s+eat|don'?t\s+eat|do\s+not\s+eat|dislike)\s+"
-    r"(?P<what>[^.?!\n]+)",
+    r"(?P<what>[^\n]+)",
     re.I,
 )
 
@@ -80,7 +82,7 @@ _AVOID_RE = re.compile(
 # These are accumulating facts rather than single-valued slots, so they do not
 # implicitly supersede a previous preference.
 _PREFERENCE_RE = re.compile(
-    r"\bI\s+(?P<verb>like|love|prefer|enjoy)\s+(?P<what>[^.?!\n]+)",
+    r"\bI\s+(?P<verb>like|love|prefer|enjoy)\s+(?P<what>[^\n]+)",
     re.I,
 )
 
@@ -91,13 +93,49 @@ _EMBEDDED_BLOCK_RE = re.compile(
 )
 
 _QUESTION_LEAD_RE = re.compile(
-    r"^\s*(?:am|are|is|do|does|did|can|could|should|would|will|what|which|who|where|when|why|how)\b",
+    r"^\s*(?:am|are|is|do(?!\s+not\b|n)|does|did|can|could|should|would|will|what|which|who|where|when|why|how)\b",
     re.I,
 )
 
 
+# "... and my timezone is Sydney": a second statement in the same sentence.
+_CLAUSE_RE = re.compile(
+    r"(?<!\s)\s*(?:[,;]\s*(?:and|but)?|\s(?:and|but))\s+"
+    r"(?=(?:(?:my|our)\s+[a-z][a-z0-9 ]{1,60}?\s+(?:is|are)|I(?:['\u2019]m|\s+[a-z]+)|we(?:['\u2019]re|\s+[a-z]+))\s)",
+    re.I,
+)
+# A sentence that only makes sense after the one before it: "It's only for work."
+_FOLLOWS_RE = re.compile(
+    r"^(?:it|its|this|that|these|those|they|he|she|his|her|their|which|but|however|except|only|unless|because|so|then|"
+    r"otherwise|and)\b",
+    re.I,
+)
+_OWN_SUBJECT_RE = re.compile(r"^(?:but|however|so|then|and)\W+(?:my|our|i|we|the)\b", re.I)
+_REQUEST_RE = re.compile(
+    r"^\s*(?:please|pls|help|write|fix|refactor|explain|show|create|make|give|"
+    r"tell|find|list|summari[sz]e|translate|generate|run|open|check|draft|review|"
+    r"rewrite|implement|debug|compute|calculate|search|look\s+up|describe|"
+    r"compare|convert|send|book|order|let'?s)\b",
+    re.I,
+)
+_STANDING_RULE_RE = re.compile(
+    r"^\W*(?:(?:please|pls|let['\u2019]?s|make\s+sure|ensure|also|and|but|that|to|you|we|must|should)\b\W*)*"
+    r"(?:never|always|do\s+not|don['\u2019]?t|not|avoid)\b",
+    re.I,
+)
+_MAX_NOTE_CHARS = 2_000
+
+
+def is_request(text: str) -> bool:
+    """A task for the assistant ("Please fix it"), not a rule to keep ("Please never delete it")."""
+    return bool(_REQUEST_RE.match(text)) and not _STANDING_RULE_RE.match(text)
+
+
 def extract_facts(message: str, *, source_type: str | None = None) -> list[CandidateFact]:
-    """Extract at most one candidate fact from a message.
+    """Extract the facts a message states, one candidate for each.
+
+    Each statement gets its own candidate, so replacing one never touches another. Whatever else the message says is
+    kept as written beside them. A message with no recognised statement gives no candidates.
 
     Trusted user statements yield active candidates. Content embedded from
     untrusted sources is still extracted — with low confidence and an
@@ -114,7 +152,7 @@ def extract_facts(message: str, *, source_type: str | None = None) -> list[Candi
 
     if is_forget_request(message):
         return []
-    return _candidates_from_text(message, source, origin=message)
+    return _candidates_from_text(without_forget_requests(message), source, origin=message)
 
 
 def _candidates_from_text(
@@ -123,11 +161,6 @@ def _candidates_from_text(
     trust_tier = trust_tier_for_source(source_type)
     trusted = initial_status(trust_tier) == "active"
 
-    parsed = _parse_statement(text)
-    if parsed is None:
-        return []
-    content, fact_key, confidence, source_text = parsed
-
     return [
         CandidateFact(
             content=content,
@@ -135,10 +168,90 @@ def _candidates_from_text(
             source_type=source_type,
             trust_tier=trust_tier,
             fact_key=fact_key,
+            scope="user_private" if recognised else "user_note",
             source_text=source_text,
             source_span=_span_in(origin, source_text),
         )
+        for content, fact_key, confidence, source_text, recognised in _statements(text)
+        if recognised or trusted
     ]
+
+
+def _statements(text: str) -> list[tuple[str, str | None, float, str, bool]]:
+    """Every statement in ``text``, in order; the last item says whether a rule recognised it."""
+    remember = _REMEMBER_RE.search(text)
+    if remember:
+        before = [row for row in _statements(text[:remember.start()])] if _ends_sentence(text[:remember.start()]) else []
+        raw = remember.group("fact")
+        rows = _split_statements(raw)
+        if not any(key for _, key, *_ in rows):  # Nothing to update later: keep the request as one memory.
+            payload = _clean(raw)
+            rows = [(_third_person(payload), None, 0.85, raw.strip(), True)] if payload else []
+        if not before and rows:
+            before = _notes(text[:remember.start()]) if _ends_sentence(text[:remember.start()]) else []
+        return before + rows
+    return _split_statements(text)
+
+
+def _ends_sentence(text: str) -> bool:
+    return bool(re.search(r"[.!?\n][\s\"')]*$", text))
+
+
+def _split_statements(text: str) -> list[tuple[str, str | None, float, str, bool]]:
+    rows: list[tuple[str, str | None, float, str, bool]] = []
+    rest: list[tuple[int, int]] = []
+
+    def flush() -> None:
+        if rest:
+            rows.extend(_notes(text[rest[0][0]:rest[-1][1]]))
+            rest.clear()
+
+    for start, end in _clauses(text):
+        piece = text[start:end]
+        parsed = _parse_statement(piece)
+        if parsed is not None:
+            flush()
+            rows.append((*parsed, True))
+        elif rows and not rest and rows[-1][4] and len(rows[-1][0]) < _MAX_NOTE_CHARS and _FOLLOWS_RE.match(piece) and not _OWN_SUBJECT_RE.match(piece) \
+                and not piece.rstrip().endswith("?"):
+            content, key, confidence, source_text, _ = rows[-1]
+            begin = text.find(source_text)
+            rows[-1] = (f"{content} {_clean(piece)}", key, confidence, text[begin:end].strip(), True)
+        elif not piece.rstrip().endswith("?") and not _QUESTION_LEAD_RE.match(piece) and not is_request(piece):
+            rest.append((start, end))
+        else:
+            flush()
+    flush()
+    return rows if any(row[4] for row in rows) else []
+
+
+def _notes(text: str) -> list[tuple[str, str | None, float, str, bool]]:
+    note = text.strip()
+    if len(re.findall(r"[^\W\d_]{2,}", note)) < 2 or len(note) > _MAX_NOTE_CHARS:
+        return []  # A greeting or a list number says nothing; a long paste is not a memory.
+    return [(_clean(note), None, 0.7, note, False)]
+
+
+def _clauses(text: str) -> list[tuple[int, int]]:
+    """Sentences, cut again where one sentence states a second fact of its own."""
+    found = []
+    for start, end in sentences(text):
+        piece, at = text[start:end], 0
+        for match in _CLAUSE_RE.finditer(piece):
+            if _parse_slot(piece[at:match.start()]) is not None:
+                found.append((start + at, start + match.start()))
+                at = match.end()
+        found.append((start + at, end))
+    return found
+
+
+def facts_beyond(content: str, fact_key: str) -> list[CandidateFact]:
+    """What a stored memory says besides the fact it is filed under.
+
+    Older versions saved a whole message under its first fact. Replacing that fact must not hide the rest.
+    """
+    facts = extract_facts(re.sub(r"^User['\u2019]s\s+", "My ", content), source_type="user_message")
+    return [fact for fact in facts if fact.fact_key != fact_key] if any(f.fact_key == fact_key for f in facts) else []
 
 
 def _span_in(origin: str, source_text: str | None) -> tuple[int, int] | None:
@@ -153,18 +266,6 @@ def _span_in(origin: str, source_text: str | None) -> tuple[int, int] | None:
 
 def _parse_statement(text: str) -> tuple[str, str | None, float, str] | None:
     """Return (content, fact_key, confidence, source_text) for a statement."""
-    remember = _REMEMBER_RE.search(text)
-    if remember:
-        raw_payload = remember.group("fact")
-        payload = _clean(raw_payload)
-        structured = _parse_slot(payload)
-        if structured:
-            content, fact_key, confidence, _ = structured
-            return content, fact_key, confidence, raw_payload.strip()
-        if payload:
-            return _third_person(payload), None, 0.85, raw_payload.strip()
-        return None
-
     if _QUESTION_LEAD_RE.match(text):
         return None
 
