@@ -64,10 +64,10 @@ class GovernanceClient:
             raise ValueError("enter a scoped AtMem API key")
         self.token = token
 
-    def request(self, path: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15):
+    def request(self, path: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15, headers: dict | None = None):
         request = Request(self.api_base + path, method=method,
             data=json.dumps(body).encode() if body is not None else None,
-            headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json"})
+            headers={"Authorization": "Bearer " + self.token, "Accept": "application/json", "Content-Type": "application/json", **(headers or {})})
         try:
             with build_opener(NoRedirect).open(request, timeout=timeout) as response:
                 raw = response.read(262145)
@@ -126,7 +126,8 @@ class GovernanceClient:
         return value
 
     def policy(self, identity: dict) -> dict:
-        return self.request("/v1/workspaces/" + identity["workspaceId"] + "/policy")
+        # Says this version stops saves by an agent that may only read. Without it atmem.ai refuses such an agent.
+        return self.request("/v1/workspaces/" + identity["workspaceId"] + "/policy", headers={"X-AtMem-Supports": "read-only"})
 
 
 def save_connection(client: GovernanceClient, identity: dict, path: Path | None = None, *, enforce: bool = False, registration: dict | None = None) -> dict:

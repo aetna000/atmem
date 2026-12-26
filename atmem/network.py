@@ -398,7 +398,7 @@ class RemoteMCPServer(MCPServer):
                 raise PermissionError(stopped)
             budget = None
             if self.governance_guard is not None and name != "memory_capabilities":
-                budget = self.governance_guard.check(self.default_subject)
+                budget = self.governance_guard.check(self.default_subject, tool=name)
             result = request(self.link, "/v1/call", self.link["key"], {"name": name, "arguments": arguments},
                              timeout=self.link.get("timeout", 60))
             text = result["content"][0]["text"]

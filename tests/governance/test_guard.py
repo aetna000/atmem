@@ -108,3 +108,63 @@ def test_after_the_saved_end_date_only_a_fresh_answer_counts(tmp_path, monkeypat
     assert guard.check('shared')==8192
     assert guard.check('shared')==8192
     assert client.policy.call_count==3  # asked again once, then cached as usual
+
+
+@pytest.fixture
+def read_only(tmp_path, monkeypatch):
+    """atmem.ai says this agent may read shared memory, not change it."""
+    client = Mock()
+    policy = {'allowedAgentIds': ['review-bot'], 'sharedScopes': ['project:shared', 'history:app'], 'blockedScopes': [],
+              'providerKinds': ['atmem'], 'maxContextBytes': 65536, 'readOnlyAgentIds': ['review-bot']}
+    client.policy.return_value = policy
+    monkeypatch.setattr('atmem.governance.guard.load_connection',
+                        lambda path: (client, {'agentId': 'review-bot', 'workspaceId': 'c' * 32, 'enforce': True}))
+    guard = GovernanceGuard(tmp_path / 'connection.json')
+    monkeypatch.setattr(GovernanceGuard, 'configured', lambda: guard)
+    return guard, policy
+
+
+def test_a_read_only_agent_can_search_but_change_nothing(tmp_path, read_only):
+    from atmem import Memory
+
+    guard, policy = read_only
+    memory = Memory(str(tmp_path / 'memory.db'), auto_vectors=False)
+    try:
+        kept = memory.add('We deploy with pnpm.', user_id='project:shared')['results'][0]['id']
+        server = MCPServer(memory, default_subject='project:shared')
+
+        def call(name, **arguments):
+            return server.handle({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': arguments}})['result']
+
+        found = call('search_memory', query='how do we deploy')
+        assert not found['isError'] and 'pnpm' in found['content'][0]['text']
+        for name, arguments in (('add_memory', {'content': 'We deploy with yarn.'}), ('update_memory', {'memory_id': kept, 'content': 'We deploy with yarn.'}),
+                                ('forget_memory', {'memory_id': kept}), ('memory_remember', {'text': 'We deploy with yarn.'})):
+            refused = call(name, **arguments)
+            assert refused['isError'] and 'read memory, not change it' in refused['content'][0]['text'], name
+        assert [row['memory'] for row in memory.get_all(user_id='project:shared')['results']] == ['We deploy with pnpm.']
+        policy['readOnlyAgentIds'], guard.expires = [], 0  # The owner allows saving again.
+        allowed = call('add_memory', content='We release on Fridays.')
+        assert not allowed['isError'], allowed
+    finally:
+        memory.close()
+
+
+def test_every_tool_that_is_not_known_to_read_is_refused_for_a_read_only_agent(read_only):
+    from atmem.receipts.extract import WRITE
+
+    guard, _ = read_only
+    for tool in [*sorted(WRITE), 'a_tool_added_later']:
+        with pytest.raises(PermissionError, match='not change it'):
+            guard.check('project:shared', tool=tool)
+    with pytest.raises(PermissionError, match='not change it'):
+        guard.check('history:app', tool='history_append')
+    assert guard.check('project:shared', tool='search_memory') == 65536
+
+
+def test_the_policy_request_says_this_version_enforces_read_only(monkeypatch):
+    sent = {}
+    client = GovernanceClient('https://atmem.ai/api/governance', 'atm_' + 'a' * 32 + '.' + 'b' * 43)
+    monkeypatch.setattr(client, 'request', lambda path, **options: sent.update(options) or {})
+    client.policy({'workspaceId': 'c' * 32})
+    assert sent['headers'] == {'X-AtMem-Supports': 'read-only'}

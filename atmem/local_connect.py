@@ -40,11 +40,18 @@ def access(home: Path) -> str:
     return value if value in LEVELS else "off"
 
 
+def changes_memory(tool: str) -> bool:
+    """Anything not known to only read counts as a change, so a new tool is refused until it is listed."""
+    from atmem.receipts.extract import READ
+
+    return tool not in READ and tool not in {"memory_capabilities", "search_history", "read_history", "check_draft", "history_sessions",
+                                             "query_history", "receipts_status", "trace", "memory_verify"}
+
+
 def refusal(tool: str) -> str | None:
     """Why the owner's setting stops this call, for the agent whose AtMem Home this is."""
     from atmem.governance.host_files import linked_workspace
     from atmem.home.layout import resolve_home
-    from atmem.receipts.extract import READ
 
     home = resolve_home()
     if linked_workspace(str(home)) is None or tool == "memory_capabilities":
@@ -52,8 +59,7 @@ def refusal(tool: str) -> str | None:
     level = access(home)
     if level == "off":
         return "the owner turned this agent's memory off in the AtMem dashboard"
-    if level == "read" and tool not in READ and tool not in {"search_history", "read_history", "check_draft", "history_sessions", "query_history",
-                                                             "receipts_status", "trace"}:
+    if level == "read" and changes_memory(tool):
         return "the owner lets this agent read memory, not change it"
     return None
 

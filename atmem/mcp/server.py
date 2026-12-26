@@ -339,7 +339,7 @@ class MCPServer:
             # History tools check one governance scope per host (history:<host>) themselves.
             if (self.governance_guard is not None and name not in {"memory_capabilities", "governance_workspace"}
                     and name not in HISTORY_TOOLS):
-                context_budget = self.governance_guard.check(self._subject(arguments))
+                context_budget = self.governance_guard.check(self._subject(arguments), tool=name)
             hosted = self._hosted(name)
             if hosted is not None:
                 hosted.before_search()
