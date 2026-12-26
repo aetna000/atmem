@@ -225,7 +225,9 @@ class MCPServer:
                 return "This agent's link to atmem.ai is missing. " + fix
             return None
         if getattr(getattr(self, "activity", None), "rejected", False):
-            return KEY_ENDED
+            if getattr(self.activity, "key_ended", False):
+                return KEY_ENDED
+            return "atmem.ai refused this agent's activity report. " + fix
         return None
 
     def _instructions(self) -> str | None:
