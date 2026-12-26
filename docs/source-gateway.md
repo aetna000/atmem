@@ -20,7 +20,8 @@ It comes with AtMem. There is nothing else to install.
    atmem gateway setup --source database --agent claude
    ```
 
-   Use `codex` or `cursor` for those agents. It asks what the source is and tries it. For a database,
+   Use the agent's name on atmem.ai, such as `codex`, `copilot`, `cursor`, `agy`, `grok` or `cowork`. For any
+   other agent it prints the server to add to that agent's MCP settings. It asks what the source is and tries it. For a database,
    you choose which tables the agent may read. It then adds the source to the agent's settings and sends one
    test request. If the key, address or ID is wrong, it says so and changes nothing.
 

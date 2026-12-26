@@ -255,6 +255,19 @@ def test_a_second_agent_uses_the_connection_this_computer_already_has(home, shop
     assert anew.returncode == 2 and "--database" in anew.stderr  # It asks again, and here there is nobody to answer.
 
 
+def test_an_agent_atmem_does_not_know_is_shown_the_server_to_add(home, shop, cloud):
+    from atmem.local_api import write_private
+
+    folder = home / ".atmem" / "agents" / WORKSPACE
+    first = folder / "agent-one" / "config" / "governance" / "connection.json"
+    write_private(folder / "agent-two" / "config" / "governance" / "connection.json", first.read_bytes().replace(b'"claude"', b'"my-bot"'))
+    done = atmem("setup", "--source", "database", "--agent", "my-bot", "--type", "sqlite", "--database", shop, "--tables", "orders")
+    assert done.returncode == 0, done.stderr
+    assert "It cannot use this source until you do." in done.stdout and TOKEN not in done.stdout
+    entry = json.JSONDecoder().raw_decode(done.stdout[done.stdout.index("{"):])[0]["mcpServers"]["atmem-context"]
+    assert ask(entry, "context_read", source_id="database", query="Bob")["result"]["rows"][0]["customer"] == "Bob Jones"
+
+
 @pytest.mark.skipif(not os.environ.get("ATMEM_TEST_MEM0_URL"), reason="needs a Mem0 server")
 def test_one_command_connects_mem0_on_this_computer(home, cloud):
     """A real Mem0 server: ATMEM_TEST_MEM0_URL is its address and ATMEM_TEST_MEM0_KEY its key."""

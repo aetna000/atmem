@@ -1,4 +1,5 @@
 """New-user path: the agent uses memory unprompted, the dashboard sees it, setup reads plainly."""
+from pathlib import Path
 import io
 import json
 import sys
@@ -219,3 +220,21 @@ def test_mcp_tool_calls_are_reported_with_their_record_ids(memory):
     assert [name for name, _ in seen] == ["add_memory", "search_memory"]
     saved = seen[0][1]
     assert len(saved) == 1 and saved[0].startswith("rec_") and seen[1][1] == saved
+
+
+def test_an_agent_atmem_does_not_know_is_shown_the_server_to_add(tmp_path):
+    import json, os, subprocess, sys
+
+    root = str(Path(__file__).resolve().parents[1])
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("ATMEM_")}, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "PYTHONPATH": root}
+    done = subprocess.run([sys.executable, "-m", "atmem.cli", "setup", "--local", "--agent", "my-bot"], env=env, cwd=tmp_path,
+                          capture_output=True, text=True, encoding="utf-8", timeout=180, input="")
+    assert done.returncode == 0, done.stderr
+    assert "It has no memory until you do." in done.stdout and "Restart your agent once it has them" in done.stdout
+    entry = json.JSONDecoder().raw_decode(done.stdout[done.stdout.index("{"):])[0]["mcpServers"]["atmem"]
+    calls = [("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}),
+             ("tools/call", {"name": "add_memory", "arguments": {"content": "My favourite colour is teal."}}),
+             ("tools/call", {"name": "list_memories", "arguments": {}})]
+    lines = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": p}) + "\n" for i, (m, p) in enumerate(calls))
+    reply = subprocess.run([entry["command"], *entry["args"]], env={**env, **entry["env"]}, input=lines, capture_output=True, text=True, timeout=120)
+    assert "teal" in reply.stdout.splitlines()[-1], reply.stderr

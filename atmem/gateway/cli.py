@@ -15,7 +15,7 @@ def main(argv=None):
     sub=parser.add_subparsers(dest='command',required=True)
     guided=sub.add_parser('setup',help='Start here: connect a source to an agent by answering a few questions')
     guided.add_argument('--source',required=True,help='The source ID shown on atmem.ai')
-    guided.add_argument('--agent',default='claude',help='The agent that will use it: claude, codex or cursor')
+    guided.add_argument('--agent',default='claude',help='The agent that will use it: the name shown on atmem.ai')
     guided.add_argument('--type',choices=['sqlite','postgres','http','mem0','mem0-local','supermemory']);guided.add_argument('--database',help='SQLite file')
     guided.add_argument('--tables',help='Tables the agent may read, separated by commas, or all');guided.add_argument('--url',help='Address of a web API, or of your own Mem0 server')
     guided.add_argument('--namespace',help='User ID in Mem0 or container tag in Supermemory')

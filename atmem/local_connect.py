@@ -191,6 +191,7 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
     entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE),
              "env": {"ATMEM_HOME": str(home), "ATMEM_AGENT_ID": agent, "ATMEM_WORKSPACE_NAME": name}}
     _verify_mcp(entry, "memory_capabilities")
+    known = bool(targets)
     targets = targets or [(base / "mcp" / selected / (home.name + ".json"), ("mcpServers",))]
     target = targets[0][0]
     published = _publish_all(targets, {"atmem": entry}, base / "locks" / "mcp-configuration", label=name, add=add_workspace)
@@ -198,4 +199,4 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
     return {"ready": True, "local": True, "agent_id": agent, "workspace_id": selected, "workspace_name": name,
             "project": str(project_folder(project)) if project else None, "database": str(database),
             "encryption": encryption, "lookup": install(target, base, enabled=lookup), "agent_home": str(home),
-            "mcp_config": str(target), "host_configuration": published}
+            "mcp_config": str(target), "host_configuration": published, "add_by_hand": None if known else {"atmem": entry}}

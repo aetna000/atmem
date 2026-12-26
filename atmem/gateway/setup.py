@@ -197,12 +197,12 @@ def setup(args) -> dict:
     if args.server:
         return {**result, "server": True}
     targets = host_targets(args.agent, args.host_config, None) or user_targets(host_kind(args.agent))
-    if not targets:
-        raise ValueError(f"AtMem does not know where {args.agent} keeps its settings; add --host-config PATH")
     entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "gateway", "mcp", *reach, "--credential-file", str(credential)),
              "env": {"ATMEM_HOME": str(home)}}
     _verify_mcp(entry, "context_sources")
     result["checked"] = _as_agent(args.endpoint, settings, credential, source)
+    if not targets:
+        return {**result, "agent": args.agent, "agent_settings": None, "add_by_hand": {"atmem-context": entry}, "gateway": args.endpoint or "this computer"}
     published = _publish_all(targets, {"atmem-context": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)
     return {**result, "agent": args.agent, "agent_settings": published["path"], "gateway": args.endpoint or "this computer"}
 
@@ -229,5 +229,11 @@ def summary(result: dict) -> str:
     where = "The gateway runs on this computer, inside the agent. There is no server to start." if result["gateway"] == "this computer" \
         else "It uses the gateway at " + result["gateway"] + "."
     tested = ["  Tested: a request as " + result["agent"] + " went through. It is in Activity on atmem.ai."] if result.get("checked") else []
+    if by_hand := result.get("add_by_hand"):
+        from atmem.governance.setup import by_hand_lines
+
+        return "\n".join([*lines, f"{result['agent']} may use {result['source']}.", *tested, "  " + where, "",
+                          *by_hand_lines(by_hand, "It cannot use this source until you do."), "",
+                          f"Then restart {result['agent']} and ask it something from {result['source']}."])
     return "\n".join([*lines, f"{result['agent']} can now use {result['source']}.", *tested, "  " + where,
                       "  Agent settings: " + result["agent_settings"], "", f"Restart {result['agent']}, then ask it something from {result['source']}."])
