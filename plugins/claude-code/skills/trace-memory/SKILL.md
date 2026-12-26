@@ -11,7 +11,7 @@ they wrote afterwards.
 
 1. Investigate. Use words from the wrong memory, its record ID, or the source
    it came from:
-   `uvx --from atmem==2.9.4b2 atmem incident open --text "<words from the memory>"`
+   `uvx --from atmem==2.9.4 atmem incident open --text "<words from the memory>"`
    (or `--record <record_id>`, or `--source "<source_ref>"`; a trailing `*`
    matches a prefix). Add `--json` when you need to parse the result. If AtMem
    runs from a non-default database, pass `--db <path>`.
@@ -20,17 +20,17 @@ they wrote afterwards.
    exposure that do not.
 3. Ask before changing anything. If the user agrees, hold the poisoned memory
    and its carriers out of retrieval:
-   `uvx --from atmem==2.9.4b2 atmem incident open --record <record_id> --contain`
+   `uvx --from atmem==2.9.4 atmem incident open --record <record_id> --contain`
    Add `--hold-exposed` to hold every exposed note too. Nothing is deleted.
    `--contain` also freezes the incident: until it is released, a new memory
    that repeats the poison is held on arrival, while corrections that change
    the wrong value are saved normally.
 4. Give the user the incident ID and the undo command, which also lifts the
    write freeze:
-   `uvx --from atmem==2.9.4b2 atmem incident release <incident_id>`
+   `uvx --from atmem==2.9.4 atmem incident release <incident_id>`
 5. Suggest fixing the source memory, re-briefing only the affected sessions,
    and then releasing the hold. For the full receipt walk, use
-   `uvx --from atmem==2.9.4b2 atmem trace <record_id>`.
+   `uvx --from atmem==2.9.4 atmem trace <record_id>`.
 
 Be precise about what a receipt proves: the agent was **shown** the memory. A
 note written later in the same session may have another cause. Reads made

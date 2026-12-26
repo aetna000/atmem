@@ -1,14 +1,10 @@
 # Releases
 
-## 2.9.4b2, beta
+## 2.9.4, current release
 
-AtMem 2.9.4b2 warns about older copies on the same computer and tells you when a key has ended. Read the [2.9.4b2 release notes](../releases/v2.9.4b2.md).
+AtMem 2.9.4 keeps open chats up to date when you change something in another one, including Codex and Claude Cowork on Windows. You can let an agent read shared memory without changing it, connect your own Mem0 server, and find a poisoned memory in every workspace with one command. The AtMem you installed last is the one that runs, and an ended key is reported. [AtMem 2.9.4 release notes](../releases/v2.9.4.md)
 
-## 2.9.4b1, beta
-
-AtMem 2.9.4b1 connects agents whose settings files are links. Read the [2.9.4b1 release notes](../releases/v2.9.4b1.md).
-
-## 2.9.3, current release
+## 2.9.3
 
 AtMem 2.9.3 lets your agents search past chats by meaning and with read-only SQL they write themselves. You choose which projects each workspace can search. The write freeze now holds shortened repeats of a blocked memory, and new recipes cover eight common situations. [AtMem 2.9.3 release notes](../releases/v2.9.3.md)
 

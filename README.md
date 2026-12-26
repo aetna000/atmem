@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="./docs/releases/v2.9.4b2.md"><img alt="Version 2.9.4b2" src="https://img.shields.io/badge/version-2.9.4b2-873B50?style=flat-square&labelColor=172033"/></a>
+  <a href="./docs/releases/v2.9.4.md"><img alt="Version 2.9.4" src="https://img.shields.io/badge/version-2.9.4-873B50?style=flat-square&labelColor=172033"/></a>
   <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=pypi"/></a>
   <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=downloads"/></a>
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-5F6A7C?style=flat-square&labelColor=172033"/>
@@ -38,7 +38,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.4b2.md">What's new in 2.9.4b2</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
+  <sub><a href="https://atmem.ai">atmem.ai</a> &nbsp;·&nbsp; <a href="https://atmem.ai/bench">Benchmarks</a> &nbsp;·&nbsp; <a href="https://atmem.ai/research/atmem-bench-incident.pdf">AtMem Bench paper</a> &nbsp;·&nbsp; <a href="./docs/releases/v2.9.4.md">What's new in 2.9.4</a> &nbsp;·&nbsp; <a href="./docs/guide.md">Full guide</a></sub>
 </p>
 
 <p align="center">
@@ -137,7 +137,7 @@ No Python, or a company computer without administrator rights? Use the
 [Windows installer or the Mac and Linux script](docs/install.md).
 
 ```bash
-python -m pip install --upgrade atmem==2.9.4b2
+python -m pip install --upgrade atmem==2.9.4
 atmem init
 ```
 
@@ -337,7 +337,7 @@ themselves.
 - [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
-- [2.9.4b2 release notes](docs/releases/v2.9.4b2.md)
+- [2.9.4 release notes](docs/releases/v2.9.4.md)
 - [Install on a company computer](docs/install.md)
 - [Memory on several computers](docs/network-memory.md)
 - [Switch from Mem0](docs/mem0-compatibility.md)

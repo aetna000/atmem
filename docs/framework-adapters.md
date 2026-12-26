@@ -22,9 +22,9 @@ authenticated scope. See [delegated context](delegated-context-provider.md).
 Choose one framework or install both:
 
 ```bash
-python -m pip install 'atmem[pydantic-ai]==2.9.4b2'
-python -m pip install 'atmem[langgraph]==2.9.4b2'
-python -m pip install 'atmem[frameworks]==2.9.4b2'
+python -m pip install 'atmem[pydantic-ai]==2.9.4'
+python -m pip install 'atmem[langgraph]==2.9.4'
+python -m pip install 'atmem[frameworks]==2.9.4'
 ```
 
 Initialize the generic control plane and register persistent agents before

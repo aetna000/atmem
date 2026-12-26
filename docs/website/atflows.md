@@ -3,7 +3,7 @@
 [AtFlows](https://github.com/aetna000/atflows) shows your model calls, logs, tokens and costs on your own computer. AtMem keeps the memory and the encrypted record of each run. You can open both with one sign-in.
 
 Install the optional AtFlows 0.1.8 companion with
-`python -m pip install "atmem[atflows]==2.9.4b2"`. Installing the package alone does not run a server or
+`python -m pip install "atmem[atflows]==2.9.4"`. Installing the package alone does not run a server or
 start collecting telemetry. Bun 1.1+ is needed to run AtFlows. If compatible
 Bun is absent, `atmem init --with-atflows` tells you, downloads the official version, checks its SHA-256 and keeps
 it under `~/.atmem/runtime/bun`. Your `PATH` stays as it is.

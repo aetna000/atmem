@@ -1,7 +1,7 @@
 # Upgrade, compatibility and support
 
 ```bash
-python -m pip install --upgrade atmem==2.9.4b2
+python -m pip install --upgrade atmem==2.9.4
 ```
 
 Then run your `atmem setup` command again for each agent and restart the agents. AtMem never upgrades itself: signing
@@ -37,7 +37,7 @@ after changing a key or an access rule. Agents keep a rule for up to five minute
 
 ## Release support
 
-AtMem 2.9.4b2 pairs with the optional AtBot 0.1.3 and the OpenClaw bridge 2.9.4-beta.2. Every stable release is
+AtMem 2.9.4 pairs with the optional AtBot 0.1.3 and the OpenClaw bridge 2.9.4. Every stable release is
 tested by upgrading real data from earlier versions, from 2.1.0 to 2.9.0. After upgrading OpenClaw, run `atmem openclaw memory status` and `atmem control verify`. On a gateway, use `atmem receipts status` to check issuance. 
 For installation or commercial support, contact hello@atmem.ai with the AtMem,
 companion and host versions, OS, selected integration and a redacted diagnostic.
