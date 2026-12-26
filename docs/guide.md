@@ -26,7 +26,7 @@ keys. It cannot change billing or delete the owner account. Normal memory agents
 use separate constrained keys. See [the complete flow](governance-workspace.md).
 
 
-Install AtMem once and give Claude Code, Codex, GitHub Copilot, Cursor, OpenClaw, Pydantic AI,
+Install AtMem once and give Claude Code, Codex, GitHub Copilot, OpenClaw, Pydantic AI,
 LangChain/LangGraph or your own agent long-term memory. AtBot (`atmem[atbot]`) is an optional helper
 that suggests and ranks memories. AtMem decides what is stored and what each agent gets.
 
@@ -746,8 +746,8 @@ and [multimodal observations](multimodal-observations.md).
 
 ## Session history
 
-`atmem history` lets Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot (CLI and
-VS Code Copilot Chat) and Cursor search their past sessions.
+`atmem history` lets Claude Code, Codex, Gemini CLI, Antigravity and GitHub Copilot (CLI and
+VS Code Copilot Chat) search their past sessions.
 `atmem init` asks per host before reading anything (`--history yes|no` answers
 without prompts); `atmem history enable <host>`, `sync`, `search`,
 `read`, `sessions`, `query`, `workspace`, `exclude`, `forget`, `connect <host> --apply` and
@@ -822,7 +822,7 @@ fallback controls in a collapsed settings row below governed-memory chat. It
 also shows the equivalent CLI command, so a user can switch between the UI and
 terminal without reading a separate setup guide. Local choices include Ollama and any loopback
 OpenAI-compatible server. Hosted profiles include OpenRouter, OpenAI, DeepSeek,
-xAI Grok, Anthropic Claude, Hugging Face, and a custom HTTPS OpenAI-compatible
+Anthropic Claude, Hugging Face, and a custom HTTPS OpenAI-compatible
 endpoint. Configuration stores only the environment-variable name containing a
 key; it never stores the key itself. Choosing **Use safe fallback** is remembered
 and leaves AtMem's deterministic local ranking active.

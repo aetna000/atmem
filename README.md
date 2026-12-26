@@ -19,7 +19,7 @@
 <h1 align="center">Shared AI memory with governance</h1>
 
 <p align="center">
-  <b>AtMem gives Claude Code, Codex, Gemini CLI, Copilot, Cursor and your own agents one memory: better recall than Mem0 out of the box, a poisoned memory taken back out of every agent with one command, and a receipt for every read.</b><br/>
+  <b>AtMem gives Claude Code, Codex, Gemini CLI, Copilot and your own agents one memory: better recall than Mem0 out of the box, a poisoned memory taken back out of every agent with one command, and a receipt for every read.</b><br/>
   <sub>No API key &nbsp;·&nbsp; encrypted on your machine &nbsp;·&nbsp; the Mem0 API you already use</sub>
 </p>
 
@@ -82,7 +82,7 @@ what, and takes a bad memory back.
 | **1. Better recall** | Gives agents the memories they need to act, not just to answer. Learned semantic search is built in: no API key, nothing leaves your computer. | Out of the box: the right past session ranked first **90.5%** of the time on 470 [LongMemEval](benchmarks/recall_parity/results/longmemeval-v1s-470.md) questions; Mem0 86.7% with the same embedding model. From past chats, agents with AtMem finished [**108 of 120** held-out DolphinBench tasks](benchmarks/dolphinbench/results/past-chats-240.md); hatchery.build's log search finished 98 with the same model. With AtMem's routed retrieval setup: **79.8%** task success on [DolphinBench](https://huggingface.co/datasets/atmem/dolphinbench-routed-v4-20261101) (479/600); Mem0 70.7% (424/600), same reader model. |
 | **2. Stops poisoned memory** | One command finds a bad memory, every agent that was shown it and every later note that repeats it, and holds them all out of retrieval. A write freeze stops agents writing it back. | **144/144** poisoning incidents fully contained on [AtMem Bench](https://huggingface.co/datasets/atmem/atmem-bench-incident). Mem0, Supermemory and a basic store: 67–72 of 144. |
 | **3. Every agent under your control** | Each agent gets its own key and access rules. Signed Context Receipts record which memories each agent was shown. | Per-agent keys, scopes and access requests; a receipt for every read. |
-| **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity, Copilot and Cursor search their past sessions by words and by meaning, or write their own read-only SQL over them. You choose which projects each workspace can see. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
+| **4. Session history** | Claude Code, Codex, Gemini CLI, Antigravity and Copilot search their past sessions by words and by meaning, or write their own read-only SQL over them. You choose which projects each workspace can see. Facts you told them become memories, and a poisoned turn can be held out of every agent's search. | Reads the hosts' session files read-only, redacts secrets, keeps the index on your machine. A receipt for every history read. |
 
 Tell one chat something new and your other open chats get it too. Claude Code,
 Codex, GitHub Copilot and Antigravity receive your current memory with each
@@ -155,7 +155,6 @@ finds your coding agents and asks, per agent, before it reads anything.
 | Antigravity (`antigravity`) | `~/.gemini/antigravity/brain` | The MCP server, a session-start brief and a rule file |
 | Copilot CLI (`copilot`) | `~/.copilot/session-state` | The MCP server, a session-start brief and a note in `copilot-instructions.md` |
 | Copilot Chat in VS Code (`vscode`) | VS Code's `workspaceStorage` chat sessions | The MCP server and an instructions file |
-| Cursor (`cursor`) | Cursor's `globalStorage` | The MCP server |
 
 AtMem only reads these files, never changes them, and `atmem history connect
 <agent> --restore` undoes what it added.
@@ -163,7 +162,7 @@ AtMem only reads these files, never changes them, and `atmem history connect
 **Without an account.** Connect your agents and see their memory in a dashboard on your own computer. Nothing is sent to atmem.ai:
 
 ```bash
-atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
+atmem setup --local --agent claude    # or codex, copilot, cowork, agy
 atmem dashboard
 ```
 
@@ -244,7 +243,7 @@ atmem discover --usage --days 30   # what was actually read, written and called
 `atmem discover` shows on one page what your AI agents remember, where they
 store it, who they share it with and how often they use it. It runs on your
 computer, changes nothing, and works with any memory provider. It covers
-Claude Code, Codex, Gemini CLI, Antigravity, Copilot, Cursor, OpenClaw and
+Claude Code, Codex, Gemini CLI, Antigravity, Copilot, OpenClaw and
 Hermes, names memory providers such as Mem0, Zep, Supermemory and Letta, and
 ends with the next steps worth taking. See the [discover guide](docs/discover.md).
 

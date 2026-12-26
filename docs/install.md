@@ -74,12 +74,10 @@ install keeps its memory in `.atmem-app/data`, so copy that first if you want it
 | Claude Cowork | `cowork` | no; works in sessions that run on this computer |
 | Codex | `codex` | yes |
 | GitHub Copilot (CLI and VS Code) | `copilot` | yes |
-| Cursor | `cursor` | yes |
 | Antigravity | `agy` | yes |
-| Grok (Grok Build) | `grok` | yes |
 
 For one project, open its folder and add `--project .`. Then open the agent in that folder
-or in a folder inside it; it has this memory only there. (Cursor and Antigravity: open the folder
+or in a folder inside it; it has this memory only there. (Antigravity: open the folder
 itself.) Outside a Git repository, setup also adds an entry named `atmem-FOLDER-…` to the agent's
 own settings, which is how the folders inside are covered. Remove that entry if you delete the folder.
 For another agent, `atmem setup` prints what to add. ChatGPT cannot reach your computer; it has [its own memory](https://atmem.ai/account/).

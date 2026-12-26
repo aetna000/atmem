@@ -53,7 +53,7 @@ change it. The dashboard runs on your computer. See [accounts and evidence](evid
 One command connects a coding agent:
 
 ```bash
-atmem setup --local --agent claude    # or codex, cursor, copilot, cowork, agy, grok
+atmem setup --local --agent claude    # or codex, copilot, cowork, agy
 ```
 
 Restart the agent afterwards. For OpenClaw, frameworks and your own programs, choose

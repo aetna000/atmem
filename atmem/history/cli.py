@@ -15,7 +15,7 @@ from .adapters.base import KINDS
 
 def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(
-        "history", help="Search your past agent sessions (Claude Code, Codex, Gemini, Antigravity, Copilot, Cursor); set up, exclude and forget",
+        "history", help="Search your past agent sessions (Claude Code, Codex, Gemini, Antigravity, Copilot); set up, exclude and forget",
         description="Session history: AtMem reads your agent session files read-only, keeps a searchable index on "
                     "this machine and lets your agents search it through MCP.")
     commands = parser.add_subparsers(dest="history_command", required=True)
@@ -104,7 +104,7 @@ def add_commands(subparsers: Any, default_db: str) -> argparse.ArgumentParser:
     which.add_argument("--session")
     which.add_argument("--all", action="store_true")
 
-    connect = common(commands.add_parser("connect", help="Let an agent (Claude Code, Codex, Gemini CLI, Antigravity, Copilot, VS Code, Cursor) search this history"))
+    connect = common(commands.add_parser("connect", help="Let an agent (Claude Code, Codex, Gemini CLI, Antigravity, Copilot, VS Code) search this history"))
     connect.add_argument("host", choices=CONNECTABLE)
     mode = connect.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="Make the change (default: preview only)")

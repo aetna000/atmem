@@ -30,7 +30,7 @@ atmem setup --local --agent claude
 atmem setup --local --agent codex
 ```
 
-Use `cursor`, `copilot`, `cowork`, `agy` or `grok` for other agents. Restart each
+Use `copilot`, `cowork` or `agy` for other agents. Restart each
 one. In Codex, type `/hooks` once and trust the AtMem hook.
 
 **With atmem.ai**

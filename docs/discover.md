@@ -22,7 +22,7 @@ atmem discover --html report.html   # one self-contained page to keep or share
 ## What it finds
 
 **Agents.** Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot CLI,
-VS Code Copilot Chat, Cursor, OpenClaw and Hermes, from their folders, their
+VS Code Copilot Chat, OpenClaw and Hermes, from their folders, their
 settings and their programs on `PATH`.
 
 **Memory per agent.**
@@ -32,7 +32,7 @@ settings and their programs on `PATH`.
   (`~/.gemini/GEMINI.md`), Antigravity knowledge items, OpenClaw `MEMORY.md`
   and `memory/` notes, Hermes `memories/`.
 - Instruction files the agent loads at the start of a session: `CLAUDE.md`,
-  `AGENTS.md`, `GEMINI.md`, `copilot-instructions.md`, `.cursor/rules`,
+  `AGENTS.md`, `GEMINI.md`, `copilot-instructions.md`,
   Antigravity rules and VS Code `*.instructions.md`, in your home folder and in
   the current project (add more with `--project DIR`).
 - Session history: how many sessions, their size, the oldest and the newest.
@@ -181,7 +181,7 @@ and says what it cannot show.
 
 Cloud agents, other computers and memories a provider keeps in its own service
 are not visible. Settings cannot show what a key allows or whether a
-connection works. MCP servers that Claude Code plugins add, and Cursor's and
+connection works. MCP servers that Claude Code plugins add, and
 VS Code's own memories, are not read. Session reading for `--usage` stops after 1 GB or
 three minutes and says so.
 

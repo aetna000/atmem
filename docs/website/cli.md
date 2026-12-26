@@ -16,7 +16,7 @@ atmem edit rec_ID "new text"
 atmem forget rec_ID
 ```
 
-Other agent names: `cursor`, `copilot`, `cowork`, `agy` and `grok`.
+Other agent names: `copilot`, `cowork` and `agy`.
 
 ## Setup and inspection
 ```bash

@@ -13,8 +13,8 @@ AtMem gives your AI agents one shared memory, and gives you control of it. It do
 - **Every agent under your control.** Each agent gets its own key and access
   rules, and signed [Context Receipts](context-receipts.md) record what each
   agent was shown.
-- **Session history.** Claude Code, Codex, Gemini CLI, Antigravity, Copilot and
-  Cursor search their own past sessions by words and by meaning, or with
+- **Session history.** Claude Code, Codex, Gemini CLI, Antigravity and Copilot
+  search their own past sessions by words and by meaning, or with
   queries they write themselves. See the
   [session history guide](../session-history.md).
 

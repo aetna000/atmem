@@ -1,7 +1,7 @@
 # Connect your runtime
 
 For Claude Code, Claude Cowork, Codex, GitHub Copilot and Antigravity, one command connects
-your agent: `atmem setup`. Cursor and Grok are not available yet. See [connect your agent](../install.md#connect-your-agent).
+your agent: `atmem setup`. For another agent that uses MCP, it prints what to add. See [connect your agent](../install.md#connect-your-agent).
 
 For everything else, choose a row:
 

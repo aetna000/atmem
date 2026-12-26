@@ -10,7 +10,7 @@ AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. 
 - The Mem0-compatible Python API, the memory MCP server and the command line.
 - Session history, `atmem discover`, incidents, and signed
   [Context Receipts](website/context-receipts.md) for the memory each agent was shown.
-- Setup for Claude Code, Claude Cowork, Codex, GitHub Copilot, Cursor, Antigravity and Grok.
+- Setup for Claude Code, Claude Cowork, Codex, GitHub Copilot and Antigravity.
 
 ## You turn these on
 

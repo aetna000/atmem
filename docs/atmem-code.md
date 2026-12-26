@@ -40,7 +40,7 @@ atmem code setup --project . --db ./atmem-code.db --host codex --apply
 atmem code status --project . --db ./atmem-code.db --host codex
 ```
 
-Use `claude`, `copilot`, `muse` or `grok` instead of `codex` for another host.
+Use `claude`, `copilot` or `muse` instead of `codex` for another host.
 Setup leaves automatic memory disabled. Keep the database, keys and backups
 outside version control. For an existing encrypted database, skip initialization
 and use its path consistently. Plaintext households need the
@@ -69,8 +69,8 @@ then reconnect it. This command does not change client settings or enable
 hooks. Ask the agent to use `code_query` to discover relevant code or experience, then
 fetch selected IDs. It keeps its ordinary editing and testing tools.
 
-Claude Code, Codex and GitHub Copilot CLI have host-specific adapters. Muse and
-Grok need their supported runner; another CLI with the same name may not work. Other
+Claude Code, Codex and GitHub Copilot CLI have host-specific adapters. Muse
+needs its supported runner; another CLI with the same name may not work. Other
 compatible MCP clients can use the read-only server. Your account policy can disable
 MCP. Run `code status` to see the actual connection. Connecting the tools does not
 make an agent use them, and its own search tools stay in place.
