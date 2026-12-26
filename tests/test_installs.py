@@ -16,6 +16,7 @@ from atmem.mcp import MCPServer
 posix = pytest.mark.skipif(os.name == "nt", reason="uses shell scripts")
 
 
+@pytest.mark.skipif(not installs._safe_path_flags(), reason="Python 3.10 can only do this for an installed AtMem, not a checkout")
 def test_a_projects_own_atmem_folder_is_never_loaded(tmp_path):
     (tmp_path / "atmem").mkdir()
     (tmp_path / "atmem" / "__init__.py").write_text("raise SystemExit('the wrong atmem')")

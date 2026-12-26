@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -103,7 +104,8 @@ def test_codex_reads_its_own_settings_and_ignores_an_untrusted_project(base, tmp
 
 
 def test_codex_on_windows_gets_a_powershell_line(monkeypatch, tmp_path):
-    monkeypatch.setattr(prompt_hook.os, "name", "nt")
+    # Only for this module: Python 3.10 and 3.11 cannot make any path once os.name itself says Windows.
+    monkeypatch.setattr(prompt_hook, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))
     home = tmp_path / "Jo O'Neil $x & co"
     line = prompt_hook._command("codex", tmp_path / "config.toml", home)
     assert line.startswith("& '") and str(home).replace("'", "''") in line
