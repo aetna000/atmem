@@ -12,7 +12,15 @@ from atmem.installs import module_arguments
 from atmem.show import agent_homes, main_home
 
 KINDS = {"sqlite": "SQLite database file", "postgres": "PostgreSQL database", "http": "Web API that answers AtMem's requests",
-         "mem0": "Mem0", "supermemory": "Supermemory"}
+         "mem0": "Mem0 cloud (app.mem0.ai)", "mem0-local": "Mem0 on this computer or your own server", "supermemory": "Supermemory"}
+
+
+def _address(value: str) -> str:
+    """The address as people type it: localhost and a missing http:// both mean this computer."""
+    value = value.strip().rstrip("/")
+    if re.match(r"(localhost|127\.0\.0\.1)(:|/|$)", value):
+        value = "http://" + value
+    return re.sub(r"^(https?://)localhost(?=[:/]|$)", r"\g<1>127.0.0.1", value)
 
 
 def _ask(question: str, option: str, *, private: bool = False) -> str:
@@ -65,7 +73,7 @@ def _connection(args) -> tuple[dict, str | None, list[str]]:
         kind = list(KINDS)[_choose("What is this source?", list(KINDS.values()), "--type")[0]]
     if kind not in KINDS:
         raise ValueError("choose one of: " + ", ".join(KINDS))
-    config: dict = {"connector": kind, "namespace": args.namespace or args.source}
+    config: dict = {"connector": "mem0" if kind == "mem0-local" else kind, "namespace": args.namespace or args.source}
     secret, notes = None, []
     if kind == "sqlite":
         config["database"] = str(Path(args.database or _ask("Path of the database file", "--database")).expanduser().absolute())
@@ -73,14 +81,15 @@ def _connection(args) -> tuple[dict, str | None, list[str]]:
         secret = sys.stdin.readline(4097).strip()
     elif kind == "postgres":
         secret = _ask("Database address, like postgresql://user:password@host:5432/database (hidden as you type)", "--secret-stdin", private=True)
-    elif kind != "http":
+    elif kind not in {"http", "mem0-local"}:
         secret = _ask(f"{KINDS[kind]} API key (hidden as you type)", "--secret-stdin", private=True)
-    if kind == "http":
-        config["endpoint"] = args.url or _ask("Address of the web API", "--url")
+    if kind in {"http", "mem0-local"}:
+        config["endpoint"] = _address(args.url or _ask("Address of the web API" if kind == "http" else
+                                                       "Address of your Mem0 server, like http://localhost:8888", "--url"))
         if secret is None and sys.stdin.isatty():
             secret = getpass("Its API key, or Enter for none (hidden as you type): ").strip() or None
-    if kind in {"mem0", "supermemory"} and not args.namespace:
-        config["namespace"] = _ask("User ID in Mem0" if kind == "mem0" else "Container tag in Supermemory", "--namespace")
+    if kind in {"mem0", "mem0-local", "supermemory"} and not args.namespace:
+        config["namespace"] = _ask("User ID in Mem0" if kind != "supermemory" else "Container tag in Supermemory", "--namespace")
     if kind in {"sqlite", "postgres"}:
         from atmem.gateway.tables import inspect
 
@@ -98,6 +107,38 @@ def _connection(args) -> tuple[dict, str | None, list[str]]:
         config["tables"] = {name: found[name]["columns"] for name in wanted}
         notes = [f"{name}.{column}" for name in wanted for column in found[name]["held_back"]]
     return config, secret, notes
+
+
+def _check(folder: Path, workspace: str, config: dict, secret: str | None) -> bool:
+    """Use the new connection once, before anything is saved, so a wrong key or address shows up now."""
+    from atmem.gateway.connectors import check, validate_connection
+    from atmem.local_api import write_private
+
+    validate_connection(config)
+    if "tables" in config:
+        return True  # opening it to list the tables was the check
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    trial = folder / f".{workspace}-check-key.json"
+    try:
+        if secret:
+            write_private(trial, json.dumps({"api_key": secret}).encode())
+        return check({**config, **({"credential_file": str(trial)} if secret else {})})
+    finally:
+        trial.unlink(missing_ok=True)
+
+
+def _as_agent(endpoint: str | None, settings: Path, credential: Path, source: str) -> bool:
+    """One real request with the agent's own key, through the same route the agent will use. atmem.ai shows it in Activity."""
+    from atmem.gateway.http import LocalGatewayClient, RemoteGatewayClient
+
+    client = RemoteGatewayClient(endpoint, credential) if endpoint else LocalGatewayClient(settings, credential)
+    try:
+        client.query(source, "read", "What do you know?")
+    except PermissionError:
+        return False  # The owner lets this agent save here, not read.
+    except RuntimeError as error:
+        raise ValueError(f"a test request as the agent failed: {error}") from None
+    return True
 
 
 def setup(args) -> dict:
@@ -120,6 +161,7 @@ def setup(args) -> dict:
         reach = ["--endpoint", args.endpoint]
     else:
         config, secret, held_back = _connection(args)
+        found = _check(folder, workspace, config, secret)
         registry = SourceRegistry(settings)
         if not settings.exists():
             registry.create(workspace)
@@ -134,7 +176,8 @@ def setup(args) -> dict:
         finally:
             draft.unlink(missing_ok=True)
         reach = ["--config", str(settings)]
-        result.update(connected_to=KINDS[config["connector"]], tables=list(config.get("tables", {})), held_back=held_back,
+        result.update(connected_to="Mem0 at " + config["endpoint"] if config["connector"] == "mem0" and "endpoint" in config else KINDS[config["connector"]],
+                      found=found, namespace=config["namespace"], tables=list(config.get("tables", {})), held_back=held_back,
                       settings=str(settings))
     if args.server:
         return {**result, "server": True}
@@ -144,6 +187,7 @@ def setup(args) -> dict:
     entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "gateway", "mcp", *reach, "--credential-file", str(credential)),
              "env": {"ATMEM_HOME": str(home)}}
     _verify_mcp(entry, "context_sources")
+    result["checked"] = _as_agent(args.endpoint, settings, credential, source)
     published = _publish_all(targets, {"atmem-context": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)
     return {**result, "agent": args.agent, "agent_settings": published["path"], "gateway": args.endpoint or "this computer"}
 
@@ -152,6 +196,9 @@ def summary(result: dict) -> str:
     lines = []
     if result.get("connected_to"):
         lines += [f"{result['source']} is connected: {result['connected_to']}."]
+        if not result.get("found", True):
+            lines += [f"  It answered, but a first look found nothing for {result['namespace']}. That is normal if it is new. If you expected memories, "
+                      "check that ID and run this command again."]
         if result["tables"]:
             lines += ["  Tables the agent can read: " + ", ".join(result["tables"])]
         if result["held_back"]:
@@ -164,5 +211,6 @@ def summary(result: dict) -> str:
                           f"  atmem gateway setup --source {result['source']} --agent claude --endpoint https://YOUR-SERVER"])
     where = "The gateway runs on this computer, inside the agent. There is no server to start." if result["gateway"] == "this computer" \
         else "It uses the gateway at " + result["gateway"] + "."
-    return "\n".join([*lines, f"{result['agent']} can now use {result['source']}.", "  " + where,
+    tested = ["  Tested: a request as " + result["agent"] + " went through. It is in Activity on atmem.ai."] if result.get("checked") else []
+    return "\n".join([*lines, f"{result['agent']} can now use {result['source']}.", *tested, "  " + where,
                       "  Agent settings: " + result["agent_settings"], "", f"Restart {result['agent']}, then ask it something from {result['source']}."])
