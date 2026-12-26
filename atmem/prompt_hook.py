@@ -334,7 +334,10 @@ def main() -> int:
 def _command(agent: str, config: Path, home: Path) -> str:
     parts = [sys.executable, *module_arguments(MARK), "--agent", agent, "--config", str(config), "--home", str(home)]
     if os.name == "nt":
-        return " ".join('"' + part.replace("\\", "/") + '"' if re.search(r"[^\w.-]", part) else part for part in parts)
+        line = " ".join('"' + part.replace("\\", "/") + '"' if re.search(r"[^\w.-]", part) else part for part in parts)
+        # Codex hands this to cmd.exe, which cannot start a line whose first character is a quote. "& " runs it there
+        # and in PowerShell. Claude Code uses Git Bash, where "& " is an error.
+        return "& " + line if agent == "codex" else line
     return " ".join(shlex.quote(part) for part in parts)
 
 

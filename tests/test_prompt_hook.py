@@ -41,7 +41,8 @@ def entry(base, workspace):
 def send(settings: Path, prompt, cwd):
     """Run the installed hook exactly as the agent does."""
     command = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["command"]
-    done = subprocess.run(command, shell=True, input=json.dumps({"prompt": prompt, "cwd": str(cwd)}), capture_output=True, text=True, timeout=60)
+    codex = os.name == "nt" and settings.name == "hooks.json"  # Codex passes the line as one argument, quotes escaped.
+    done = subprocess.run(["cmd.exe", "/C", command] if codex else command, shell=not codex, input=json.dumps({"prompt": prompt, "cwd": str(cwd)}), capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout else ""
 
@@ -99,6 +100,13 @@ def test_codex_reads_its_own_settings_and_ignores_an_untrusted_project(base, tmp
     with config.open("a") as stream:
         stream.write(f"\n[projects.{json.dumps(str(repo.resolve()))}]\ntrust_level = \"trusted\"\n")
     assert "purple" in send(hooks, "What is my favourite colour?", repo)
+
+
+def test_codex_on_windows_gets_a_line_cmd_can_start(monkeypatch, tmp_path):
+    monkeypatch.setattr(prompt_hook.os, "name", "nt")
+    line = {agent: prompt_hook._command(agent, tmp_path / "config.toml", tmp_path) for agent in ("codex", "claude")}
+    assert line["codex"] == "& " + line["claude"].replace("--agent claude", "--agent codex")
+    assert not line["claude"].startswith("&")
 
 
 def test_memory_outside_atmem_home_is_never_read(base, tmp_path):
