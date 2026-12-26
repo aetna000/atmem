@@ -63,7 +63,7 @@ atmem incident open --text "words from the memory" --freeze
 atmem incident release INCIDENT_ID
 ```
 
-`atmem incident open` starts from a record ID, `--text` or `--source`, reports the agents shown the memory and the later notes that repeat it, and with `--contain` holds both out of retrieval and freezes new writes that repeat it. `--freeze` turns on the write freeze alone; `--no-freeze` turns it off. `incident release` undoes the holds and lifts the freeze. [Respond to a poisoned memory](context-receipts.md#respond-to-a-poisoned-memory)
+`atmem incident open` starts from a record ID, `--text` or `--source`, looks in every memory file on this computer (or only the one given with `--db`), reports the agents shown the memory and the later notes that repeat it, and with `--contain` holds both out of retrieval and freezes new writes that repeat it. `--freeze` turns on the write freeze alone; `--no-freeze` turns it off. `incident release` undoes the holds and lifts the freeze. [Respond to a poisoned memory](context-receipts.md#respond-to-a-poisoned-memory)
 
 Take the receipt ID from the timeline and the memory record ID from `receipts show`. The owner can hold later notes out of retrieval. Add `--include-source` to hold the original too. Release uses the trace ID printed when the hold was placed. For offline verification, export a signed window to a new file with `atmem receipts export --since 24h -o bundle.json`, then run `atmem receipts verify bundle.json`. [Context Receipts and team Trace](context-receipts.md)
 

@@ -228,7 +228,7 @@ def test_an_agent_uses_it_only_when_the_owner_turned_it_on(pair, monkeypatch, tm
     class Guard:
         path, policy, binding = tmp_path / "connection.json", {}, {"agentId": "claude"}
 
-        def check(self, scope):
+        def check(self, scope, **_):
             return 65536
 
     monkeypatch.setattr(hosted.Hosted, "open", classmethod(lambda cls, memory, path: cls(memory, site, WS)))

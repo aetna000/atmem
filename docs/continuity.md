@@ -149,7 +149,7 @@ operator exports and deletes finished workflows through the normal evidence
 controls. Operator stop actions have a small extra allowance. The limit does not
 reserve disk space: if the disk or key fails, AtMem may be unable to save a
 receipt. Never repeat the action because of that.
-The supported LangGraph versions are 1.1.5, 1.2.12 and 1.2.14; other versions are
+The supported LangGraph versions are 1.1.5, 1.2.12, 1.2.14 and 1.3.6; other versions are
 refused. Set a stable application
 `configurable.continuity_namespace` if using several governed nodes; do not use
 LangGraph's task-scoped `checkpoint_ns`. Editing arguments under an existing
