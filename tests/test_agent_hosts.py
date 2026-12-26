@@ -53,6 +53,12 @@ def test_claude_cowork_from_the_windows_store(machine, monkeypatch):
     monkeypatch.setattr(host_files.sys, "platform", "win32")
     (machine / "AppData/Local/Packages/Claude_abc").mkdir(parents=True)
     assert host_targets("cowork", None, None)[0][0] == machine / "AppData/Local/Packages/Claude_abc/LocalCache/Roaming/Claude/claude_desktop_config.json"
+    # Newer builds moved their data and leave the older folder behind.
+    (machine / "AppData/Local/Claude-Data").mkdir()
+    (machine / "AppData/Local/Claude-Data/README.txt").write_text("")
+    assert "Packages" in host_targets("cowork", None, None)[0][0].parts
+    (machine / "AppData/Local/Claude-Data/claude_abc").mkdir()
+    assert host_targets("cowork", None, None)[0][0] == machine / "AppData/Local/Claude-Data/claude_abc/claude_desktop_config.json"
 
 
 def test_one_project_only(machine):
