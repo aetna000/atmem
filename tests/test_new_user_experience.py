@@ -228,7 +228,7 @@ def test_an_agent_atmem_does_not_know_is_shown_the_server_to_add(tmp_path):
     root = str(Path(__file__).resolve().parents[1])
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("ATMEM_")}, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "PYTHONPATH": root}
     done = subprocess.run([sys.executable, "-m", "atmem.cli", "setup", "--local", "--agent", "my-bot"], env=env, cwd=tmp_path,
-                          capture_output=True, text=True, encoding="utf-8", timeout=180, input="")
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, input="")
     assert done.returncode == 0, done.stderr
     assert "It has no memory until you do." in done.stdout and "Restart your agent once it has them" in done.stdout
     entry = json.JSONDecoder().raw_decode(done.stdout[done.stdout.index("{"):])[0]["mcpServers"]["atmem"]

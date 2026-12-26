@@ -281,8 +281,8 @@ def test_one_command_connects_mem0_on_this_computer(home, cloud):
         return atmem("setup", "--source", "my-mem0", "--type", "mem0-local", "--url", url, "--namespace", person, "--secret-stdin", given=secret + "\n")
 
     before = (home / ".claude.json").read_text()
-    for done, said in ((connect(secret="not-the-key"), "refused the key"), (connect(url="http://127.0.0.1:9"), "could not be reached")):
-        assert done.returncode == 2 and said in done.stderr and "Traceback" not in done.stderr, done.stderr
+    for done, said in ((connect(secret="not-the-key"), ("refused the key",)), (connect(url="http://127.0.0.1:9"), ("could not be reached", "did not answer in time"))):  # Windows is slow to refuse
+        assert done.returncode == 2 and any(text in done.stderr for text in said) and "Traceback" not in done.stderr, done.stderr
         assert (home / ".claude.json").read_text() == before and not list((home / ".atmem" / "gateway").glob("*check-key*"))
     done = connect(url=address.replace("http://127.0.0.1", "localhost"))
     assert done.returncode == 0 and "Mem0 at http://127.0.0.1" in done.stdout and "found nothing for " + person in done.stdout, done.stderr

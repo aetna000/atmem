@@ -331,13 +331,16 @@ def main() -> int:
 
 # ---------------------------------------------------------------------------------------------- adding the hook
 
+def _powershell(parts: list[str]) -> str:
+    return "& " + " ".join("'" + part.replace("'", "''") + "'" for part in parts)
+
+
 def _command(agent: str, config: Path, home: Path) -> str:
     parts = [sys.executable, *module_arguments(MARK), "--agent", agent, "--config", str(config), "--home", str(home)]
     if os.name == "nt":
-        line = " ".join('"' + part.replace("\\", "/") + '"' if re.search(r"[^\w.-]", part) else part for part in parts)
-        # Codex hands this to cmd.exe, which cannot start a line whose first character is a quote. "& " runs it there
-        # and in PowerShell. Claude Code uses Git Bash, where "& " is an error.
-        return "& " + line if agent == "codex" else line
+        if agent == "codex":
+            return _powershell(parts)  # Codex starts it with PowerShell; Claude Code with Git Bash.
+        return " ".join('"' + part.replace("\\", "/") + '"' if re.search(r"[^\w.-]", part) else part for part in parts)
     return " ".join(shlex.quote(part) for part in parts)
 
 
@@ -353,7 +356,7 @@ def _install_copilot(target: Path, home: Path, *, enabled: bool) -> dict:
     path = base / "hooks" / f"atmem-lookup-{sha256(str(home.resolve()).encode()).hexdigest()[:8]}.json"
     parts = [sys.executable, *module_arguments(MARK), "--agent", "copilot", "--config", str(base / "mcp-config.json"), "--home", str(home)]
     hook = {"type": "command", "bash": " ".join(shlex.quote(part) for part in parts),
-            "powershell": "& " + " ".join("'" + part.replace("'", "''") + "'" for part in parts), "timeoutSec": 10}
+            "powershell": _powershell(parts), "timeoutSec": 10}
     wanted = (json.dumps({"version": 1, "hooks": {"sessionStart": [hook], "userPromptSubmitted": [hook]}}, indent=2) + "\n").encode()
     result = {"supported": True, "agent": "copilot", "enabled": False, "path": str(path)}
     try:

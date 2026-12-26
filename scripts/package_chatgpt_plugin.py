@@ -102,7 +102,7 @@ def archive(output:Path,files:dict[str,bytes]):
             info=zipfile.ZipInfo('atmem-chatgpt/'+path,date_time=(2026,11,6,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16
             z.writestr(info,data)
     with zipfile.ZipFile(output) as z:
-        readback={str(Path(name).relative_to('atmem-chatgpt')):z.read(name) for name in z.namelist()}
+        readback={name.removeprefix('atmem-chatgpt/'):z.read(name) for name in z.namelist()}
     assert readback==files
     return hashlib.sha256(output.read_bytes()).hexdigest()
 
