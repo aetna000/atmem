@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import sys
 
+from atmem.gateway.connectors import check
 from atmem.gateway.registry import SourceRegistry, identifier
 from atmem.installs import module_arguments
 from atmem.show import agent_homes, main_home
@@ -111,7 +112,7 @@ def _connection(args) -> tuple[dict, str | None, list[str]]:
 
 def _check(folder: Path, workspace: str, config: dict, secret: str | None) -> bool:
     """Use the new connection once, before anything is saved, so a wrong key or address shows up now."""
-    from atmem.gateway.connectors import check, validate_connection
+    from atmem.gateway.connectors import validate_connection
     from atmem.local_api import write_private
 
     validate_connection(config)
@@ -125,6 +126,17 @@ def _check(folder: Path, workspace: str, config: dict, secret: str | None) -> bo
         return check({**config, **({"credential_file": str(trial)} if secret else {})})
     finally:
         trial.unlink(missing_ok=True)
+
+
+def _saved_connection(registry, settings: Path, source: str, args) -> dict | None:
+    """This source as another agent on this computer already uses it, unless the command describes it anew."""
+    if not settings.exists() or args.secret_stdin or any((args.url, args.database, args.tables, args.namespace)):
+        return None
+    config = registry.load()["sources"].get(source)
+    if config and args.type:
+        kind = "mem0-local" if config["connector"] == "mem0" and "endpoint" in config else config["connector"]
+        return config if kind == args.type else None
+    return config
 
 
 def _as_agent(endpoint: str | None, settings: Path, credential: Path, source: str) -> bool:
@@ -160,21 +172,24 @@ def setup(args) -> dict:
     if args.endpoint:
         reach = ["--endpoint", args.endpoint]
     else:
-        config, secret, held_back = _connection(args)
-        found = _check(folder, workspace, config, secret)
         registry = SourceRegistry(settings)
+        saved = None if args.reconnect else _saved_connection(registry, settings, source, args)
+        config, secret, held_back = (saved, None, []) if saved else _connection(args)
+        found = check(saved) if saved and "tables" not in saved else True if saved else _check(folder, workspace, config, secret)
+        result["reused"] = bool(saved)
         if not settings.exists():
             registry.create(workspace)
         if secret:
             key_file = folder / f"{workspace}-{source.replace(':', '_')}-key.json"
             write_private(key_file, json.dumps({"api_key": secret}).encode())
             config["credential_file"] = str(key_file)
-        draft = folder / ".connection.json"
-        try:
-            write_private(draft, json.dumps(config).encode())
-            registry.put(source, draft)
-        finally:
-            draft.unlink(missing_ok=True)
+        if not saved:
+            draft = folder / ".connection.json"
+            try:
+                write_private(draft, json.dumps(config).encode())
+                registry.put(source, draft)
+            finally:
+                draft.unlink(missing_ok=True)
         reach = ["--config", str(settings)]
         result.update(connected_to="Mem0 at " + config["endpoint"] if config["connector"] == "mem0" and "endpoint" in config else KINDS[config["connector"]],
                       found=found, namespace=config["namespace"], tables=list(config.get("tables", {})), held_back=held_back,
@@ -196,6 +211,8 @@ def summary(result: dict) -> str:
     lines = []
     if result.get("connected_to"):
         lines += [f"{result['source']} is connected: {result['connected_to']}."]
+        if result.get("reused"):
+            lines += ["  This computer already had this connection, so it was used again. To enter it anew, add --reconnect."]
         if not result.get("found", True):
             lines += [f"  It answered, but a first look found nothing for {result['namespace']}. That is normal if it is new. If you expected memories, "
                       "check that ID and run this command again."]

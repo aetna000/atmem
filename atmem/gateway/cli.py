@@ -19,6 +19,7 @@ def main(argv=None):
     guided.add_argument('--type',choices=['sqlite','postgres','http','mem0','mem0-local','supermemory']);guided.add_argument('--database',help='SQLite file')
     guided.add_argument('--tables',help='Tables the agent may read, separated by commas, or all');guided.add_argument('--url',help='Address of a web API, or of your own Mem0 server')
     guided.add_argument('--namespace',help='User ID in Mem0 or container tag in Supermemory')
+    guided.add_argument('--reconnect',action='store_true',help='Enter the connection again instead of using the one this computer already has')
     guided.add_argument('--secret-stdin',action='store_true',help='Read the database address or API key from standard input')
     guided.add_argument('--workspace');guided.add_argument('--host-config',help="The agent's settings file, when AtMem does not know it")
     guided.add_argument('--server',action='store_true',help='Prepare a gateway server; agents on other computers connect to it')

@@ -237,6 +237,24 @@ def test_one_command_connects_postgres(home, cloud):
     assert inspect({"connector": "postgres"}, address)["public.Orders"]["held_back"] == ["api_token"]
 
 
+def test_a_second_agent_uses_the_connection_this_computer_already_has(home, shop, cloud):
+    from atmem.local_api import write_private
+
+    first = ("setup", "--source", "database", "--type", "sqlite", "--database", shop, "--tables", "orders")
+    assert atmem(*first).returncode == 0
+    connection = home / ".atmem" / "agents" / WORKSPACE / "agent-one" / "config" / "governance" / "connection.json"
+    write_private(home / ".atmem" / "agents" / WORKSPACE / "agent-two" / "config" / "governance" / "connection.json",
+                  connection.read_bytes().replace(b'"claude"', b'"codex"'))
+    done = atmem("setup", "--source", "database", "--agent", "codex", "--type", "sqlite")
+    assert done.returncode == 0 and "already had this connection" in done.stdout and "codex can now use database" in done.stdout, done.stderr
+    from atmem.governance.host_files import _loads
+
+    entry = _loads((home / ".codex" / "config.toml").read_text())["mcp_servers"]["atmem-context"]
+    assert ask(entry, "context_read", source_id="database", query="Bob")["result"]["rows"][0]["customer"] == "Bob Jones"
+    anew = atmem("setup", "--source", "database", "--agent", "codex", "--type", "sqlite", "--reconnect")
+    assert anew.returncode == 2 and "--database" in anew.stderr  # It asks again, and here there is nobody to answer.
+
+
 @pytest.mark.skipif(not os.environ.get("ATMEM_TEST_MEM0_URL"), reason="needs a Mem0 server")
 def test_one_command_connects_mem0_on_this_computer(home, cloud):
     """A real Mem0 server: ATMEM_TEST_MEM0_URL is its address and ATMEM_TEST_MEM0_KEY its key."""
