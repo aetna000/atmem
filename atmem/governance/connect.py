@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from atmem.home.layout import resolve_home
+from atmem.installs import module_arguments
 from atmem.private_paths import protect_private_path
 from .client import GovernanceClient, connection_path, load_connection, save_connection
 
@@ -37,7 +38,7 @@ def connect(*, scope: str, token: str | None = None, api_base: str = 'https://at
     home=resolve_home()
     db=Path(database).expanduser().absolute() if database else home/'memory'/'memories.db'
     configuration={'mcpServers':{'atmem':{'command':sys.executable,
-        'args':['-m','atmem.cli','mcp','--db',str(db),'--subject',scope],
+        'args':module_arguments('atmem.cli','mcp','--db',str(db),'--subject',scope),
         'env':{'ATMEM_HOME':str(home)}}}}
     if target and target.resolve() == db.resolve():
         raise ValueError("MCP output must be separate from the memory database")

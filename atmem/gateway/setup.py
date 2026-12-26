@@ -8,6 +8,7 @@ import re
 import sys
 
 from atmem.gateway.registry import SourceRegistry, identifier
+from atmem.installs import module_arguments
 from atmem.show import agent_homes, main_home
 
 KINDS = {"sqlite": "SQLite database file", "postgres": "PostgreSQL database", "http": "Web API that answers AtMem's requests",
@@ -140,7 +141,7 @@ def setup(args) -> dict:
     targets = host_targets(args.agent, args.host_config, None) or user_targets(host_kind(args.agent))
     if not targets:
         raise ValueError(f"AtMem does not know where {args.agent} keeps its settings; add --host-config PATH")
-    entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "gateway", "mcp", *reach, "--credential-file", str(credential)],
+    entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "gateway", "mcp", *reach, "--credential-file", str(credential)),
              "env": {"ATMEM_HOME": str(home)}}
     _verify_mcp(entry, "context_sources")
     published = _publish_all(targets, {"atmem-context": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)

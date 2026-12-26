@@ -15,7 +15,7 @@ Use Python 3.10 to 3.15 in a separate environment:
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install 'atmem[code]==2.9.4b1'
+python -m pip install 'atmem[code]==2.9.4b2'
 python -m pip check
 atmem-memory-study --help
 ```

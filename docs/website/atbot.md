@@ -5,7 +5,7 @@ suggestion and decides what is stored.
 
 ## Setup
 ```bash
-python -m pip install "atmem[atbot]==2.9.4b1"
+python -m pip install "atmem[atbot]==2.9.4b2"
 atmem atbot setup
 atmem atbot --help
 ```

@@ -1,7 +1,7 @@
 # Current status
 
-This is AtMem 2.9.4b1, a beta, for Python 3.10 to 3.15 on macOS, Linux and Windows. It pairs with OpenClaw bridge 2.9.4-beta.1.
-AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. [Release notes](releases/v2.9.4b1.md)
+This is AtMem 2.9.4b2, a beta, for Python 3.10 to 3.15 on macOS, Linux and Windows. It pairs with OpenClaw bridge 2.9.4-beta.2.
+AtBot 0.1.3 (`atmem[atbot]`) and AtFlows 0.1.8 (`atmem[atflows]`) are optional. [Release notes](releases/v2.9.4b2.md)
 
 ## In every install
 

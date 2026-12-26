@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from atmem.installs import module_arguments
 from atmem.governance import host_files
 from atmem.governance.host_files import HOSTS, _loads, host_kind, host_targets
 from atmem.local_connect import connect, installed
@@ -39,7 +40,7 @@ def test_every_agent_is_set_up_without_a_settings_path(machine):
         done = connect(agent=agent)
         path = Path(done["mcp_config"])
         servers = _loads(path.read_text())["mcp_servers"] if path.suffix == ".toml" else json.loads(path.read_text())["mcpServers"]
-        assert servers["atmem"]["args"][:3] == ["-m", "atmem.cli", "mcp"] and servers["atmem"]["env"]["ATMEM_AGENT_ID"] == agent
+        assert servers["atmem"]["args"][:4] == module_arguments("atmem.cli", "mcp")[:4] and servers["atmem"]["env"]["ATMEM_AGENT_ID"] == agent
         assert connect(agent=agent)["host_configuration"]["changed"] is False
     copilot = json.loads((machine / ".copilot/mcp-config.json").read_text())["mcpServers"]["atmem"]
     assert copilot["type"] == "local" and copilot["tools"] == ["*"] and copilot["deferTools"] == "never"

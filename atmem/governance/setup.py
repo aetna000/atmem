@@ -13,6 +13,7 @@ import tempfile
 import atmem.private_paths as _private_paths
 
 from atmem.home.layout import resolve_home
+from atmem.installs import module_arguments, without_flags
 from atmem.locking import ProcessFileLock
 from atmem.private_paths import private_path, protect_private_path
 from .client import GovernanceClient, load_connection, save_connection
@@ -45,8 +46,8 @@ def _publish_config(target: Path, entries: dict, lock_root: Path, *, container: 
             existing=servers.get(name)
             existing_env=existing.get('env') if isinstance(existing,dict) else None
             expected_env=value.get('env')
-            existing_args=existing.get('args') if isinstance(existing,dict) else None
-            expected_args=value.get('args')
+            existing_args=without_flags(existing.get('args')) if isinstance(existing,dict) else None
+            expected_args=without_flags(value.get('args'))
             managed_same_home=(
                 isinstance(existing_env,dict) and isinstance(expected_env,dict)
                 and bool(expected_env.get('ATMEM_HOME'))
@@ -223,7 +224,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     entries=result['mcp_config']['mcpServers']
     if label:entries['atmem']['env']['ATMEM_WORKSPACE_NAME']=''.join(c for c in label if c.isprintable())[:100]
     if management:
-        entries['atmem-admin']={'command':sys.executable,'args':['-m','atmem.cli','workspace','mcp','--credential-file',str(management)],'env':{'ATMEM_HOME':str(project_home)}}
+        entries['atmem-admin']={'command':sys.executable,'args':module_arguments('atmem.cli','workspace','mcp','--credential-file',str(management)),'env':{'ATMEM_HOME':str(project_home)}}
     stage('verify_memory_mcp')
     checks={'memory':_verify_mcp(entries['atmem'],'memory_capabilities')}
     if management:
@@ -320,4 +321,7 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
             '',
             *(['See what your agents save and receive, and control them: atmem dashboard'] if local else []),
             'Full details: run the same command with --json.']
+    from atmem.installs import describe as describe_other,other_copy_first
+    other=other_copy_first()
+    if other:lines+=['',describe_other(other)]
     return '\n'.join(lines)

@@ -67,6 +67,8 @@ from atmem.code.adapters.base import (
     snapshot_configuration,
 )
 
+from atmem.installs import module_arguments
+
 from .adapters import BINARIES, CONNECTABLE, DISPLAY_NAMES, KNOWN_HOSTS, load_adapter
 from .adapters._jsonl import os_path
 from .config import HistoryConfig, history_dir
@@ -119,7 +121,7 @@ def _home_arguments() -> list[str]:
 
 def atmem_argv(*arguments: str) -> list[str]:
     """``python -m atmem ...`` with this interpreter, so hooks never depend on PATH."""
-    return [sys.executable, "-m", "atmem", *_home_arguments(), *arguments]
+    return [sys.executable, *module_arguments("atmem", *_home_arguments(), *arguments)]
 
 
 def shell_command(argv: list[str]) -> str:

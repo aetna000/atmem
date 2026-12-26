@@ -18,6 +18,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
+### [2.9.4b2](v2.9.4b2.md) · 2026-12-26
+
+The AtMem you installed last is the one that runs, and an ended key is reported.
+
 ### [2.9.4b1](v2.9.4b1.md) · 2026-12-26
 
 Connect agents whose settings files are links, as in a dotfiles folder or on Omarchy.

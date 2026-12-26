@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.4b1"
+    SERVER_VERSION = "2.9.4b2"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -213,7 +213,7 @@ class MCPServer:
 
     def link_problem(self) -> str | None:
         """Why this agent, set up for atmem.ai, is not reporting there. None when all is well."""
-        from atmem.governance.client import connection_path
+        from atmem.governance.client import KEY_ENDED, connection_path
         from atmem.governance.host_files import linked_workspace
 
         fix = ("Memory still works on this computer, but atmem.ai does not show this agent's activity. "
@@ -225,7 +225,7 @@ class MCPServer:
                 return "This agent's link to atmem.ai is missing. " + fix
             return None
         if getattr(getattr(self, "activity", None), "rejected", False):
-            return "atmem.ai no longer accepts this agent's key. " + fix
+            return KEY_ENDED
         return None
 
     def _instructions(self) -> str | None:
@@ -356,7 +356,12 @@ class MCPServer:
                 raise ValueError("result exceeds the authorized context byte budget; narrow the request")
         except Exception as exc:
             self._record(request_id, name, arguments, None, selection, denied=True)
-            failure={"content":[{"type":"text","text":f"error: {exc}"}],"isError":True}
+            text = f"error: {exc}"
+            if self.governance_guard is not None and getattr(exc, "status", None) == 401:
+                from atmem.governance.client import KEY_ENDED
+
+                text = "error: Tell the user: " + KEY_ENDED
+            failure={"content":[{"type":"text","text":text}],"isError":True}
             if hasattr(exc,'code') and hasattr(exc,'status'):
                 failure['structuredContent']={'error':{'code':exc.code,'status':exc.status,'message':str(exc)}}
             return _result(request_id,failure)

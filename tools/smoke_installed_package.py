@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 
-EXPECTED_ATMEM_VERSION = "2.9.4b1"
+EXPECTED_ATMEM_VERSION = "2.9.4b2"
 
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:

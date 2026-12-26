@@ -33,13 +33,21 @@ del .atmem-app\atmem.exe
 call .\.atmem-app\atmem.cmd setup --local --agent cursor --project . || goto failed
 if not exist .atmem-app\data\memory goto failed
 
-echo == For this user
+echo == For this user, with an older atmem already on the user's Path
+mkdir "%WORK%\older"
+(echo @echo atmem 2.3.14) > "%WORK%\older\atmem.cmd"
+reg add HKCU\Environment /v Path /t REG_EXPAND_SZ /d "%WORK%\older;%%USERPROFILE%%\kept" /f >nul || goto failed
 "%FROM%\atmem-setup-windows-x64.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR="%WORK%\user app" /LOG="%WORK%\user.log" || goto failed
 "%WORK%\user app\atmem.exe" --version || goto failed
-reg query HKCU\Environment /v Path | findstr /i /c:"%WORK%\user app" >nul || goto failed
+reg query HKCU\Environment /v Path | findstr /i /c:"REG_EXPAND_SZ    %WORK%\user app;%WORK%\older;%%USERPROFILE%%\kept" >nul || goto failed
+findstr /c:"Another atmem comes first" "%WORK%\user.log" >nul && goto failed
+rem Installing again keeps one entry, still first.
+"%FROM%\atmem-setup-windows-x64.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR="%WORK%\user app" /LOG="%WORK%\again.log" || goto failed
+reg query HKCU\Environment /v Path | findstr /i /c:"REG_EXPAND_SZ    %WORK%\user app;%WORK%\older;%%USERPROFILE%%\kept" >nul || goto failed
 "%WORK%\user app\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
 ping -n 6 127.0.0.1 >nul
 reg query HKCU\Environment /v Path 2>nul | findstr /i /c:"%WORK%\user app" >nul && goto failed
+reg query HKCU\Environment /v Path | findstr /i /c:"REG_EXPAND_SZ    %WORK%\older;%%USERPROFILE%%\kept" >nul || goto failed
 if exist "%WORK%\user app\python\python.exe" goto failed
 
 echo ALL PASSED

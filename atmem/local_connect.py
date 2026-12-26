@@ -16,6 +16,7 @@ import uuid
 from typing import Any
 
 from atmem.governance.host_files import HOSTS
+from atmem.installs import module_arguments
 from atmem.show import agent_homes, main_home
 
 LEVELS = ("full", "read", "off")
@@ -181,7 +182,7 @@ def connect(*, agent: str, host_config: str | None = None, project: str | None =
         protect_private_path(folder)
     encryption = _encrypt(str(database))
     write_private(home / "config" / "local.json", json.dumps({"format": "atmem-local-agent-v1", "agent": agent}).encode())
-    entry = {"command": sys.executable, "args": ["-m", "atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE],
+    entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE),
              "env": {"ATMEM_HOME": str(home), "ATMEM_AGENT_ID": agent, "ATMEM_WORKSPACE_NAME": name}}
     _verify_mcp(entry, "memory_capabilities")
     targets = targets or [(base / "mcp" / selected / (home.name + ".json"), ("mcpServers",))]

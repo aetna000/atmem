@@ -10,7 +10,7 @@ Open Command Prompt. PowerShell works too: these commands run no scripts, so its
 scripts is disabled on this system" setting does not matter.
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.4b1/atmem-setup-windows-x64.exe
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.4b2/atmem-setup-windows-x64.exe
 ```
 
 Then run one of these:
@@ -32,7 +32,7 @@ info**, then **Run anyway**, if your company allows it. If `.exe` files are bloc
 plain folder. It runs the Python Software Foundation's signed `python.exe`:
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.4b1/atmem-windows-x64.zip
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.4b2/atmem-windows-x64.zip
 mkdir .atmem-app
 tar.exe -xf atmem-windows-x64.zip -C .atmem-app
 .\.atmem-app\atmem.cmd --version
@@ -42,7 +42,7 @@ With Python 3.10 or newer you can use pip instead:
 
 ```bat
 py -m venv .atmem-app
-.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.4b1
+.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.4b2
 .\.atmem-app\Scripts\python.exe -m atmem.cli --version
 ```
 
@@ -83,3 +83,34 @@ or in a folder inside it; it has this memory only there. (Cursor and Antigravity
 itself.) Outside a Git repository, setup also adds an entry named `atmem-FOLDER-…` to the agent's
 own settings, which is how the folders inside are covered. Remove that entry if you delete the folder.
 For another agent, `atmem setup` prints what to add. ChatGPT cannot reach your computer; it has [its own memory](https://atmem.ai/account/).
+
+## If an older AtMem still runs
+
+Run `atmem status`. If another copy comes first in your terminal, it shows that copy's version and the command that
+makes `atmem` start this one. The other copy stays on your computer.
+
+An agent keeps the AtMem it was connected with. After changing copies, run `atmem setup` again for each agent and
+restart it.
+
+## Several computers
+
+Agents on different computers can use the same workspace. On each computer, create its own key at
+[atmem.ai](https://atmem.ai/account/) with **Connect an agent**, then run the setup command shown there. Use
+the same agent name, such as `claude`, on all of them: every computer still has its own key, which you can revoke
+without stopping the others.
+
+To see the computers as separate agents, give each its own name and say where the agent keeps its settings, for example
+`--agent claude-laptop --host-config ~/.claude.json`.
+
+Each computer keeps its own memory. To share the same memories, turn on **Keep memory on atmem.ai** in your account.
+
+## Replace or revoke a key
+
+1. At [atmem.ai](https://atmem.ai/account/), choose **Connect an agent** to create a new key.
+2. On that computer, run the setup command with the same `--agent` name and paste the new key.
+3. Restart the agent. Its settings and memories are kept.
+4. Under **Agents and keys**, revoke the old key.
+
+Revoking cannot be undone. Revoking a setup key also revokes every agent key made with it, so use one setup key for each
+computer. A running agent can keep working for up to 5 minutes. After that it tells you that its key has ended, and
+`atmem status` lists it.

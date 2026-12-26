@@ -1,5 +1,9 @@
 # Releases
 
+## 2.9.4b2, beta
+
+AtMem 2.9.4b2 warns about older copies on the same computer and tells you when a key has ended. Read the [2.9.4b2 release notes](../releases/v2.9.4b2.md).
+
 ## 2.9.4b1, beta
 
 AtMem 2.9.4b1 connects agents whose settings files are links. Read the [2.9.4b1 release notes](../releases/v2.9.4b1.md).

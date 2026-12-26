@@ -170,6 +170,12 @@ def _run_install_status(args: argparse.Namespace) -> None:
             shell_python and Path(sys.executable).resolve() == Path(shell_python).resolve()
         ),
     }
+    from atmem.installs import other_copy_first
+
+    launcher["other_copy_first"] = other_copy_first()
+    from atmem.governance.client import ended_keys
+
+    keys_ended = ended_keys()
     bot_state = AtBotServiceManager().status()
     bot = {
         "installed": bool(bot_state.get("installed")),
@@ -205,6 +211,7 @@ def _run_install_status(args: argparse.Namespace) -> None:
             atflows_status = "Status unavailable; run `atflows status` to retry."
     report = {
         "format": "atmem-install-status-v1",
+        "agents_with_ended_key": keys_ended,
         "packages": {
             "atmem": _installed_version(),
             "atmem-atbot": _companion_version("atmem-atbot"),
@@ -256,6 +263,13 @@ def _run_install_status(args: argparse.Namespace) -> None:
     for label, package in (("AtBot", "atmem-atbot"), ("AtFlows", "atflows")):
         if report['packages'][package] != "not installed":
             print(f"  {label:<18}{report['packages'][package]}")
+    if launcher["other_copy_first"]:
+        from atmem.installs import describe
+
+        print(f"  {'ACTION':<18}{describe(launcher['other_copy_first'])}")
+    for agent in keys_ended:
+        print(f"  {'ACTION':<18}atmem.ai no longer accepts the key of {agent}: it was revoked or expired. Open "
+              "https://atmem.ai/account/, choose Connect an agent, run the setup command it shows, then restart the agent.")
     print(f"  {'AtMem Home':<18}{report['home']}")
     print(f"  {'Encryption':<18}{_encryption_line(report['encryption'])}")
     if report["encryption"].get("memory_files", 1) > 1:

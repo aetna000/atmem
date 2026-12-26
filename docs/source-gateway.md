@@ -13,7 +13,7 @@ It comes with AtMem. There is nothing else to install.
 2. On the computer with your agent, run:
 
    ```bash
-   python -m pip install --upgrade atmem==2.9.4b1
+   python -m pip install --upgrade atmem==2.9.4b2
    atmem gateway setup --source database --agent claude
    ```
 
@@ -80,7 +80,7 @@ AtMem, and your agents, can be anywhere that can reach that server.
 On the server:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.4b1
+python -m pip install --upgrade atmem==2.9.4b2
 atmem gateway setup --server --workspace WORKSPACE_ID --source database
 atmem gateway serve --config ~/.atmem/gateway/WORKSPACE_ID.json
 ```

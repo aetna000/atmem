@@ -20,7 +20,7 @@ AtMem gives your AI agents one shared memory, and gives you control of it. It do
 
 Your memory store is encrypted from the first run, and `atmem discover` shows
 what all your agents remember, where it is stored and who shares it
-([discover guide](../discover.md)). What is new: [AtMem 2.9.4b1](../releases/v2.9.4b1.md).
+([discover guide](../discover.md)). What is new: [AtMem 2.9.4b2](../releases/v2.9.4b2.md).
 
 ## Start with a working example
 [Install and run your first memory](getting-started.md). The Python example runs
@@ -51,5 +51,5 @@ AtMem records the memory each agent was shown and what its program reported. A p
 or a message is confirmed by the system that sent it. See
 [evidence and roles](evidence.md) to choose what is recorded.
 
-These pages describe AtMem 2.9.4b1. For an older version, read
+These pages describe AtMem 2.9.4b2. For an older version, read
 [its release notes](releases.md).
