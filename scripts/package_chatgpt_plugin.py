@@ -12,7 +12,7 @@ CATEGORIES={'Business & Operations','Communication','Creativity','Data & Analyti
 
 
 def load_files():
-    files={str(p.relative_to(SOURCE)):p.read_bytes() for p in SOURCE.rglob('*') if p.is_file() and not p.is_symlink()}
+    files={p.relative_to(SOURCE).as_posix():p.read_bytes() for p in SOURCE.rglob('*') if p.is_file() and not p.is_symlink()}
     for name in ['SETUP.md','ARCHITECTURE.md','OPERATIONS.md','PRIVACY-DRAFT.md','TERMS-SUPPORT-DRAFT.md','SUBMISSION.md','CHANGELOG.md']:
         files['references/'+name]=(ROOT/'docs/chatgpt'/name).read_bytes()
     return files

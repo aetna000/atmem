@@ -152,8 +152,9 @@ also keeps its own copy, so it works offline. See
 **On your computer**, run `atmem dashboard`, open **Agents** and set the agent to
 **Can only read**, or **Off**. It applies to the agent's next request.
 
-**With atmem.ai**, open **Access**, choose what the agent may do with each source and
-select **Save access**.
+**With atmem.ai**, open **Access**, set **Shared memory** to **Can only read** for that
+agent and select **Save access**. It applies within five minutes, or as soon as you
+restart the agent. The same table sets what it may do with each connected source.
 
 **Check it.** Ask that agent to remember something. AtMem refuses, and **Activity**
 shows the refusal.

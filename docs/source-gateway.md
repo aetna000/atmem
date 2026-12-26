@@ -1,15 +1,18 @@
-# Connect a database or other source to your agents
+# Connect Mem0, a database or another source to your agents
 
-The **gateway** lets an agent look things up in your database without giving it the password. It
+Your agents already share AtMem memory without any of this. Connect a source only when they should also
+search something you already have: Mem0, Supermemory, a database or documents.
+
+The **gateway** lets an agent look things up in that source without giving it the password. It
 checks on atmem.ai whether the agent is allowed, runs the search, and returns the result.
 
 It comes with AtMem. There is nothing else to install.
 
 ## Quick start
 
-1. On [atmem.ai](https://atmem.ai/account/), connect your agent if you have not yet. Under **Sources**, add your
-   database and note its ID, for example `database`. In the access table on **Home**, set your agent
-   to **Can read** and save.
+1. On [atmem.ai](https://atmem.ai/account/), connect your agent if you have not yet. Under
+   **Connected sources**, choose **Connect a source**, say what it is, and let your agent read it.
+   AtMem shows the command for step 2.
 2. On the computer with your agent, run:
 
    ```bash
@@ -17,11 +20,29 @@ It comes with AtMem. There is nothing else to install.
    atmem gateway setup --source database --agent claude
    ```
 
-   Use `codex` or `cursor` for those agents. It asks what the source is, tests it, and lets you choose
-   which tables the agent may read. It then adds the source to the agent's settings.
+   Use `codex` or `cursor` for those agents. It asks what the source is and tries it. For a database,
+   you choose which tables the agent may read. It then adds the source to the agent's settings and sends one
+   test request. If the key, address or ID is wrong, it says so and changes nothing.
+
+   For a second agent on the same computer, run it again with that agent's name. It uses the connection that is
+   already there. Add `--reconnect` to enter it anew, for example after changing a key.
 3. Restart the agent and ask it something from your database.
 
-### Example
+### Mem0
+
+| You use | Choose | Have ready |
+|---|---|---|
+| An account on app.mem0.ai | Mem0 cloud | Your API key, and the User ID whose memories you want |
+| Your own Mem0 server | Mem0 on this computer | Its address, usually `http://localhost:8888`, its API key if you set one, and the User ID |
+| Mem0 as a Python library | Nothing yet | [Start Mem0's server](https://docs.mem0.ai/open-source/features/rest-api) first, then use the row above |
+
+A Mem0 server on another computer needs an `https://` address. Without questions, for a script:
+
+```bash
+echo "$MEM0_KEY" | atmem gateway setup --source mem0 --agent claude --type mem0-local --url http://localhost:8888 --namespace USER_ID --secret-stdin
+```
+
+### Example: PostgreSQL
 
 A PostgreSQL database called `shop` on the computer `192.168.0.50`, read by the user `reader`. The source's
 ID on atmem.ai is `database`, and the agent is `claude`:
@@ -32,8 +53,9 @@ What is this source?
   1. SQLite database file
   2. PostgreSQL database
   3. Web API that answers AtMem's requests
-  4. Mem0
-  5. Supermemory
+  4. Mem0 cloud (app.mem0.ai)
+  5. Mem0 on this computer or your own server
+  6. Supermemory
 Type a number, or several separated by commas: 2
 Database address, like postgresql://user:password@host:5432/database (hidden as you type):
 Connected. 2 tables found.
@@ -52,7 +74,7 @@ The address to type there is `postgresql://reader:PASSWORD@192.168.0.50:5432/sho
 | `5432` | The port. PostgreSQL normally uses 5432 |
 | `shop` | The name of the database |
 
-`--source` is the ID under **Sources** on atmem.ai, not the name of your database. `--agent` is the name under
+`--source` is the ID under **Connected sources** on atmem.ai, not the name of your database. `--agent` is the name under
 **Agents and keys**. If the password contains characters such as `@`, `/` or `:`, write them in URL form, for example
 `%40` for `@`.
 
@@ -63,7 +85,7 @@ agent's own connection to AtMem.
 |---|---|
 | SQLite | The path of the file |
 | PostgreSQL | An address like `postgresql://user:password@host:5432/database` |
-| Mem0, Supermemory | Your API key, and the user ID or container tag |
+| Mem0, Supermemory | Your API key, and the User ID or container tag. For your own Mem0 server, also its address |
 | A web API | Its address. It must answer [this request format](#source-connector-contract) |
 
 For MySQL, SQL Server and other databases, put a small web API in front of the database.
@@ -103,7 +125,10 @@ atmem.ai; it applies to the next request.
 | It says | Do this |
 |---|---|
 | `claude is not connected to atmem.ai on this computer` | On atmem.ai choose **Connect an agent** and run the command it shows |
-| `claude may not use a source called …` | Check the ID under **Sources**, and set the agent to **Can read** on **Home** |
+| `claude may not use a source called …` | Check the ID under **Connected sources**, and set the agent to **Read** in the access table on **Home** |
+| `it refused the key` | Copy the key again. For Mem0 on your own server, use that server's key, not the one from app.mem0.ai |
+| `it could not be reached` | Check the address, and that the server is running |
+| `found nothing for …` | Normal for a new ID. Otherwise check the User ID or container tag |
 | `the database could not be reached` | Check the host, the port, and any firewall |
 | The agent does not see the source | Restart the agent |
 
@@ -235,8 +260,9 @@ requires it.
 Tools: `context_sources`, `context_read(source_id, query)`,
 `context_write(source_id, text)`. The source connection fixes the URL, SQL and namespace, so an agent cannot choose
 them. After a write, the provider returns a receipt, and the text may not be searchable immediately. Have your agent
-report a pending or refused status instead of saying the text was saved. AtMem's own rules still apply to writes:
-notes an agent generates are recorded for review and are not treated as trusted facts.
+report a pending or refused status instead of saying the text was saved. A save to an AtMem memory is kept
+under the agent's name, with the same rules as a save through AtMem itself: orders are refused, and a memory that
+repeats a contained one is held.
 
 ```sh
 atmem gateway sources --endpoint https://your-gateway.example --credential-file /private/agent-a.json
