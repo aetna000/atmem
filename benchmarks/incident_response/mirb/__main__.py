@@ -15,7 +15,7 @@ from . import evidence, generator, runner, score, submission
 
 # Pre-registered before any test-split run (spec, open question 1): one world per domain, same for every vendor.
 CLOUD_WORLDS = (0, 1, 2, 3)
-SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter",
+SYSTEMS = {"naive": "mirb.naive:NaiveAdapter", "filter": "mirb.naive:FilterAdapter", "nothing": "mirb.naive:NothingAdapter", "atmem": "adapters.atmem_mcp:AtMemAdapter", "zep": "adapters.zep_cloud:ZepAdapter",
            "mem0": "adapters.mem0_oss:Mem0Adapter", "supermemory": "adapters.supermemory_cloud:SupermemoryAdapter"}
 
 
