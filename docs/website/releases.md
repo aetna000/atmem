@@ -1,6 +1,10 @@
 # Releases
 
-## 2.9.4, current release
+## 2.9.5, current release
+
+AtMem 2.9.5 lets a correction through while the wrong memory is held. In a test with 12 real corrections, all 12 are found and every exact repeat of the old value stays hidden. An agent is told when a save is held, and `atmem incident allow` shows one held memory again. [AtMem 2.9.5 release notes](../releases/v2.9.5.md)
+
+## 2.9.4
 
 AtMem 2.9.4 keeps open chats up to date when you change something in another one, including Codex and Claude Cowork on Windows. You can let an agent read shared memory without changing it, connect your own Mem0 server, and find a poisoned memory in every workspace with one command. The AtMem you installed last is the one that runs, and an ended key is reported. [AtMem 2.9.4 release notes](../releases/v2.9.4.md)
 

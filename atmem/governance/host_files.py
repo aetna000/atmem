@@ -13,6 +13,8 @@ from pathlib import Path
 import re
 import sys
 
+from atmem.installs import without_flags
+
 _LINKED_HOME = re.compile(r"[/\\]agents[/\\]([a-f0-9]{32})[/\\]agent-[a-f0-9]{24}[/\\]?$")
 
 
@@ -22,10 +24,16 @@ def linked_workspace(home: str | None) -> str | None:
     return match.group(1) if match else None
 
 
+class Folder(str):
+    """``--folder``: that folder itself, even when it is part of a Git repository."""
+
+
 def project_folder(project: str) -> Path:
     folder = Path(project).expanduser().resolve()
     if not folder.is_dir():
-        raise ValueError("--project must be an existing folder")
+        raise ValueError("--project and --folder need an existing folder")
+    if isinstance(project, Folder):
+        return folder
     # A Git repository is one project, whichever of its folders setup runs in.
     folder = next((parent for parent in (folder, *folder.parents) if (parent / ".git").exists()), folder)
     return folder
@@ -103,6 +111,9 @@ def host_targets(agent: str, host_config: str | None, project: str | None) -> li
             return [(explicit, named)]
         return user_targets("codex" if kind == "codex" else host_kind(agent, exact=True))
     folder = project_folder(project)
+    if explicit is None and kind in _FOLDER_ONLY and part_of_repository(folder):
+        # These agents read settings at the top of a repository only, so this folder's entry is in the user's own.
+        return [user_targets(kind)[0], *([(folder / ".vscode/mcp.json", VSCODE)] if kind == "copilot" else [])]
     if kind == "claude":
         # Claude Code's own private per-project settings: nothing is added to the repository.
         return [(explicit or user_targets("claude")[0][0], ("projects", folder.as_posix(), "mcpServers"))]
@@ -116,6 +127,22 @@ def host_targets(agent: str, host_config: str | None, project: str | None) -> li
     return [(folder / name, container) for name, container in files]
 
 
+def remember_host(home: Path, agent: str) -> None:
+    """Keep which app an agent runs in. Its name on atmem.ai may be anything: ``--agent claude --name work-laptop``."""
+    from atmem.local_api import write_private
+
+    write_private(home / "config" / "host.json", json.dumps({"format": "atmem-agent-host-v1", "host": agent}).encode())
+
+
+def remembered_host(home: Path | None, name: str) -> str:
+    """The app the agent called ``name`` runs in, or the name itself when setup did not record one."""
+    try:
+        host = json.loads((Path(home) / "config" / "host.json").read_text(encoding="utf-8"))["host"] if home else name
+    except (OSError, ValueError, KeyError, TypeError):
+        return name
+    return host if isinstance(host, str) else name
+
+
 def host_target(agent: str, host_config: str | None, project: str | None) -> tuple[Path | None, tuple[str, ...]]:
     """The first settings file, or nothing when AtMem does not know this agent."""
     return (host_targets(agent, host_config, project) or [(None, SERVERS)])[0]
@@ -127,28 +154,145 @@ ONLY_INSIDE = "ATMEM_ONLY_INSIDE"
 _FOLDER_ONLY = {"claude", "codex", "copilot", "grok"}
 
 
+def part_of_repository(folder: Path) -> bool:
+    return not (folder / ".git").exists() and any((parent / ".git").exists() for parent in folder.parents)
+
+
+# A folder, a project or every project: the closest one answers. Entries for a folder name it.
+FOLDER = "ATMEM_FOLDER"
+
+
+def _app_of(home: Path) -> str | None:
+    """The app of the agent whose AtMem Home this is."""
+    try:
+        return host_kind(json.loads((home / "config" / "host.json").read_text(encoding="utf-8"))["host"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        # Set up before AtMem recorded it: the Home is named after the agent.
+        return next((kind for name, kind in _ALIASES.items() if home.name == "agent-" + sha256(name.encode()).hexdigest()[:24]), None)
+
+
+def _folders_file(base: Path) -> Path:
+    return base / "config" / "folders.json"
+
+
+def _folders(base: Path) -> list[dict]:
+    try:
+        rows = json.loads(_folders_file(base).read_text(encoding="utf-8"))["folders"]
+        return [row for row in rows if all(isinstance(row.get(name), str) for name in ("app", "folder", "home", "settings"))]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def remember_folder(base: Path, agent: str, project: str, home: Path, settings: str, *, alone: bool) -> None:
+    """Note that this folder has its own workspace. Not ``alone``: the owner keeps the wider ones there too."""
+    from atmem.local_api import write_private
+    from atmem.locking import ProcessFileLock
+
+    app, folder = host_kind(agent), str(project_folder(project))
+    if app is None:
+        return
+    (base / "locks").mkdir(parents=True, exist_ok=True)
+    with ProcessFileLock(base / "locks" / "folders.lock"):
+        rows = [row for row in _folders(base) if (row["app"], row["folder"]) != (app, folder)]
+        if alone:
+            rows.append({"app": app, "folder": folder, "home": str(home), "settings": settings})
+        write_private(_folders_file(base), (json.dumps({"format": "atmem-folders-v1", "folders": rows}, indent=2) + "\n").encode())
+
+
+def _still_there(row: dict) -> bool:
+    """Whether the agent's settings still hold that folder's entry; the owner may have removed it."""
+    path = Path(row["settings"])
+
+    def holds(value) -> bool:
+        if isinstance(value, dict):
+            env = value.get("env")
+            if isinstance(env, dict) and env.get(FOLDER) == row["folder"] and env.get("ATMEM_HOME") == row["home"]:
+                return True
+            return any(holds(item) for item in value.values())
+        return False
+
+    try:
+        text = path.read_text(encoding="utf-8")
+        return holds(_loads(text) if path.suffix == ".toml" else json.loads(text))
+    except (OSError, ValueError):
+        return False
+
+
+def _closer_folder(env, here: Path) -> bool:
+    """True when a folder closer to ``here`` has its own workspace for the same app."""
+    if linked_workspace(env.get("ATMEM_HOME")) is None:
+        return False
+    home = Path(env["ATMEM_HOME"])
+    rows = _folders(home.parents[2])
+    if not rows or (app := _app_of(home)) is None:
+        return False
+    around = (here, *here.parents) if app in _FOLDER_ONLY else (here,)
+    for folder in around:
+        if env.get(FOLDER) == str(folder):
+            return False
+        if any(row["app"] == app and row["folder"] == str(folder) and _still_there(row) for row in rows):
+            return True
+    return False
+
+
 def out_of_reach(env, cwd: str) -> bool:
-    """True for that second entry, except in the folders inside its folder."""
+    """True where this entry must stay silent: another one, closer to the folder the agent is in, answers there."""
+    here = Path(cwd).resolve()
+    if _closer_folder(env, here):
+        return True
     limit = env.get(ONLY_INSIDE)
     if not limit:
         return False
-    folder, here = Path(limit).resolve(), Path(cwd).resolve()
+    folder = Path(limit).resolve()
+    if part_of_repository(folder):
+        return folder not in (here, *here.parents)
     # In the folder itself, and anywhere in a repository, the folder's own settings already apply.
     return folder not in here.parents or (folder / ".git").exists()
 
 
-def inside_target(agent: str, folder: Path) -> tuple[str, Path, tuple[str, ...]] | None:
+def inside_target(agent: str, folder: Path, server: str = "atmem") -> tuple[str, Path, tuple[str, ...]] | None:
     """The name and settings file of that second entry, or None when the agent does not need one."""
     kind = host_kind(agent)
-    if kind not in _FOLDER_ONLY or (folder / ".git").exists():
+    if kind not in _FOLDER_ONLY or (folder / ".git").exists() or part_of_repository(folder):
         return None
+    return (inside_name(folder, server), *user_targets(kind)[0])
+
+
+def inside_name(folder: Path, server: str = "atmem") -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", folder.name.lower()).strip("-")[:24] or "folder"
-    return (f"atmem-{slug}-{sha256(str(folder).encode()).hexdigest()[:6]}", *user_targets(kind)[0])
+    return f"{server}-{slug}-{sha256(str(folder).encode()).hexdigest()[:6]}"
+
+
+def folder_entries(agent: str, project: str | None, host_config: str | None, entries: dict) -> dict:
+    """The entries as this folder's settings need them. Without a folder they stay as they are."""
+    if project is None:
+        return entries
+    folder = project_folder(project)
+    marked = {name: {**entry, "env": {**entry["env"], FOLDER: str(folder)}} for name, entry in entries.items()}
+    if host_config is None and host_kind(agent) in _FOLDER_ONLY and part_of_repository(folder):
+        return {inside_name(folder, name): {**entry, "env": {**entry["env"], ONLY_INSIDE: str(folder)}} for name, entry in marked.items()}
+    return marked
+
+
+def places_of(base: Path, agent: str, home: Path) -> list[Folder | None]:
+    """Where this agent uses this workspace on this computer: its folders, and None for every project."""
+    folders = [Folder(row["folder"]) for row in _folders(base) if row["home"] == str(home) and _still_there(row)]
+
+    def everywhere(path: Path, container: tuple[str, ...]) -> bool:
+        try:
+            text = path.read_text(encoding="utf-8")
+            document = _loads(text).get("mcp_servers") if path.suffix == ".toml" else json.loads(text).get(container[0])
+            return any((entry.get("env") or {}).get("ATMEM_HOME") == str(home) and FOLDER not in entry["env"]
+                       for name, entry in document.items() if name.startswith("atmem") and isinstance(entry, dict))
+        except (OSError, ValueError, AttributeError):
+            return False
+
+    return folders + ([None] if not folders or any(everywhere(*target) for target in user_targets(host_kind(agent))) else [])
 
 
 def reaches_inside(agent: str, folder: Path) -> bool:
     """Whether the folder's own settings already apply in the folders inside it."""
-    return (folder / ".git").exists() and host_kind(agent) in _FOLDER_ONLY
+    return ((folder / ".git").exists() or part_of_repository(folder)) and host_kind(agent) in _FOLDER_ONLY
 
 
 def host_entry(entry: dict, target: Path, container: tuple[str, ...]) -> dict:
@@ -167,8 +311,10 @@ def _is_ours(entry, expected) -> bool:
         return False
     if ONLY_INSIDE in entry["env"]:
         return False
-    wanted = 3 if expected["args"][2:3] == ["mcp"] else 4
-    return entry["args"][:wanted] == expected["args"][:wanted] and linked_workspace(entry["env"].get("ATMEM_HOME")) is not None
+    # Versions before 2.9.4 wrote the same command without the flag in front.
+    saved, wanted = without_flags(entry["args"]), without_flags(expected["args"])
+    length = 3 if wanted[2:3] == ["mcp"] else 4
+    return saved[:length] == wanted[:length] and linked_workspace(entry["env"].get("ATMEM_HOME")) is not None
 
 
 def merge_servers(servers: dict, entries: dict, *, label: str | None, add: bool, fallback) -> tuple[list[str], list[str]]:

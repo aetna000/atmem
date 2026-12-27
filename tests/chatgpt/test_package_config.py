@@ -9,6 +9,13 @@ spec=importlib.util.spec_from_file_location('package_chatgpt_plugin',ROOT/'scrip
 package=importlib.util.module_from_spec(spec);spec.loader.exec_module(package)
 
 
+@pytest.fixture(autouse=True)
+def own_environment():
+    # Settings.load selects a home and database key for the whole process.
+    from unittest.mock import patch
+    with patch.dict(os.environ):yield
+
+
 def source_files():
     return package.load_files()
 

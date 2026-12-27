@@ -72,6 +72,7 @@ def test_a_project_uses_its_own_workspace(base, tmp_path):
     save(base, OTHER, "My favourite colour is purple")
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
+    (repo / ".git").mkdir()
     config = tmp_path / ".claude.json"
     config.write_text(json.dumps({"mcpServers": {"atmem": entry(base, WS)},
                                   "projects": {repo.resolve().as_posix(): {"mcpServers": {"atmem": entry(base, OTHER)}}}}))
@@ -101,6 +102,11 @@ def test_codex_reads_its_own_settings_and_ignores_an_untrusted_project(base, tmp
     with config.open("a") as stream:
         stream.write(f"\n[projects.{json.dumps(str(repo.resolve()))}]\ntrust_level = \"trusted\"\n")
     assert "purple" in send(hooks, "What is my favourite colour?", repo)
+    (repo / "src").mkdir()
+    assert "purple" in send(hooks, "What is my favourite colour?", repo / "src")
+    (repo / ".git").rmdir()  # Outside a repository, Codex 0.172 reads only the folder it is opened in.
+    assert "purple" in send(hooks, "What is my favourite colour?", repo)
+    assert "blue" in send(hooks, "What is my favourite colour?", repo / "src")
 
 
 def test_codex_on_windows_gets_a_powershell_line(monkeypatch, tmp_path):

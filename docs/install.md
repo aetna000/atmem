@@ -10,7 +10,7 @@ Open Command Prompt. PowerShell works too: these commands run no scripts, so its
 scripts is disabled on this system" setting does not matter.
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.4/atmem-setup-windows-x64.exe
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.5/atmem-setup-windows-x64.exe
 ```
 
 Then run one of these:
@@ -32,7 +32,7 @@ info**, then **Run anyway**, if your company allows it. If `.exe` files are bloc
 plain folder. It runs the Python Software Foundation's signed `python.exe`:
 
 ```bat
-curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.4/atmem-windows-x64.zip
+curl.exe -fLO https://github.com/aetna000/atmem/releases/download/v2.9.5/atmem-windows-x64.zip
 mkdir .atmem-app
 tar.exe -xf atmem-windows-x64.zip -C .atmem-app
 .\.atmem-app\atmem.cmd --version
@@ -42,7 +42,7 @@ With Python 3.10 or newer you can use pip instead:
 
 ```bat
 py -m venv .atmem-app
-.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.4
+.\.atmem-app\Scripts\python.exe -m pip install atmem==2.9.5
 .\.atmem-app\Scripts\python.exe -m atmem.cli --version
 ```
 
@@ -68,7 +68,7 @@ install keeps its memory in `.atmem-app/data`, so copy that first if you want it
 
 `atmem setup --agent NAME` adds AtMem to the agent's settings and keeps your other servers.
 
-| Agent | NAME | One project only |
+| Agent | NAME | One project or folder |
 | --- | --- | --- |
 | Claude Code | `claude` | yes |
 | Claude Cowork | `cowork` | no; works in sessions that run on this computer |
@@ -76,11 +76,27 @@ install keeps its memory in `.atmem-app/data`, so copy that first if you want it
 | GitHub Copilot (CLI and VS Code) | `copilot` | yes |
 | Antigravity | `agy` | yes |
 
-For one project, open its folder and add `--project .`. Then open the agent in that folder
-or in a folder inside it; it has this memory only there. (Antigravity: open the folder
-itself.) Outside a Git repository, setup also adds an entry named `atmem-FOLDER-…` to the agent's
-own settings, which is how the folders inside are covered. Remove that entry if you delete the folder.
+The easiest way is **Connect an agent** at [atmem.ai](https://atmem.ai/account/). It shows the exact command, and that
+computer makes its own key. There is no key to copy. The command works once, within an hour.
+
 For another agent, `atmem setup` prints what to add. ChatGPT cannot reach your computer; it has [its own memory](https://atmem.ai/account/).
+
+## Several workspaces on one computer
+
+A workspace is one shared memory. You choose where an agent uses it:
+
+| Use it in | Add to the setup command |
+| --- | --- |
+| All your projects | nothing |
+| One project: a Git repository and every folder in it | `--project .` |
+| One folder and the folders inside it, also part of a project | `--folder .` |
+| Everyone on this computer | install with `--everyone`; each person then connects with a command of their own |
+
+Go to that project or folder in the terminal first. You can do this for as many workspaces as you like: the closest one
+is used, and only that one. A folder with its own workspace does not see the memory you use everywhere else.
+
+Outside a Git repository, setup also adds an entry named `atmem-FOLDER-…` to the agent's own settings, which is how the
+folders inside are covered. In Antigravity, open the folder itself.
 
 ## If an older AtMem still runs
 
@@ -92,22 +108,22 @@ restart it.
 
 ## Several computers
 
-Agents on different computers can use the same workspace. On each computer, create its own key at
-[atmem.ai](https://atmem.ai/account/) with **Connect an agent**, then run the setup command shown there. Use
-the same agent name, such as `claude`, on all of them: every computer still has its own key, which you can revoke
-without stopping the others.
+Agents on different computers can use the same workspace, also several of the same kind. On each computer, choose **Connect
+an agent** at [atmem.ai](https://atmem.ai/account/) and run the two lines shown there. The first installs AtMem or updates
+an old version. The second connects the agent under a name of its own, such as `claude-2`, which you can change.
 
-To see the computers as separate agents, give each its own name and say where the agent keeps its settings, for example
-`--agent claude-laptop --host-config ~/.claude.json`.
-
-Each computer keeps its own memory. To share the same memories, turn on **Keep memory on atmem.ai** in your account.
+Each computer keeps its own memory. To share the same memories, open **Shared memory** in your account and
+choose one: keep it on atmem.ai, or [on a computer of your own](network-memory.md).
 
 ## Replace or revoke a key
 
-1. At [atmem.ai](https://atmem.ai/account/), choose **Connect an agent** to create a new key.
-2. On that computer, run the setup command with the same `--agent` name and paste the new key.
-3. Restart the agent. Its settings and memories are kept.
-4. Under **Agents and keys**, revoke the old key.
+Your memories belong to the workspace, not to the key. A new key keeps them.
+
+1. At [atmem.ai](https://atmem.ai/account/), open **Agents and keys** and choose **Replace key** next to the agent.
+2. On that agent's computer, run the two lines shown. It works for an old version and for a key you already revoked.
+3. Restart the agent, then choose **Revoke the old key** on the same page.
+
+If a key was exposed, you can revoke it first. The agent has no memory until step 2 is done; nothing is lost.
 
 Revoking cannot be undone. Revoking a setup key also revokes every agent key made with it, so use one setup key for each
 computer. A running agent can keep working for up to 5 minutes. After that it tells you that its key has ended, and

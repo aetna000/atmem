@@ -15,6 +15,9 @@ pytestmark = pytest.mark.skipif(os.environ.get("ATMEM_CODE_SKIP_HOST_PROBES") ==
                                 reason="Installed-host probes are qualified separately from the portable core")
 
 
+supported = pytest.mark.skipif(not sys.platform.startswith(("darwin", "win")), reason="AtMem Code connects Copilot on macOS and Windows")
+
+
 def test_installed_copilot_startup_context_reaches_model(tmp_path):
     if not shutil.which("copilot"):
         pytest.skip("Copilot CLI is not installed")
@@ -38,6 +41,7 @@ def test_installed_copilot_startup_context_reaches_model(tmp_path):
         assert not set(prompt).intersection({"event", "hook_event_name", "hookEventName", "turn_id", "promptId", "prompt_id"})
 
 
+@supported
 def test_installed_copilot_capture_recall_pause_resume_uninstall(tmp_path, monkeypatch):
     if not shutil.which("copilot"):
         pytest.skip("Copilot CLI is not installed")
@@ -124,6 +128,7 @@ def test_installed_copilot_capture_recall_pause_resume_uninstall(tmp_path, monke
         memory.close()
 
 
+@supported
 def test_installed_copilot_memory_is_available_to_claude(tmp_path, monkeypatch):
     if os.name == "nt":
         pytest.skip("Claude automatic activation is not qualified on Windows")

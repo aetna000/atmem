@@ -269,7 +269,7 @@ def _run_install_status(args: argparse.Namespace) -> None:
         print(f"  {'ACTION':<18}{describe(launcher['other_copy_first'])}")
     for agent in keys_ended:
         print(f"  {'ACTION':<18}atmem.ai no longer accepts the key of {agent}: it was revoked or expired. Open "
-              "https://atmem.ai/account/, choose Connect an agent, run the setup command it shows, then restart the agent.")
+              "https://atmem.ai/account/, choose Agents and keys, then Replace key next to the agent, run the commands it shows, then restart the agent. Its memories are kept.")
     print(f"  {'AtMem Home':<18}{report['home']}")
     print(f"  {'Encryption':<18}{_encryption_line(report['encryption'])}")
     if report["encryption"].get("memory_files", 1) > 1:
@@ -421,6 +421,11 @@ def _run_workspace_cli(args: argparse.Namespace) -> None:
     from atmem.governance.workspace import workspace_operation
     try:
         if args.operation == 'mcp':
+            from atmem.governance.host_files import out_of_reach
+            if out_of_reach(os.environ,os.getcwd()):  # This folder has a workspace of its own; do not manage another one here.
+                from atmem.mcp.silent import serve
+                serve()
+                return
             from atmem.governance.admin_mcp import AdministrationMCPServer
             if not args.credential_file:
                 from atmem.governance.client import connection_path
@@ -452,6 +457,8 @@ def _run_incident(args) -> int:
         history = respond.open_history()
         if args.incident_command == "release":
             report = respond.release_everywhere(files, args.incident_id, subject=args.subject, history=history)
+        elif args.incident_command == "allow":
+            report = respond.allow_everywhere(files, args.record_id, subject=args.subject)
         else:
             _, binding = cloud.connection()
             report = respond.open_everywhere(
@@ -467,7 +474,7 @@ def _run_incident(args) -> int:
     print(json.dumps(report, ensure_ascii=False, default=str) if args.json else respond.human(report))
     if report.get("unread"):
         return 1
-    if args.incident_command == "release":
+    if args.incident_command in {"release", "allow"}:
         return 3 if report.get("message") else 0
     return 0 if report["seeds"] or report.get("historyTurns") or report.get("freeze") else 3
 
@@ -573,6 +580,7 @@ def _main() -> None:
 Stop a poisoned memory:
   atmem incident open --record RECORD_ID --contain
       Find every agent shown it and every note that repeats it; hold them and freeze rewrites.
+  atmem incident allow RECORD_ID
   atmem incident release INCIDENT_ID
       Undo the holds and lift the freeze.
 
@@ -605,13 +613,16 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     setup_parser.add_argument("--credential-file", help="Private AtMem credential file")
     setup_parser.add_argument("--api-base", default="https://atmem.ai/api/governance")
     setup_parser.add_argument("--agent", default="coding-agent", help="claude, cowork, codex, copilot or agy; or your own name for another agent")
+    setup_parser.add_argument("--name", help="What to call this agent on atmem.ai, such as claude-laptop (default: the --agent name)")
+    setup_parser.add_argument("--code", help="One-time code from atmem.ai, instead of a key")
     setup_parser.add_argument("--scope", default="project:shared")
     setup_parser.add_argument("--home", help="Private AtMem root for credentials and user-owned memory")
     setup_parser.add_argument("--workspace", help="Select an owned workspace with an account setup key")
     setup_parser.add_argument("--new-workspace", help="Create a named project within the plan allowance")
     setup_parser.add_argument("--db", help="Explicit user-owned shared memory database")
     setup_parser.add_argument("--host-config", help="Merge into this JSON MCP host config, preserving unrelated servers")
-    setup_parser.add_argument("--project", help="Use this workspace only in one folder (default: every project on this computer)")
+    setup_parser.add_argument("--project", help="Use this workspace only in the project (Git repository) that has this folder, such as . (default: every project)")
+    setup_parser.add_argument("--folder", help="Use this workspace only in this folder and the folders inside it, such as .")
     setup_parser.add_argument("--no-lookup", action="store_true", help="Do not look up memory on each message (removes it if it was on)")
     setup_parser.add_argument("--add-workspace", action="store_true", help="Keep the agent's other workspaces too (default: one agent, one workspace)")
     setup_parser.add_argument("--json", action="store_true")
@@ -2227,7 +2238,9 @@ or input errors.""",
     freeze_opts.add_argument("--no-freeze", action="store_true", help="With --contain, do not freeze new writes")
     incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")
     incident_release.add_argument("incident_id")
-    for sub in (incident_open, incident_release):
+    incident_allow = incident_sub.add_parser("allow", help="Show one held memory again and keep the incident open")
+    incident_allow.add_argument("record_id")
+    for sub in (incident_open, incident_release, incident_allow):
         sub.add_argument("--subject", help="Memory scope (default: every scope)")
         sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB, or every memory file on this computer)")
         sub.add_argument("--json", action="store_true")
@@ -2407,23 +2420,35 @@ or input errors.""",
         try:
             from atmem.governance.setup import setup
             if args.home:os.environ['ATMEM_HOME']=str(Path(args.home).expanduser().absolute())
+            if args.folder:
+                from atmem.governance.host_files import Folder
+                if args.project:raise ValueError('use --project or --folder, not both')
+                args.project=Folder(args.folder)
             if args.local:
                 from atmem.governance.setup import summary
                 from atmem.local_connect import connect as connect_local
 
-                if args.token_stdin or args.credential_file or args.workspace or args.db or args.scope != 'project:shared':
-                    raise ValueError('--local uses no key, --workspace, --scope or --db; name a separate local workspace with --new-workspace')
-                result=connect_local(agent=args.agent,host_config=args.host_config,project=args.project,workspace=args.new_workspace,add_workspace=args.add_workspace,lookup=not args.no_lookup)
+                if args.token_stdin or args.credential_file or args.code or args.workspace or args.db or args.scope != 'project:shared':
+                    raise ValueError('--local uses no key, --code, --workspace, --scope or --db; name a separate local workspace with --new-workspace')
+                result=connect_local(agent=args.agent,name=args.name,host_config=args.host_config,project=args.project,workspace=args.new_workspace,add_workspace=args.add_workspace,lookup=not args.no_lookup)
                 print(json.dumps(result,indent=2,sort_keys=True) if args.json else summary(result,agent=args.agent,host_config=args.host_config))
                 return
+            if args.code and (args.credential_file or args.token_stdin):raise ValueError('use --code or a key, not both')
             if args.credential_file:token=None
+            elif args.code:
+                from atmem.home.layout import resolve_home
+                from atmem.governance.setup_code import redeem
+                token=redeem(args.code,api_base=args.api_base,base=resolve_home())
             elif args.token_stdin:token=sys.stdin.readline(257).strip()
             elif os.environ.get('ATMEM_API_KEY'):token=os.environ['ATMEM_API_KEY']
             elif sys.stdin.isatty():token=getpass.getpass('AtMem setup API key: ').strip()
             else:raise ValueError('noninteractive setup requires --token-stdin, ATMEM_API_KEY or --credential-file')
             from atmem.governance.progress import SetupProgress
             with SetupProgress(quiet=args.quiet) as progress:
-                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,project=args.project,add_workspace=args.add_workspace,lookup=not args.no_lookup,progress_callback=progress)
+                result=setup(token=token,credential_file=args.credential_file,api_base=args.api_base,agent=args.agent,name=args.name,scope=args.scope,workspace_id=args.workspace,new_workspace=args.new_workspace,database=args.db,host_config=args.host_config,project=args.project,add_workspace=args.add_workspace,lookup=not args.no_lookup,progress_callback=progress)
+            if args.code:
+                from atmem.governance.setup_code import finish
+                finish(args.code,resolve_home())
             if args.json:
                 print(json.dumps(result,indent=2,sort_keys=True))
             else:

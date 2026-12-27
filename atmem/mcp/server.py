@@ -28,7 +28,7 @@ try:
 
     SERVER_VERSION = _pkg_version("atmem")
 except Exception:  # not installed (e.g. run from a checkout)
-    SERVER_VERSION = "2.9.4"
+    SERVER_VERSION = "2.9.5"
 
 _SUBJECT_PROPERTY = {
     "subject_id": {
@@ -217,7 +217,7 @@ class MCPServer:
         from atmem.governance.host_files import linked_workspace
 
         fix = ("Memory still works on this computer, but atmem.ai does not show this agent's activity. "
-               "To reconnect: open https://atmem.ai/account/, choose Connect an agent, run the two commands it shows, then restart this agent.")
+               "To reconnect: open https://atmem.ai/account/, choose Agents and keys, then Replace key next to this agent, run the commands it shows, then restart this agent.")
         if getattr(self, "governance_guard", None) is None:
             home = os.environ.get("ATMEM_HOME")
             local = Path(home or "") / "config" / "local.json"

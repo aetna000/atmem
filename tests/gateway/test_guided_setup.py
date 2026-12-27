@@ -157,6 +157,33 @@ def test_one_command_connects_a_database_file_to_claude(home, shop, cloud):
     assert sorted(json.loads((home / ".claude.json").read_text())["mcpServers"]) == ["atmem-context", "other"]
 
 
+def test_a_source_follows_its_workspace_into_a_folder(home, shop, cloud, monkeypatch):
+    """The agent uses this workspace in one folder, so the source is there too, and nowhere else."""
+    import atmem.governance.setup as setup
+    from atmem.governance.host_files import Folder, folder_entries, host_targets, out_of_reach, remember_folder, remember_host
+
+    work = home / "work"
+    (work / "src").mkdir(parents=True)
+    own = home / ".atmem" / "agents" / WORKSPACE / ("agent-" + "1" * 24)
+    (home / ".atmem" / "agents" / WORKSPACE / "agent-one").rename(own)
+    remember_host(own, "claude")
+    place = Folder(work)
+    entries = folder_entries("claude", place, None, {"atmem": {"command": "x", "args": ["-I", "-m", "atmem.cli", "mcp"], "env": {"ATMEM_HOME": str(own)}}})
+    published = setup._publish_all(host_targets("claude", None, place), entries, home / "locks", label=None, add=False)
+    remember_folder(home / ".atmem", "claude", place, own, published["path"], alone=True)
+    for _ in range(2):
+        done = atmem("setup", "--source", "database", "--type", "sqlite", "--database", shop, "--tables", "orders")
+        assert done.returncode == 0, done.stderr
+    document = json.loads((home / ".claude.json").read_text())
+    here = document["projects"][work.resolve().as_posix()]["mcpServers"]
+    assert sorted(here) == ["atmem", "atmem-context"] and "atmem-context" not in document["mcpServers"]
+    inside = next(entry for name, entry in document["mcpServers"].items() if name.startswith("atmem-context-work-"))
+    assert not out_of_reach(here["atmem-context"]["env"], str(work)) and out_of_reach(inside["env"], str(work))
+    assert not out_of_reach(inside["env"], str(work / "src")) and out_of_reach(inside["env"], str(home))
+    monkeypatch.chdir(work / "src")
+    assert ask(inside, "context_sources") == [{"id": "database"}]
+
+
 def test_codex_settings(home, shop, cloud):
     (home / ".atmem" / "agents" / WORKSPACE / "agent-one" / "config" / "governance" / "connection.json").chmod(0o600)
     path = home / ".atmem" / "agents" / WORKSPACE / "agent-one" / "config" / "governance" / "connection.json"

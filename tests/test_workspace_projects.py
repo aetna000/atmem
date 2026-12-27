@@ -84,7 +84,7 @@ def test_a_lost_link_is_reported_once_and_memory_still_works(tmp_path: Path, mon
     start = server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})["result"]
     assert "link to atmem.ai is missing" in start["instructions"]
     first, second = call(server, "add_memory", content="Blue is my favourite colour"), call(server, "search_memory", query="colour")
-    assert not first["isError"] and "Connect an agent" in first["content"][1]["text"]
+    assert not first["isError"] and "Replace key" in first["content"][1]["text"]
     assert not second["isError"] and len(second["content"]) == 1
 
 

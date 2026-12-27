@@ -11,19 +11,19 @@ It comes with AtMem. There is nothing else to install.
 ## Quick start
 
 1. On [atmem.ai](https://atmem.ai/account/), connect your agent if you have not yet. Under
-   **Connected sources**, choose **Connect a source**, say what it is, and let your agent read it.
-   AtMem shows the command for step 2.
-2. On the computer with your agent, run:
+   **Connected sources**, choose **Connect a source**, say what it is, and tick the agents that may use it.
+   AtMem shows the commands for step 2.
+2. On the computer with your agent, run the two lines. The first installs or updates AtMem. The second looks like this:
 
    ```bash
-   python -m pip install --upgrade atmem==2.9.4
    atmem gateway setup --source database --agent claude
    ```
 
-   Use the agent's name on atmem.ai, such as `codex`, `copilot`, `agy` or `cowork`. For any
-   other agent it prints the server to add to that agent's MCP settings. It asks what the source is and tries it. For a database,
-   you choose which tables the agent may read. It then adds the source to the agent's settings and sends one
-   test request. If the key, address or ID is wrong, it says so and changes nothing.
+   It asks for the address and key, and tries them. For a database, you choose which tables the agent may read. It then
+   adds the source to the agent's settings and sends one test request. If the key, address or ID is wrong, it says so and
+   changes nothing. For an agent AtMem does not know, it prints the server to add to that agent's MCP settings.
+
+   The source is there wherever the agent uses this workspace: everywhere, or only in one project or folder.
 
    For a second agent on the same computer, run it again with that agent's name. It uses the connection that is
    already there. Add `--reconnect` to enter it anew, for example after changing a key.
@@ -103,7 +103,7 @@ AtMem, and your agents, can be anywhere that can reach that server.
 On the server:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.4
+python -m pip install --upgrade atmem==2.9.5
 atmem gateway setup --server --workspace WORKSPACE_ID --source database
 atmem gateway serve --config ~/.atmem/gateway/WORKSPACE_ID.json
 ```

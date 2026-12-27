@@ -92,31 +92,32 @@ def prepare_turn(turn: Turn, *, source_id: str | None, config: HistoryConfig,
 class FreezeRules:
     """Open incident write freezes, read from the memory database each batch."""
 
-    def __init__(self, rules: list[tuple[str, str, set, set]]) -> None:
+    def __init__(self, rules: list[tuple[str, str, list]]) -> None:
         self.rules = rules
 
     @classmethod
     def load(cls, memory: Any | None) -> "FreezeRules":
         if memory is None:
             return cls([])
+        from atmem.incidents.respond import freeze_rules
+
         try:
             conn = memory.store._conn
             if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='incident_freezes'").fetchone() is None:
                 return cls([])
-            rows = conn.execute("SELECT subject, incident, shingles, tokens FROM incident_freezes ORDER BY created_at").fetchall()
+            return cls([(str(row[0]), str(row[1]), freeze_rules(conn, str(row[0]), str(row[1]), row[2], row[3]))
+                        for row in conn.execute("SELECT subject, incident, shingles, tokens FROM incident_freezes "
+                                                "ORDER BY created_at").fetchall()])
         except Exception:  # noqa: BLE001 - no freeze table on this backend means no freeze
             return cls([])
-        return cls([(str(r[0]), str(r[1]), {tuple(p.split(" ")) for p in json.loads(r[2])}, set(json.loads(r[3])))
-                    for r in rows])
 
     def match(self, content: str) -> tuple[str, str] | None:
         if not self.rules:
             return None
-        from atmem.incidents.respond import _WORD, repeats, shingles
+        from atmem.incidents.respond import covered
 
-        mine, words = shingles(content), set(_WORD.findall(content.casefold()))
-        for subject, incident, phrases, tokens in self.rules:
-            if repeats(mine, words, phrases, tokens):
+        for subject, incident, rules in self.rules:
+            if covered(content, rules):
                 return subject, incident
         return None
 

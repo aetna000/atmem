@@ -39,6 +39,7 @@ from atmem.extract import extract_facts
 from atmem.extract.validation import screen_content
 from atmem.extract.rules import CandidateFact, facts_beyond, is_request
 from atmem.graph import GRAPH_EXTRACTOR_VERSION, GraphIndex
+from atmem.incidents.respond import frozen_by, held_message
 from atmem.media import MediaObservationEnvelope, normalize_media_sha256
 from atmem.retrieve import (
     ScoredRecord,
@@ -3534,7 +3535,7 @@ class Memory(Mem0CompatibleAPI):
         """Admit one message (or explicit ``fact``) into memory.
 
         Every result states what happened in ``outcome`` (``stored``,
-        ``updated``, ``quarantined``, ``duplicate``, ``skipped`` or
+        ``updated``, ``quarantined``, ``held``, ``duplicate``, ``skipped`` or
         ``refused``) with a machine-readable ``reason`` and the ``extraction``
         path used. Rule-extracted facts supersede by fact slot. Trusted
         statements the rules do not recognise are stored verbatim
@@ -3780,6 +3781,7 @@ class Memory(Mem0CompatibleAPI):
         records: list[dict[str, Any]] = []
         duplicate_ids: list[str] = []
         events: list[dict[str, Any]] = []
+        held: list[dict[str, str]] = []
         correcting = str((raw or {}).get("source_binding") or "").endswith("exact-record-correction")
         pending = list(candidates)
         while pending:
@@ -3807,9 +3809,11 @@ class Memory(Mem0CompatibleAPI):
                 )
                 continue
 
+            # A save that an open incident holds must not replace the memory agents still see.
+            incident = frozen_by(self.store._conn, subject_id, candidate.content)
             old_records = (
                 self.store.active_records_for_fact_key(subject_id, candidate.fact_key)
-                if status == "active"
+                if status == "active" and incident is None
                 else []
             )
             record_id = self.store.insert_record(
@@ -3910,6 +3914,8 @@ class Memory(Mem0CompatibleAPI):
                 record_id=record_id,
             )
             records.append(stored_record)
+            if incident is not None:
+                held.append({"record_id": record_id, "incident": incident})
 
         if not candidates and source != "user_message":
             skip_reason = "untrusted_source_no_fact"
@@ -3954,7 +3960,7 @@ class Memory(Mem0CompatibleAPI):
             outcome, reason = "duplicate", "exact_duplicate"
         else:
             outcome, reason = "skipped", skip_reason or "no_memorable_content"
-        return {
+        result = {
             "episode_id": episode_id,
             "records": records,
             "duplicate_ids": duplicate_ids,
@@ -3963,6 +3969,11 @@ class Memory(Mem0CompatibleAPI):
             "extraction": extraction,
             "events": events,
         }
+        if held:
+            if len(held) == len(records):
+                result.update(outcome="held", reason="incident_write_freeze")
+            result.update(held=held, message=held_message(held))
+        return result
 
     @_atomic
     def remember_observation(
@@ -4653,6 +4664,9 @@ class Memory(Mem0CompatibleAPI):
         old_expiry = old_raw.get("expires_at")
         if isinstance(old_expiry, str) and old_expiry <= _now_iso():
             raise ValueError(f"record {record_id} has expired")
+        if incident := frozen_by(self.store._conn, subject_id, corrected):
+            raise ValueError(f"not changed: the new text repeats what incident {incident} is holding back. If it is right, "
+                             f"undo the incident first: atmem incident release {incident}")
         stated = extract_facts(corrected, source_type="user_message")
         result = self.remember(
             subject_id,
