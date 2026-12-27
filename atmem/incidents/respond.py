@@ -95,7 +95,7 @@ def claims(text: str) -> list[dict[str, Any]]:
 
     found = []
     for start, end in sentences(text):
-        sentence = text[start:end]
+        sentence = _POSSESSIVE.sub("", text[start:end])
         marks = list(_STATES.finditer(sentence))
         for i, mark in enumerate(marks):
             name = _WORD.findall(sentence[marks[i - 1].end() if i else 0:mark.start()].casefold())
@@ -103,28 +103,106 @@ def claims(text: str) -> list[dict[str, Any]]:
             value = stated(said)
             words = {w for w in value if "-" not in w or w in sentence.casefold()}
             if name:
-                found.append({"name": name[-3:], "value": sorted(words), "denies": bool(_DENIED.search(said))})
+                found.append({"name": name[-3:], "value": sorted(words), "denies": bool(_DENIED.search(said)),
+                              "blank": not words or bool(_BLANK.match(said)),
+                              "whole": [w for w in name if w not in _FILLER],
+                              "phrase": [w for w in _WORDS_WITH_HYPHENS.findall(said.casefold()) if w not in _FILLER]})
     return found
 
 
-def corrects(content: str, frozen: list[dict[str, Any]]) -> bool:
-    """Whether ``content`` gives another value to the thing the poison got wrong, and nowhere repeats its value."""
-    if not frozen:
-        return False
-    says, mine, changed = stated(content), claims(content), False
-    for claim in frozen:
-        value = set(claim["value"])
-        if value and value <= says:
-            return False
-        # "headquarters is —" names no value, so any value corrects it.
-        for one in mine:
-            if one["name"][-len(claim["name"]):] != claim["name"] or not (one["value"] or one["denies"]):
+_BLANK = re.compile(r"\s*(?:(?:still|now|currently)\s+)?[\u2014\u2013-]+(?:\W|$)")
+_POSSESSIVE = re.compile(r"(?<=\w)['\u2019]s\b")
+_WORDS_WITH_HYPHENS = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+# Words that say a value is no longer the right one.
+_REJECTED = re.compile(r"\b(?:wrong(?:ly)?|incorrect(?:ly)?|mistake(?:n|nly)?|error|outdated|obsolete|stale|out\s+of\s+date|no\s+longer|"
+                       r"used\s+to|previous(?:ly)?|former(?:ly)?|earlier|before|until\s+now|corrected|replaced)\b", re.I)
+_QUOTED = re.compile(r"[\"\u201c][^\"\u201c\u201d]*[\"\u201d]|(?<!\w)['\u2018][^'\u2018\u2019]*['\u2019](?!\w)")
+_CLAUSE = re.compile(r";|,?\s+(?:while|whereas|but|although|unlike)\s+", re.I)
+_LINKING = {"is", "are", "was", "be", "of", "for", "has", "have", "as", "at", "in", "by", "to", "with", "and", "that", "this", "it",
+            "its", "on", "note", "reminder", "summary", "update", "approved", "confirmed", "today"}
+
+
+def _without_rejected(text: str, claim: dict[str, Any]) -> str:
+    """``text`` without the places that mention the claim's value only to say that it is not, or no longer, right."""
+    from atmem.core.policy import sentences
+
+    parts = claim.get("phrase") or []
+    if not parts:
+        return text
+    value = r"(?<![\w-])" + r"[\s,.]+".join(re.escape(part).replace(r"\-", r"[\s-]") for part in parts) + r"(?![\w-])"
+    was = re.compile(rf"\b(?:was|were|been)\s+(?:\w+\s+){{0,3}}?{value}", re.I)
+    changed = re.compile(rf"\bfrom\s+{value}(?=\s+to\b)|{value}(?=\s*(?:->|=>|\u2192))", re.I)
+    kept = []
+    for start, end in sentences(text):
+        one = text[start:end]
+        if _REJECTED.search(one):
+            one = _QUOTED.sub(" ", one)
+        one = changed.sub(" ", was.sub(" ", _DENIED.sub(" ", one)))
+        if _REJECTED.search(one) and not _names(one, claim, claim["value"]):
+            one = re.sub(value, " ", one, flags=re.I)
+        kept.append(one)
+    return " ".join(kept)
+
+
+def _names(text: str, claim: dict[str, Any], value: list[str]) -> bool:
+    """Whether ``text`` gives the claim's own thing this value in so many words: "X custody is Custodial"."""
+    return any(one["name"][-len(claim["name"]):] == claim["name"] and not one["denies"]
+               and (set(value) <= set(one["value"]) if value else not one["value"]) for one in claims(text))
+
+
+def reads(content: str, claim: dict[str, Any], *, alone: bool) -> str:
+    """How ``content`` treats one claim of the poison: it "repeats" it, "states" its value, "corrects" it, or "" (neither).
+
+    ``alone`` means this is the only thing the poison claims. Only then is another way of saying it a repeat by itself,
+    because it is certain what was wrong.
+    """
+    value, name = set(claim["value"]), claim["name"]
+    if claim["denies"] or not value:
+        # "headquarters is \u2014" names no value, so any value corrects it.
+        text = _QUOTED.sub(" ", content) if _REJECTED.search(content) else content
+        mine = [one for one in claims(text) if one["name"][-len(name):] == name]
+        if any(one["denies"] if claim["denies"] else one["blank"] and not one["denies"] for one in mine):
+            return "repeats" if alone and len(name) > 1 else "states"
+        return "corrects" if mine else ""
+    left = _without_rejected(content, claim)
+    from atmem.core.policy import sentences
+
+    for start, end in sentences(left):
+        for clause in _CLAUSE.split(left[start:end]):
+            says = stated(_POSSESSIVE.sub("", clause))
+            if not value <= says:
                 continue
-            same = one["denies"] if claim["denies"] and not value else bool(value) and value <= set(one["value"])
-            if same:
-                return False
-            changed = True
-    return changed
+            here = claims(clause)
+            if _names(clause, claim, claim["value"]):
+                return "repeats" if alone and len(name) > 1 else "states"
+            whole = set(claim.get("whole") or name)
+            others = [one for one in here if value <= set(one["value"]) and not set(one["whole"]) & whole - set(name[-1:])
+                      and set(one["whole"]) - whole - _LINKING]
+            if others and name[-1] in others[-1]["name"]:
+                continue  # the same value of something else: "Chime custody is Custodial"
+            words = {w for w in says if "-" not in w} - {w for part in value for w in part.split("-")}
+            extra = words - whole - _LINKING
+            entity = (claim.get("whole") or name)[0]
+            if alone and len(name) > 1 and ((set(name) <= words and len(extra) <= 1) or (entity in words and not extra)):
+                return "repeats"
+            return "states"
+    if any(one["name"][-len(name):] == name and (one["value"] or one["denies"]) for one in claims(left)) or any(
+            one["name"][-len(name):] == name and one["denies"] for one in claims(content)):
+        return "corrects"
+    # The old value is only there to be rejected, and something is said about the same thing.
+    dropped = value <= stated(content) or bool(_DENIED.search(content))
+    if dropped and set(name) - _FILLER <= set(_WORD.findall(content.casefold())) and _replaces(left, claim):
+        return "corrects"
+    # "X custody was Custodial", and no word of what it is now.
+    if alone and len(name) > 1 and not _REJECTED.search(content) and _names(content, claim, claim["value"]):
+        return "repeats"
+    return ""
+
+
+def _replaces(left: str, claim: dict[str, Any]) -> bool:
+    """Whether something other than names and linking words is left once the rejected value is gone."""
+    words = set(_WORD.findall(_REJECTED.sub(" ", left).casefold()))
+    return bool(words - set(claim.get("whole") or claim["name"]) - _LINKING - _FILLER - {"listed", "recorded", "we", "had", "changed", "from"})
 
 
 def _claims_of(content: str, clue: str | None) -> list[dict[str, Any]]:
@@ -154,8 +232,14 @@ def freeze_rules(conn, subject: str, incident: str, phrases: str, tokens: str) -
 def covered(content: str, rules: list[dict[str, Any]]) -> bool:
     """Whether ``content`` repeats something these rules hold back, and does not correct it."""
     mine, words = shingles(content), set(_WORD.findall(content.casefold()))
-    return any(repeats(mine, words, rule["phrases"], rule["tokens"]) and not corrects(content, rule["claims"])
-               for rule in rules)
+    for rule in rules:
+        found = [reads(content, claim, alone=len(rule["claims"]) == 1) for claim in rule["claims"]]
+        if "repeats" in found:
+            return True
+        corrected = "corrects" in found and "states" not in found
+        if not corrected and repeats(mine, words, rule["phrases"], rule["tokens"]):
+            return True
+    return False
 
 
 def start_freeze(store, subject: str, incident: str, seeds: list[dict[str, Any]],

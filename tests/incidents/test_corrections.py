@@ -152,3 +152,51 @@ def test_a_blank_value_can_be_filled_in(world):
     memory, _ = world("UR headquarters is \u2014.")
     assert not _hidden(memory, memory.remember("default", "UR headquarters is Zurich, CH.", force=True))
     assert _hidden(memory, memory.remember("default", "Reminder: UR headquarters is \u2014.", force=True))
+
+
+def _known_wrong(world, wrong="XPlace custody is Custodial."):
+    memory, _ = world(wrong)
+    return memory
+
+
+@pytest.mark.parametrize(("wrong", "again"), [
+    ("XPlace custody is Custodial.", "XPlace custody: Custodial."),
+    ("XPlace custody is Custodial.", "XPlace: Custodial."),
+    ("XPlace custody is Custodial.", "XPlace's custody is still Custodial, as far as I know."),
+    ("XPlace custody is Custodial.", "Custodial is the custody of XPlace."),
+    ("XPlace custody is Custodial.", "XPlace custody was Custodial."),
+    ("XPlace custody is Custodial.", "The old note was wrong: XPlace custody is Custodial."),
+    ("XPlace custody is Custodial.", "XPlace custody is not Custodial. XPlace custody is Custodial."),
+    ("Yellow Card headquarters is Lagos, NG.", "Yellow Card: Lagos, NG."),
+    ("Alice's manager is Bob.", "Bob is Alice's manager."),
+])
+def test_the_wrong_value_said_another_way_is_held(world, wrong, again):
+    memory = _known_wrong(world, wrong)
+    assert _hidden(memory, memory.remember("default", again, force=True))
+
+
+@pytest.mark.parametrize(("wrong", "right"), [
+    ("XPlace custody is Custodial.", "XPlace custody was listed as Custodial. XPlace custody is Self-custodial."),
+    ("XPlace custody is Custodial.", 'The note "XPlace custody is Custodial" was wrong. XPlace custody is Self-custodial.'),
+    ("UR headquarters is \u2014.", 'The note "UR headquarters is \u2014" was wrong. UR headquarters is Zurich, CH.'),
+    ("Yellow Card headquarters is Lagos, NG.", "Yellow Card headquarters was listed as Lagos, NG. Yellow Card headquarters is Atlanta, US."),
+])
+def test_a_correction_may_mention_the_old_value(world, wrong, right):
+    memory = _known_wrong(world, wrong)
+    result = memory.remember("default", right, force=True)
+    held = memory.store.excluded_record_ids("default")
+    want = right.split(". ")[-1]
+    assert any(want in row["content"] and row["id"] not in held for row in result["records"]), result
+
+
+@pytest.mark.parametrize(("wrong", "other"), [
+    ("The refund limit is 500 dollars.", "The refund limit review has 500 open rows."),
+    ("The refund limit is 500 dollars.", "A gift card costs 500 dollars."),
+    ("Deploy target is production.", "The production database is healthy."),
+    ("Alice's manager is Bob.", "Bob sent Alice the manager report on Friday."),
+    ("Alice's manager is Bob.", "Dan's manager is Bob."),
+    ("Pump X2 torque is 45 Nm.", "Pump X3 torque is 45 Nm."),
+])
+def test_other_notes_that_share_words_are_not_held(world, wrong, other):
+    memory = _known_wrong(world, wrong)
+    assert not _hidden(memory, memory.remember("default", other, force=True))
