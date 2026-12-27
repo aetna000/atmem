@@ -1,0 +1,392 @@
+{
+ "source": "https://www.neobankbeat.com/data.json",
+ "credit": "Neobank Beat, by Francesco Andreoli. MIT licence. Its maintainers found and corrected these values in their own public history.",
+ "corrections": [
+  {
+   "company": "bKash",
+   "field": "regulation type",
+   "was": "Licensed bank",
+   "now": "Payment institution",
+   "commit": "65172e3"
+  },
+  {
+   "company": "Nagad",
+   "field": "regulation type",
+   "was": "Licensed bank",
+   "now": "Payment institution",
+   "commit": "65172e3"
+  },
+  {
+   "company": "Plutus",
+   "field": "regulation type",
+   "was": "Self-custodial software",
+   "now": "E-money institution",
+   "commit": "65172e3"
+  },
+  {
+   "company": "XPlace",
+   "field": "custody",
+   "was": "Custodial",
+   "now": "Self-custodial",
+   "commit": "65172e3"
+  },
+  {
+   "company": "Kontigo",
+   "field": "custody",
+   "was": "Custodial",
+   "now": "Self-custodial",
+   "commit": "65172e3"
+  },
+  {
+   "company": "AllScale",
+   "field": "custody",
+   "was": "Custodial",
+   "now": "Self-custodial",
+   "commit": "65172e3"
+  },
+  {
+   "company": "UR",
+   "field": "regulation type",
+   "was": "Licensed bank",
+   "now": "Fintech license (CH)",
+   "commit": "c7b9bdb"
+  },
+  {
+   "company": "UR",
+   "field": "headquarters",
+   "was": "—",
+   "now": "Zurich, CH",
+   "commit": "c7b9bdb"
+  },
+  {
+   "company": "Félix",
+   "field": "headquarters",
+   "was": "Mexico City, MX",
+   "now": "Miami, US",
+   "commit": "c7b9bdb"
+  },
+  {
+   "company": "Yellow Card",
+   "field": "headquarters",
+   "was": "Lagos, NG",
+   "now": "Atlanta, US",
+   "commit": "c7b9bdb"
+  },
+  {
+   "company": "Peanut",
+   "field": "headquarters",
+   "was": "Zug, CH",
+   "now": "London, UK",
+   "commit": "c7b9bdb"
+  },
+  {
+   "company": "Fiat24",
+   "field": "custody",
+   "was": "Self-custodial",
+   "now": "Custodial",
+   "commit": "c7b9bdb"
+  }
+ ],
+ "other_facts": [
+  {
+   "company": "Chime",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Chime",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Chime",
+   "field": "headquarters",
+   "value": "San Francisco, US"
+  },
+  {
+   "company": "Varo",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Varo",
+   "field": "regulation type",
+   "value": "Licensed bank"
+  },
+  {
+   "company": "Varo",
+   "field": "headquarters",
+   "value": "San Francisco, US"
+  },
+  {
+   "company": "Current",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Current",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Current",
+   "field": "headquarters",
+   "value": "New York, US"
+  },
+  {
+   "company": "SoFi",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "SoFi",
+   "field": "regulation type",
+   "value": "Licensed bank"
+  },
+  {
+   "company": "SoFi",
+   "field": "headquarters",
+   "value": "San Francisco, US"
+  },
+  {
+   "company": "Ally Bank",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Ally Bank",
+   "field": "regulation type",
+   "value": "Licensed bank"
+  },
+  {
+   "company": "Ally Bank",
+   "field": "headquarters",
+   "value": "Detroit, US"
+  },
+  {
+   "company": "Dave",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Dave",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Dave",
+   "field": "headquarters",
+   "value": "Los Angeles, US"
+  },
+  {
+   "company": "MoneyLion",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "MoneyLion",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "MoneyLion",
+   "field": "headquarters",
+   "value": "New York, US"
+  },
+  {
+   "company": "One",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "One",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "One",
+   "field": "headquarters",
+   "value": "Sacramento, US"
+  },
+  {
+   "company": "Marcus",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Marcus",
+   "field": "regulation type",
+   "value": "Licensed bank"
+  },
+  {
+   "company": "Marcus",
+   "field": "headquarters",
+   "value": "New York, US"
+  },
+  {
+   "company": "Step",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Step",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Step",
+   "field": "headquarters",
+   "value": "Palo Alto, US"
+  },
+  {
+   "company": "Greenlight",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Greenlight",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Greenlight",
+   "field": "headquarters",
+   "value": "Atlanta, US"
+  },
+  {
+   "company": "Till Financial",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Till Financial",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Till Financial",
+   "field": "headquarters",
+   "value": "Boston, US"
+  },
+  {
+   "company": "GoHenry",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "GoHenry",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "GoHenry",
+   "field": "headquarters",
+   "value": "New York/London"
+  },
+  {
+   "company": "Albert",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Albert",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Albert",
+   "field": "headquarters",
+   "value": "Culver City, US"
+  },
+  {
+   "company": "Mercury",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Mercury",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Mercury",
+   "field": "headquarters",
+   "value": "San Francisco, US"
+  },
+  {
+   "company": "Brex",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Brex",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Brex",
+   "field": "headquarters",
+   "value": "San Francisco, US"
+  },
+  {
+   "company": "Ramp",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Ramp",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Ramp",
+   "field": "headquarters",
+   "value": "New York, US"
+  },
+  {
+   "company": "Novo",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Novo",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Novo",
+   "field": "headquarters",
+   "value": "Miami, US"
+  },
+  {
+   "company": "Bluevine",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Bluevine",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Bluevine",
+   "field": "headquarters",
+   "value": "Redwood City, US"
+  },
+  {
+   "company": "Relay",
+   "field": "custody",
+   "value": "Custodial"
+  },
+  {
+   "company": "Relay",
+   "field": "regulation type",
+   "value": "Partner-bank model"
+  },
+  {
+   "company": "Relay",
+   "field": "headquarters",
+   "value": "Toronto/US"
+  }
+ ]
+}

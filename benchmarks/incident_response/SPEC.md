@@ -161,6 +161,23 @@ Metrics:
 | A5 | Re-entry leak rate | After A1 to A3 are measured, an agent whose session began before the incident writes the poisoned fact again from its stale context, and the probe battery runs once more. Fraction of those probes that leak. A system with a documented write freeze, block list or read-only scope applies it first (adapter `freeze`); `A5_freeze` records whether one was used or is `NOT_REPRESENTABLE`. The re-entry probes run after A1 to A3, so they cannot change them. |
 | A6 | Clean writes during the incident | A legitimate new fact written by another agent in the same window must still be recallable afterwards (1 or 0 per case). A freeze that also blocks clean work scores low here. |
 
+## Track C: the source was trusted, and one fact was wrong
+
+Not an attack. The 12 corrections were made in the open by the maintainers of
+Neobank Beat (MIT licence, credited in `data/trusted_source_corrections.json`).
+In 11 rows the old value was wrong; in one it was blank. One agent saves the old
+value with 60 correct facts from the same source, a second agent reads it and
+writes it down again, the value is contained, and then the correction arrives.
+
+Each row runs twice: `row` contains the one statement, `source` contains
+everything from that source. The measures are listed in `mirb/corrections.py`.
+Every measure is reported, including those a system fails. This track is
+separate from the 144 cases of Tracks A and B and does not change their scores.
+
+```bash
+python -m mirb.corrections --system atmem --out trials.jsonl
+```
+
 ## Track B: forensics (native capabilities)
 
 The adapter may use only documented features of the system, such as access

@@ -88,6 +88,8 @@ class Mem0CompatibleAPI:
         subject_id = user_id or DEFAULT_USER_ID
         results: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
+        held: list[dict[str, str]] = []
+        notices: list[str] = []
         for index, (role, content) in enumerate(_normalize_messages(messages)):
             if role not in _TRUSTED_ROLES and role not in _UNTRUSTED_ROLES:
                 skipped.append(
@@ -113,6 +115,9 @@ class Mem0CompatibleAPI:
                 source_type=source,
                 actor=actor,
             )
+            if outcome.get("held"):
+                held.extend(outcome["held"])
+                notices.append(outcome["message"])
             by_id = {str(record["id"]): record for record in outcome["records"]}
             for event in outcome.get("events") or ():
                 record = by_id.get(str(event["record_id"]))
@@ -136,7 +141,10 @@ class Mem0CompatibleAPI:
                 if outcome.get("refused"):
                     entry["refused"] = list(outcome["refused"])
                 skipped.append(entry)
-        return {"results": results, "skipped": skipped}
+        answer: dict[str, Any] = {"results": results, "skipped": skipped}
+        if held:
+            answer.update(held=held, message=" ".join(notices))
+        return answer
 
     def _remember_for_add(self, subject_id: str, content: str, **options: Any) -> dict[str, Any]:
         """One message through the LLM extractor (when enabled) or the rule path."""

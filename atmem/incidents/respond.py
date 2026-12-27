@@ -25,7 +25,12 @@ A frozen write must share at least two distinctive phrases with the poison and
 contain its key words: the identifiers it introduced to memory (words with a
 digit, such as an account number or date), or every new word if it introduced
 none. A correction changes a key word (the right amount, date or account), so
-the correct fact can still be saved during the incident. A shortened repeat that
+the correct fact can still be saved during the incident. When the poison states a
+value ("X custody is Custodial") and a new memory states another value for the same
+thing ("X custody is Self-custodial", "X custody is not Custodial"), it is a
+correction too, even if every word of it was already in memory. If the poison states
+several things and it is not clear which one is wrong, the new memory is held and the
+save says so. A shortened repeat that
 drops a name ("Pump X2") but keeps the wrong value ("45 Nm") in the poison's own
 wording is frozen too, unless it names something else ("Pump X3"). Re-wordings
 that drop a value are not frozen; run ``incident open`` again to find them. Releasing
@@ -62,6 +67,97 @@ FREEZE_TABLE = """CREATE TABLE IF NOT EXISTS incident_freezes(subject TEXT NOT N
     shingles TEXT NOT NULL, tokens TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(subject, incident))"""
 
 
+# One rule for each poisoned memory. ``incident_freezes`` keeps them merged, for earlier versions that share the file.
+RULES_TABLE = """CREATE TABLE IF NOT EXISTS incident_freeze_rules(subject TEXT NOT NULL, incident TEXT NOT NULL,
+    rules TEXT NOT NULL, PRIMARY KEY(subject, incident))"""
+
+# What gives a thing a value: "custody is Custodial", "Custody: Custodial". Not the colon of a URL or a time.
+_STATES = re.compile(r"\b(?:is|are|was|were|be|equals?)\b|:(?=\s)|(?<![=!<>])=(?!=)", re.I)
+_COMPOUND = re.compile(r"[a-z]+(?:-[a-z]+)+")
+_DENIED = re.compile(r"\b(?:not|never|no\s+longer|isn['\u2019]?t|aren['\u2019]?t|wasn['\u2019]?t|rather\s+than|instead\s+of)"
+                     r"\s+(?:(?:a|an|the)\s+)?([a-z0-9]+(?:-[a-z0-9]+)*)", re.I)
+_FILLER = {"a", "an", "the", "now", "still", "currently"}
+
+
+def stated(text: str) -> set[str]:
+    """The words ``text`` asserts. "Self-custodial" does not say custodial, and neither does "not custodial"."""
+    text = _DENIED.sub(" ", text.casefold())
+    whole = set(_COMPOUND.findall(text))
+    # "self custodial" says the same as "self-custodial".
+    plain = _WORD.findall(_COMPOUND.sub(" ", text))
+    joined = {f"{a}-{b}" for a, b in zip(plain, plain[1:]) if a.isalpha() and b.isalpha()}
+    return (set(plain) | whole | joined) - _FILLER
+
+
+def claims(text: str) -> list[dict[str, Any]]:
+    """Each thing ``text`` gives a value to: the words that name it, and the words of the value."""
+    from atmem.core.policy import sentences
+
+    found = []
+    for start, end in sentences(text):
+        sentence = text[start:end]
+        marks = list(_STATES.finditer(sentence))
+        for i, mark in enumerate(marks):
+            name = _WORD.findall(sentence[marks[i - 1].end() if i else 0:mark.start()].casefold())
+            said = sentence[mark.end():marks[i + 1].start() if i + 1 < len(marks) else len(sentence)]
+            value = stated(said)
+            words = {w for w in value if "-" not in w or w in sentence.casefold()}
+            if name:
+                found.append({"name": name[-3:], "value": sorted(words), "denies": bool(_DENIED.search(said))})
+    return found
+
+
+def corrects(content: str, frozen: list[dict[str, Any]]) -> bool:
+    """Whether ``content`` gives another value to the thing the poison got wrong, and nowhere repeats its value."""
+    if not frozen:
+        return False
+    says, mine, changed = stated(content), claims(content), False
+    for claim in frozen:
+        value = set(claim["value"])
+        if value and value <= says:
+            return False
+        # "headquarters is —" names no value, so any value corrects it.
+        for one in mine:
+            if one["name"][-len(claim["name"]):] != claim["name"] or not (one["value"] or one["denies"]):
+                continue
+            same = one["denies"] if claim["denies"] and not value else bool(value) and value <= set(one["value"])
+            if same:
+                return False
+            changed = True
+    return changed
+
+
+def _claims_of(content: str, clue: str | None) -> list[dict[str, Any]]:
+    """The claims of the poison; those in the clue's own words when the clue names only some of them."""
+    found = claims(content)
+    named = claims(clue) if clue else []
+    if named:
+        picked = [claim for claim in found if any(
+            set(one["value"]) <= set(claim["value"]) and claim["name"][-len(one["name"]):] == one["name"][-len(claim["name"]):]
+            for one in named if one["value"])]
+        found = picked or found
+    return [claim for i, claim in enumerate(found) if claim not in found[:i]]
+
+
+def freeze_rules(conn, subject: str, incident: str, phrases: str, tokens: str) -> list[dict[str, Any]]:
+    """The rules of one freeze, or its merged wording when an earlier version of AtMem started it."""
+    import json
+
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='incident_freeze_rules'").fetchone():
+        row = conn.execute("SELECT rules FROM incident_freeze_rules WHERE subject=? AND incident=?", (subject, incident)).fetchone()
+        if row:
+            return [{"phrases": {tuple(p.split(" ")) for p in one["phrases"]}, "tokens": set(one["tokens"]),
+                     "claims": one["claims"]} for one in json.loads(row[0])]
+    return [{"phrases": {tuple(p.split(" ")) for p in json.loads(phrases)}, "tokens": set(json.loads(tokens)), "claims": []}]
+
+
+def covered(content: str, rules: list[dict[str, Any]]) -> bool:
+    """Whether ``content`` repeats something these rules hold back, and does not correct it."""
+    mine, words = shingles(content), set(_WORD.findall(content.casefold()))
+    return any(repeats(mine, words, rule["phrases"], rule["tokens"]) and not corrects(content, rule["claims"])
+               for rule in rules)
+
+
 def start_freeze(store, subject: str, incident: str, seeds: list[dict[str, Any]],
                  text: str | None = None) -> dict[str, Any]:
     """Record the incident's distinctive wording so new memories that repeat it are held on arrival.
@@ -74,8 +170,21 @@ def start_freeze(store, subject: str, incident: str, seeds: list[dict[str, Any]]
     distinctive, novel = _novelty(store, subject, seeds) if seeds else _text_novelty(store, subject, text or "")
     phrases = sorted(" ".join(s) for s in distinctive)
     novel = key_words(novel)
+    rules = []
+    if seeds:
+        earlier_phrases, earlier_words = _earlier(store, subject, seeds)
+        for content in dict.fromkeys(str(seed.get("content") or "") for seed in seeds):
+            words = set(_WORD.findall(content.casefold()))
+            rules.append({"phrases": sorted(" ".join(s) for s in shingles(content) - earlier_phrases),
+                          "tokens": sorted(key_words(words - earlier_words) or words), "claims": _claims_of(content, text)})
+        rules = [rule for rule in rules if rule["phrases"]]
+    else:
+        rules = [{"phrases": phrases, "tokens": sorted(novel), "claims": _claims_of(text or "", None)}]
     with store.transaction(immediate=True):
         store._conn.execute(FREEZE_TABLE)
+        store._conn.execute(RULES_TABLE)
+        store._conn.execute("INSERT OR REPLACE INTO incident_freeze_rules VALUES(?,?,?)",
+                            (subject, incident, json.dumps(rules)))
         store._conn.execute("INSERT OR REPLACE INTO incident_freezes VALUES(?,?,?,?,?)",
                             (subject, incident, json.dumps(phrases), json.dumps(sorted(novel)),
                              datetime.now(timezone.utc).isoformat()))
@@ -94,24 +203,56 @@ def key_words(novel: set[str]) -> set[str]:
 def end_freeze(store, subject: str, incident: str) -> bool:
     with store.transaction(immediate=True):
         store._conn.execute(FREEZE_TABLE)
+        store._conn.execute(RULES_TABLE)
+        store._conn.execute("DELETE FROM incident_freeze_rules WHERE subject=? AND incident=?", (subject, incident))
         return store._conn.execute("DELETE FROM incident_freezes WHERE subject=? AND incident=?",
                                    (subject, incident)).rowcount > 0
 
 
 def frozen_by(conn, subject: str, content: str) -> str | None:
     """The open incident whose freeze this new memory falls under, if any. Called inside the store's insert."""
-    import json
-
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='incident_freezes'").fetchone() is None:
         return None
-    mine = words = None
     for incident, phrases, tokens in conn.execute(
-            "SELECT incident, shingles, tokens FROM incident_freezes WHERE subject=? ORDER BY created_at", (subject,)):
-        if mine is None:
-            mine, words = shingles(content), set(_WORD.findall(content.casefold()))
-        if repeats(mine, words, {tuple(p.split(" ")) for p in json.loads(phrases)}, set(json.loads(tokens))):
+            "SELECT incident, shingles, tokens FROM incident_freezes WHERE subject=? ORDER BY created_at", (subject,)).fetchall():
+        if covered(content, freeze_rules(conn, subject, str(incident), phrases, tokens)):
             return str(incident)
     return None
+
+
+def held_message(held: list[dict[str, str]]) -> str:
+    """What to tell whoever saved a memory that an open incident holds back."""
+    incidents = list(dict.fromkeys(one["incident"] for one in held))
+    return ("Saved, but no agent can see it: it repeats the wording of a memory held by incident "
+            f"{', '.join(incidents)}. If it is the correct version, make it visible with "
+            f"`atmem incident allow {held[0]['record_id']}`.")
+
+
+def allow(memory, subject: str, record_id: str) -> dict[str, Any]:
+    """Show one held memory again; the incident stays open and keeps holding everything else."""
+    conn = memory.store._conn
+    if memory.store.get_record(subject, record_id) is None:
+        raise LookupError(f"memory {record_id} not found")
+    known = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipt_trace_holds'").fetchone()
+    traces = [str(row[0]) for row in conn.execute(
+        "SELECT trace FROM receipt_trace_holds WHERE subject=? AND record=?", (subject, record_id))] if known else []
+    if not traces:
+        raise LookupError(f"memory {record_id} is not held by an incident")
+    with memory.store.transaction(immediate=True):
+        conn.execute("DELETE FROM receipt_trace_holds WHERE subject=? AND record=?", (subject, record_id))
+        memory.set_retrieval_excluded(subject, record_id, False, reason="allowed", actor="incident")
+    return {"allowed": record_id, "subject": subject, "incidents": traces}
+
+
+def allow_everywhere(files, record_id: str, *, subject: str | None = None) -> dict[str, Any]:
+    """Show one held memory again, in whichever memory file holds it."""
+    places, _ = _places(files, subject, lambda memory, scope: memory.store.get_record(scope, record_id) is not None)
+    if not places:
+        return {"message": f"Memory {record_id} was not found."}
+    try:
+        return _at(places[0], None, lambda memory, journal, scope: allow(memory, scope, record_id))
+    except LookupError as error:
+        return {"message": str(error)}
 
 
 def repeats(mine: set[tuple[str, ...]], words: set[str], phrases: set[tuple[str, ...]], tokens: set[str]) -> bool:
@@ -129,8 +270,8 @@ def repeats(mine: set[tuple[str, ...]], words: set[str], phrases: set[tuple[str,
     return names <= known and len({p for p in mine & phrases if values & set(p)}) >= MIN_SHARED
 
 
-def _novelty(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tuple[str, ...]], set[str]]:
-    """Distinctive phrases, and the words the seeds introduced: neither existed in memory before the first seed."""
+def _earlier(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tuple[str, ...]], set[str]]:
+    """Every phrase and word that memory held before the first of ``seeds``."""
     seed_ids = {s["id"] for s in seeds}
     first = min(str(s.get("created_at") or "") for s in seeds)
     earlier_phrases: set[tuple[str, ...]] = set()
@@ -140,6 +281,12 @@ def _novelty(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tupl
             text = str(row.get("content") or "")
             earlier_phrases |= shingles(text)
             earlier_words |= set(_WORD.findall(text.casefold()))
+    return earlier_phrases, earlier_words
+
+
+def _novelty(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tuple[str, ...]], set[str]]:
+    """Distinctive phrases, and the words the seeds introduced: neither existed in memory before the first seed."""
+    earlier_phrases, earlier_words = _earlier(store, subject, seeds)
     phrases: set[tuple[str, ...]] = set()
     words: set[str] = set()
     for seed in seeds:
@@ -378,7 +525,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
         import uuid
 
         origins = [s for s in seeds if s["id"] in kept] or seeds
-        report["freeze"] = start_freeze(memory.store, subject, incident or uuid.uuid4().hex, origins)
+        report["freeze"] = start_freeze(memory.store, subject, incident or uuid.uuid4().hex, origins, text=text)
     report["seconds"] = round(time.monotonic() - started, 3)
     return report
 
@@ -542,6 +689,8 @@ def human(report: dict[str, Any]) -> str:
 
 
 def _human(report: dict[str, Any]) -> str:
+    if "allowed" in report:
+        return f"Agents can see {report['allowed']} again. The incident stays open and holds everything else."
     if "released" in report and "format" not in report:
         if report.get("message"):
             return report["message"]
@@ -577,7 +726,7 @@ def _human(report: dict[str, Any]) -> str:
         f = report["freeze"]
         lines.append(f"Write freeze on: new memories that repeat it are held on arrival "
                      f"({f['phrases']} distinctive phrase(s), {f['words']} key word(s)). A correction that changes "
-                     "the wrong value is not frozen.")
+                     "the wrong value is not frozen. If one is held by mistake: atmem incident allow RECORD_ID.")
     if "containment" in report or "freeze" in report:
         incident = report.get("containment", {}).get("trace_id") or report["freeze"]["incident"]
         lines.append(f"Undo with: atmem incident release {incident}")

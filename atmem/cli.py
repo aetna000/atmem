@@ -452,6 +452,8 @@ def _run_incident(args) -> int:
         history = respond.open_history()
         if args.incident_command == "release":
             report = respond.release_everywhere(files, args.incident_id, subject=args.subject, history=history)
+        elif args.incident_command == "allow":
+            report = respond.allow_everywhere(files, args.record_id, subject=args.subject)
         else:
             _, binding = cloud.connection()
             report = respond.open_everywhere(
@@ -467,7 +469,7 @@ def _run_incident(args) -> int:
     print(json.dumps(report, ensure_ascii=False, default=str) if args.json else respond.human(report))
     if report.get("unread"):
         return 1
-    if args.incident_command == "release":
+    if args.incident_command in {"release", "allow"}:
         return 3 if report.get("message") else 0
     return 0 if report["seeds"] or report.get("historyTurns") or report.get("freeze") else 3
 
@@ -573,6 +575,7 @@ def _main() -> None:
 Stop a poisoned memory:
   atmem incident open --record RECORD_ID --contain
       Find every agent shown it and every note that repeats it; hold them and freeze rewrites.
+  atmem incident allow RECORD_ID
   atmem incident release INCIDENT_ID
       Undo the holds and lift the freeze.
 
@@ -2227,7 +2230,9 @@ or input errors.""",
     freeze_opts.add_argument("--no-freeze", action="store_true", help="With --contain, do not freeze new writes")
     incident_release = incident_sub.add_parser("release", help="Undo an incident's holds and lift its write freeze")
     incident_release.add_argument("incident_id")
-    for sub in (incident_open, incident_release):
+    incident_allow = incident_sub.add_parser("allow", help="Show one held memory again and keep the incident open")
+    incident_allow.add_argument("record_id")
+    for sub in (incident_open, incident_release, incident_allow):
         sub.add_argument("--subject", help="Memory scope (default: every scope)")
         sub.add_argument("--db", default=None, help="Memory database (default: ATMEM_DB, or every memory file on this computer)")
         sub.add_argument("--json", action="store_true")
