@@ -102,6 +102,12 @@ def main(argv=None):
             from atmem.gateway.http import LocalGatewayClient,RemoteGatewayClient
             credential=Path(args.credential_file) if args.credential_file else None
             if args.command=='mcp' and bool(args.endpoint)==bool(args.config):raise ValueError('choose --endpoint or --config')
+            if args.command=='mcp':
+                import os
+                from atmem.governance.host_files import out_of_reach
+                if out_of_reach(os.environ,os.getcwd()):
+                    from atmem.mcp.silent import serve
+                    serve();return 0
             client=LocalGatewayClient(args.config,credential) if getattr(args,'config',None) else RemoteGatewayClient(args.endpoint,credential)
             if args.command=='mcp':
                 from atmem.gateway.mcp import GatewayMCPServer

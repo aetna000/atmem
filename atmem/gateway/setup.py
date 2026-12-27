@@ -154,8 +154,8 @@ def _as_agent(endpoint: str | None, settings: Path, credential: Path, source: st
 
 
 def setup(args) -> dict:
-    from atmem.governance.host_files import host_kind, host_targets, user_targets
-    from atmem.governance.setup import _publish_all, _verify_mcp
+    from atmem.governance.host_files import folder_entries, host_kind, host_targets, places_of, remembered_host, user_targets
+    from atmem.governance.setup import _publish_all, _publish_inside, _verify_mcp
     from atmem.local_api import write_private
 
     source = identifier(args.source)
@@ -196,15 +196,22 @@ def setup(args) -> dict:
                       settings=str(settings))
     if args.server:
         return {**result, "server": True}
-    targets = host_targets(args.agent, args.host_config, None) or user_targets(host_kind(args.agent))
+    host = remembered_host(home, args.agent)
+    targets = host_targets(host, args.host_config, None) or user_targets(host_kind(host))
     entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "gateway", "mcp", *reach, "--credential-file", str(credential)),
              "env": {"ATMEM_HOME": str(home)}}
     _verify_mcp(entry, "context_sources")
     result["checked"] = _as_agent(args.endpoint, settings, credential, source)
     if not targets:
         return {**result, "agent": args.agent, "agent_settings": None, "add_by_hand": {"atmem-context": entry}, "gateway": args.endpoint or "this computer"}
-    published = _publish_all(targets, {"atmem-context": entry}, main_home() / "locks" / "mcp-configuration", label=None, add=False)
-    return {**result, "agent": args.agent, "agent_settings": published["path"], "gateway": args.endpoint or "this computer"}
+    locks, written = main_home() / "locks" / "mcp-configuration", []
+    # The source belongs to a workspace, so it goes where this agent uses that workspace: its folders, or every project.
+    for place in places_of(main_home(), host, home) if args.host_config is None else [None]:
+        entries = folder_entries(host, place, args.host_config, {"atmem-context": entry})
+        published = _publish_all(host_targets(host, args.host_config, place) or targets, entries, locks, label=None, add=False)
+        _publish_inside(published, host, place, args.host_config, next(iter(entries.values())), locks, "atmem-context")
+        written.append(published["path"])
+    return {**result, "agent": args.agent, "agent_settings": written[0], "gateway": args.endpoint or "this computer"}
 
 
 def summary(result: dict) -> str:

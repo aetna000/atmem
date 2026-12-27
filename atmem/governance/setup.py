@@ -18,7 +18,7 @@ from atmem.locking import ProcessFileLock
 from atmem.private_paths import private_path, protect_private_path
 from .client import GovernanceClient, load_connection, save_connection
 from .connect import connect
-from .host_files import host_targets, project_folder, merge_servers, merge_toml
+from .host_files import FOLDER, host_targets, project_folder, merge_servers, merge_toml, remember_host, remember_folder, folder_entries
 from .workspace import workspace_operation
 
 @contextmanager
@@ -104,11 +104,11 @@ def _publish_all(targets: list, entries: dict, lock_root: Path, *, label: str | 
                              container=container,label=label,add=add) for path,container in targets]
     return {**results[0],'also':[item['path'] for item in results[1:]],'changed':any(item['changed'] for item in results)}
 
-def _publish_inside(published: dict, agent: str, project: str | None, host_config: str | None, entry: dict, lock_root: Path) -> dict:
+def _publish_inside(published: dict, agent: str, project: str | None, host_config: str | None, entry: dict, lock_root: Path, server: str='atmem') -> dict:
     """Make a one-folder setup work in the folders inside it too. A problem here never undoes the setup."""
     from atmem.governance.host_files import ONLY_INSIDE,inside_target,project_folder,reaches_inside
     if project is None or host_config is not None:return published
-    folder=project_folder(project);second=inside_target(agent,folder)
+    folder=project_folder(project);second=inside_target(agent,folder,server)
     if second is None:return {**published,'inside':reaches_inside(agent,folder)}
     name,path,container=second
     try:
@@ -122,7 +122,7 @@ def _verify_mcp(entry: dict, tool: str) -> dict:
               {'jsonrpc':'2.0','method':'notifications/initialized'},
               {'jsonrpc':'2.0','id':2,'method':'tools/list'}]
     if tool=='memory_capabilities':requests.append({'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':tool,'arguments':{}}})
-    child=subprocess.run([entry['command'],*entry['args']],input=('\n'.join(json.dumps(r) for r in requests)+'\n').encode(),capture_output=True,timeout=45,env={**os.environ,**entry.get('env',{})})
+    child=subprocess.run([entry['command'],*entry['args']],input=('\n'.join(json.dumps(r) for r in requests)+'\n').encode(),capture_output=True,timeout=45,env={**os.environ,**entry.get('env',{}),FOLDER:str(Path.cwd().resolve())}) # Checked here even if this folder has another workspace.
     if child.returncode:raise RuntimeError('MCP verification failed; credentials and request bodies were not logged')
     try:replies=[json.loads(line) for line in child.stdout.decode('utf-8').splitlines()]
     except (ValueError,UnicodeError):raise RuntimeError('MCP server produced invalid protocol output') from None
@@ -150,13 +150,14 @@ def _encrypt(db: str) -> dict:
 
 def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_base: str='https://atmem.ai/api/governance',
           agent: str='coding-agent',scope: str='project:shared',workspace_id: str | None=None,
-          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,project: str | None=None,add_workspace: bool=False,lookup: bool=True,_progress: dict | None=None,progress_callback=None) -> dict:
+          new_workspace: str | None=None,database: str | None=None,host_config: str | None=None,project: str | None=None,add_workspace: bool=False,lookup: bool=True,name: str | None=None,_progress: dict | None=None,progress_callback=None) -> dict:
     _progress={} if _progress is None else _progress
     def stage(phase,**fields):
         _progress.update(phase=phase,**fields)
         if progress_callback:progress_callback(phase)
     stage('authenticate',agent=agent,scope=scope)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',agent):raise ValueError('choose a valid agent identity')
+    if name is not None and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',name):raise ValueError('choose a valid --name: letters, digits, dots, hyphens and underscores, without spaces')
     targets=host_targets(agent,host_config,project)
     host_target_path,container=targets[0] if targets else (None,('mcpServers',))
     if not scope or len(scope)>128 or any(ord(c)<32 for c in scope):raise ValueError('choose a valid project scope')
@@ -186,7 +187,8 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
             created=workspace_operation('create-workspace',name=new_workspace,request_id=request_id,credential_file=str(management));selected=created['id']
     if not re.fullmatch(r'[a-f0-9]{32}',selected):raise ValueError('invalid workspace ID')
     stage('configure_policy',workspace_id=selected)
-    selected_agent=agent if manager else identity['agentId']
+    if name and not manager and name!=identity['agentId']:raise ValueError(f"this key belongs to {identity['agentId']}; use a setup key to choose another --name")
+    selected_agent=(name or agent) if manager else identity['agentId']
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}',selected_agent):raise ValueError('invalid authenticated agent identity')
     agent_component='agent-'+hashlib.sha256(selected_agent.encode()).hexdigest()[:24]
     project_home=base/'agents'/selected/agent_component
@@ -195,15 +197,19 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     if manager:
         details=client.request('/v1/workspaces/'+selected)
         label=details.get('name') if isinstance(details,dict) and isinstance(details.get('name'),str) else None
-        policy=workspace_operation('policy',workspace_id=selected,credential_file=str(management))
-        if scope in policy.get('blockedScopes',[]):raise PermissionError('selected scope is blocked; choose an allowed project scope or explicitly update its policy through CLI/API')
-        if scope not in policy.get('sharedScopes',[]) or 'atmem' not in policy.get('providerKinds',[]):
+        for attempt in range(4):
+            policy=workspace_operation('policy',workspace_id=selected,credential_file=str(management))
+            if scope in policy.get('blockedScopes',[]):raise PermissionError('selected scope is blocked; choose an allowed project scope or explicitly update its policy through CLI/API')
+            if scope in policy.get('sharedScopes',[]) and 'atmem' in policy.get('providerKinds',[]):break
             updated={k:policy[k] for k in ['allowedAgentIds','sharedScopes','blockedScopes','providerKinds','remoteContextAllowed','maxContextBytes']}
             updated['expectedRevision']=policy['revision'];updated['sharedScopes']=sorted(set([*updated['sharedScopes'],scope]));updated['providerKinds']=sorted(set([*updated['providerKinds'],'atmem']))
-            workspace_operation('policy',workspace_id=selected,credential_file=str(management),policy=updated)
+            try:workspace_operation('policy',workspace_id=selected,credential_file=str(management),policy=updated);break
+            except RuntimeError as error:
+                # Another computer connected to this workspace at the same moment: read its change and go on from there.
+                if getattr(error,'status',None)!=409 or attempt==3:raise
         registration=project_home/'config'/'governance'/('registration-'+key_id+'.json')
         stage('enroll_project_agent')
-        workspace_operation('create-key',workspace_id=selected,credential_file=str(management),agent=agent,scopes=[scope],permissions=['policy:write','keys:manage'],activate_memory=True,out=str(registration))
+        workspace_operation('create-key',workspace_id=selected,credential_file=str(management),agent=selected_agent,scopes=[scope],permissions=['policy:write','keys:manage'],activate_memory=True,out=str(registration))
         native_credential=str(registration)
     else:
         if selected!=identity['workspaceId']:raise PermissionError('this key is bound to another workspace')
@@ -221,6 +227,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     with _home(project_home):
         result=connect(scope=scope,token=None if native_credential else client.token,api_base=client.api_base,credential_file=native_credential,database=db)
     stage('verify_mcp',agent_home=str(project_home),mcp_config=str(target),workspace_credential_file=str(project_home/'config'/'governance'/'connection.json'))
+    remember_host(project_home,agent)
     entries=result['mcp_config']['mcpServers']
     if label:entries['atmem']['env']['ATMEM_WORKSPACE_NAME']=''.join(c for c in label if c.isprintable())[:100]
     if management:
@@ -231,8 +238,10 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
         stage('verify_administration_mcp')
         checks['administration']=_verify_mcp(entries['atmem-admin'],'governance_workspace')
     stage('publish_host_configuration')
+    entries=folder_entries(agent,project,host_config,entries);memory_entry=next(iter(entries.values()))
     published=_publish_all(targets or [(target,container)],entries,base/'locks'/'mcp-configuration',label=label,add=add_workspace)
-    published=_publish_inside(published,agent,project,host_config,entries['atmem'],base/'locks'/'mcp-configuration')
+    if project:remember_folder(base,agent,project,project_home,published['path'],alone=not add_workspace)
+    published=_publish_inside(published,agent,project,host_config,memory_entry,base/'locks'/'mcp-configuration')
     kept=None
     if scope=='project:shared':
         # When the workspace's memory is also on atmem.ai, a new computer starts with all of it.
@@ -245,7 +254,7 @@ def _run_setup(*,token: str | None=None,credential_file: str | None=None,api_bas
     from atmem.prompt_hook import install
     looked=install(host_target_path,base,enabled=lookup)
     stage('complete')
-    return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':agent if manager else identity['agentId'],'scope':scope,
+    return {'ready':True,'workspace_id':selected,'workspace_name':label,'project':str(project_folder(project)) if project else None,'agent_id':selected_agent,'scope':scope,
             'runtime_version':version('atmem'),'runtime_python':sys.executable,'mcp_entries':dict(zip(published['server_names'],entries.values())),
             'memory_location':'user','database':db,'encryption':encryption,'hosted':kept,'lookup':looked,'agent_home':str(project_home),'mcp_config':str(target),
             'host_configuration':published,'add_by_hand':None if targets else entries,'verification':checks,'management_credential_file':str(management) if management else None,
@@ -325,7 +334,7 @@ def summary(result: dict, *, agent: str | None = None, host_config: str | None =
         lines+=['',*by_hand_lines(by_hand,'It has no memory until you do.')]
     lines+=['',
             *([f"{host} has this memory only there"+('.' if published.get('inside') else ', not in another folder or a folder inside it.'),
-               'To have it in every folder, run the same command again without --project.',''] if result.get('project') and published.get('path') else []),
+               'To have it in every folder, run the same command again without --project or --folder.',''] if result.get('project') and published.get('path') else []),
             f"Next: {restart}, then tell it something to remember, for example",
             '  "Remember that blue is my favourite colour."',
             'In a new chat, ask "What is my favourite colour?" It should answer from memory.',

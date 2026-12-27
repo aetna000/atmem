@@ -10,13 +10,16 @@ full list of options. Use the same AtMem Home and database as the agent you want
 ## Connect a coding agent
 ```bash
 atmem setup --local --agent claude    # no account
-atmem setup --agent codex             # with an atmem.ai key
+atmem setup --agent codex             # with an atmem.ai account
+atmem setup --agent claude --name claude-2 --folder .   # a second one, for this folder
 atmem show rec_ID
 atmem edit rec_ID "new text"
 atmem forget rec_ID
 ```
 
-Other agent names: `copilot`, `cowork` and `agy`.
+Other agent names: `copilot`, `cowork` and `agy`. `--name` tells several of the same kind apart. `--project .` and
+`--folder .` use a workspace in one project or folder only. **Connect an agent** at [atmem.ai](https://atmem.ai/account/)
+shows the whole command.
 
 ## Setup and inspection
 ```bash

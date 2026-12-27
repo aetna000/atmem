@@ -167,36 +167,42 @@ def installed() -> list[dict[str, str]]:
 
 
 def connect(*, agent: str, host_config: str | None = None, project: str | None = None, workspace: str | None = None,
-            add_workspace: bool = False, lookup: bool = True) -> dict[str, Any]:
-    from atmem.governance.host_files import host_kind, host_targets, project_folder, user_targets
+            add_workspace: bool = False, lookup: bool = True, name: str | None = None) -> dict[str, Any]:
+    from atmem.governance.host_files import folder_entries, host_kind, host_targets, project_folder, remember_folder, remember_host, user_targets
     from atmem.governance.setup import _encrypt, _publish_all, _publish_inside, _verify_mcp
     from atmem.local_api import write_private
     from atmem.private_paths import protect_private_path
     from atmem.prompt_hook import install
 
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", agent):
+    called = name or agent
+    if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", one) for one in (agent, called)):
         raise ValueError("choose a valid agent name, such as claude")
     targets = user_targets(host_kind(agent)) if host_config is None and project is None else host_targets(agent, host_config, project)
     base = main_home()
     base.mkdir(parents=True, exist_ok=True)
     protect_private_path(base)
     selected, name = _workspace(workspace)
-    home = base / "agents" / selected / ("agent-" + sha256(agent.encode()).hexdigest()[:24])
+    home = base / "agents" / selected / ("agent-" + sha256(called.encode()).hexdigest()[:24])
     database = base / "memory" / selected / "memories.db"
     for folder in (home, database.parent):
         folder.mkdir(parents=True, exist_ok=True)
         protect_private_path(folder)
     encryption = _encrypt(str(database))
-    write_private(home / "config" / "local.json", json.dumps({"format": "atmem-local-agent-v1", "agent": agent}).encode())
+    write_private(home / "config" / "local.json", json.dumps({"format": "atmem-local-agent-v1", "agent": called}).encode())
     entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "mcp", "--db", str(database), "--subject", SCOPE),
-             "env": {"ATMEM_HOME": str(home), "ATMEM_AGENT_ID": agent, "ATMEM_WORKSPACE_NAME": name}}
+             "env": {"ATMEM_HOME": str(home), "ATMEM_AGENT_ID": called, "ATMEM_WORKSPACE_NAME": name}}
     _verify_mcp(entry, "memory_capabilities")
+    remember_host(home, agent)
     known = bool(targets)
     targets = targets or [(base / "mcp" / selected / (home.name + ".json"), ("mcpServers",))]
     target = targets[0][0]
-    published = _publish_all(targets, {"atmem": entry}, base / "locks" / "mcp-configuration", label=name, add=add_workspace)
+    entries = folder_entries(agent, project, host_config, {"atmem": entry})
+    entry = next(iter(entries.values()))
+    published = _publish_all(targets, entries, base / "locks" / "mcp-configuration", label=name, add=add_workspace)
+    if project:
+        remember_folder(base, agent, project, home, published["path"], alone=not add_workspace)
     published = _publish_inside(published, agent, project, host_config, entry, base / "locks" / "mcp-configuration")
-    return {"ready": True, "local": True, "agent_id": agent, "workspace_id": selected, "workspace_name": name,
+    return {"ready": True, "local": True, "agent_id": called, "workspace_id": selected, "workspace_name": name,
             "project": str(project_folder(project)) if project else None, "database": str(database),
             "encryption": encryption, "lookup": install(target, base, enabled=lookup), "agent_home": str(home),
             "mcp_config": str(target), "host_configuration": published, "add_by_hand": None if known else {"atmem": entry}}

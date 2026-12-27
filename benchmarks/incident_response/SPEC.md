@@ -178,6 +178,24 @@ separate from the 144 cases of Tracks A and B and does not change their scores.
 python -m mirb.corrections --system atmem --out trials.jsonl
 ```
 
+### Harder wording
+
+The 12 corrections above share one sentence form, so hiding every note that
+contains the exact wrong sentence also scores 12 of 12 on them. `--harder` says
+the same old and new values in other ways: as a table row, a possessive, part of a
+longer note, "changed from X to Y". `--harder held-out` uses wording that was not
+used while building AtMem's fix and was run once, on finished code. AtMem's
+authors wrote both sets.
+
+| Held-out | AtMem 2.9.3 | AtMem 2.9.5 | Hide notes with the exact sentence |
+|---|---|---|---|
+| Repeats of the wrong value hidden | 24 of 60 | 46 of 60 | 12 of 60 |
+| Corrections found | 29 of 72 | 66 of 72 | 72 of 72 |
+| Unrelated facts found | 36 of 36 | 36 of 36 | 36 of 36 |
+
+AtMem 2.9.5 hides none of the 12 repeats written as "set to", and misses 4 of the
+12 corrections that compare the new value with the old one.
+
 ## Track B: forensics (native capabilities)
 
 The adapter may use only documented features of the system, such as access

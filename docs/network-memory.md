@@ -20,7 +20,7 @@ atmem serve invite claude-laptop
 It prints one command. Run it on the other computer, where AtMem is installed, then
 restart the agent there. The code works once, within one hour.
 
-For Codex, use `--agent codex` in that command. If the printed address is not the one
+If the printed address is not the one
 your other computers use, add `--address` to the invite.
 
 ## Manage it

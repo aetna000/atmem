@@ -117,3 +117,13 @@ def test_settings_with_comments_are_left_alone(machine):
     with pytest.raises(ValueError, match="has comments"):
         connect(agent="agy")
     assert "// mine" in path.read_text()
+
+
+def test_a_local_agent_can_have_its_own_name(machine):
+    first, second = connect(agent="claude"), connect(agent="claude", name="work-laptop")
+    assert second["agent_id"] == "work-laptop" and second["mcp_config"] == first["mcp_config"]
+    assert second["database"] == first["database"] and second["agent_home"] != first["agent_home"]
+    servers = json.loads(Path(second["mcp_config"]).read_text())["mcpServers"]
+    assert [name for name in servers if name.startswith("atmem")] == ["atmem"]
+    with pytest.raises(ValueError, match="valid agent name"):
+        connect(agent="claude", name="two words")

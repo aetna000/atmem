@@ -50,7 +50,9 @@ def _servers(agent: str, config: Path, cwd: str) -> dict[str, dict]:
     if agent == "claude":
         document = json.loads(config.read_text(encoding="utf-8"))
         projects = document.get("projects") or {}
-        local = next((projects[p.as_posix()] for p in parents if (projects.get(p.as_posix()) or {}).get("mcpServers")), {})
+        # Claude Code reads the settings of the repository, or of this very folder outside one; not of folders above.
+        root = next((p for p in parents if (p / ".git").exists()), folder)
+        local = projects.get(root.as_posix()) or {}
         return {**(document.get("mcpServers") or {}), **(local.get("mcpServers") or {})}
     if agent == "copilot":
         found = (json.loads(config.read_text(encoding="utf-8")).get("mcpServers") or {}) if config.is_file() else {}
@@ -71,10 +73,14 @@ def _servers(agent: str, config: Path, cwd: str) -> dict[str, dict]:
 
     document = _loads(config.read_text(encoding="utf-8"))
     found = dict(document.get("mcp_servers") or {})
-    trusted = document.get("projects") or {}
-    for parent in parents:
+    projects = document.get("projects") or {}
+    # Codex reads the folders up to the repository's, and trusts all of them when it trusts the repository.
+    # Outside a repository it reads this very folder's settings only.
+    root = next((p for p in parents if (p / ".git").exists()), folder)
+    for parent in (p for p in parents if p.is_relative_to(root)):
         own = parent / ".codex" / "config.toml"
-        if own != config and own.is_file() and (trusted.get(str(parent)) or {}).get("trust_level") == "trusted":
+        level = projects.get(str(parent)) or projects.get(str(root)) or {}
+        if own != config and own.is_file() and level.get("trust_level") == "trusted":
             found.update(_loads(own.read_text(encoding="utf-8")).get("mcp_servers") or {})
             break
     return found

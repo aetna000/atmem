@@ -448,14 +448,17 @@ def join(code: str, *, agent: str, host_config: str | None = None, project: str 
     given = request(link, "/v1/join", invite, {})
     workspace = given["workspace"] if re.fullmatch(r"[a-f0-9]{32}", given["workspace"]) else fingerprint[:32]
     folder = main_home() / "agents" / workspace
-    home = folder / ("agent-" + _digest(agent)[:24])
     # An agent this computer already connected to atmem.ai keeps that link, so its Activity continues.
-    reporting = False
-    try:
-        _, binding = load_connection(home / "config" / "governance" / "connection.json")
-        reporting = binding.get("workspaceId") == workspace
-    except (OSError, ValueError, KeyError):
-        pass
+    # On atmem.ai it may have the invite's name, such as claude-laptop, instead of its app's.
+    for name in (given["name"], agent):
+        home, reporting = folder / ("agent-" + _digest(name)[:24]), False
+        try:
+            _, binding = load_connection(home / "config" / "governance" / "connection.json")
+            reporting = binding.get("workspaceId") == workspace
+        except (OSError, ValueError, KeyError):
+            pass
+        if reporting:
+            break
     link.update(name=given["name"], key=given["key"], workspace=given["workspace"], scope=given["scope"], atmem_ai=reporting)
     saved = home / "config" / "network.json"
     write_private(saved, (json.dumps(link, indent=2) + "\n").encode())
@@ -484,7 +487,7 @@ def run(args: Any) -> int:
     if args.action == "invite":
         code = invite_code(args.name, address=args.address, port=args.port)
         print(f"On the other computer, run:\n\n  atmem join {code} --agent claude\n\n"
-              "Other agents: codex, copilot, cursor, agy, grok or cowork.\nThe code works once, within one hour. Keep atmem serve running here.")
+              "For another agent, change claude to codex, copilot, agy or cowork.\nThe code works once, within one hour. Keep atmem serve running here.")
     elif args.action == "revoke":
         agents.revoke(args.name)
         print(f"{args.name} can no longer use this memory. That takes effect at once.")

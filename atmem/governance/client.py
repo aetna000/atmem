@@ -32,8 +32,8 @@ def endpoint(value: str) -> str:
 
 KEY_ENDED = ("atmem.ai no longer accepts this agent's key: it was revoked, or it expired because it was not used. "
              "Its memories are still on this computer, but this agent cannot use them until it has a new key. "
-             "To fix it: open https://atmem.ai/account/, choose Connect an agent, run the setup command it shows on this "
-             "computer, paste the new key, then restart this agent.")
+             "To fix it: open https://atmem.ai/account/#agents, choose Replace key next to this agent, run the commands it "
+             "shows on this computer, then restart this agent.")
 
 
 
@@ -79,7 +79,7 @@ class GovernanceClient:
                 if isinstance(candidate,str) and fullmatch(r'[a-z][a-z0-9_]{0,95}',candidate):code=candidate
             except (ValueError,OSError,AttributeError):pass
             if error.code==401:
-                failure=PermissionError("atmem.ai does not accept this key: it was revoked, it expired, or it was not copied in full. Create a new key at https://atmem.ai/account/ and run atmem setup again")
+                failure=PermissionError("atmem.ai does not accept this key: it was revoked, it expired, or it was not copied in full. To get a new one, choose Replace key next to this agent at https://atmem.ai/account/#agents and run the commands it shows. Your memories are kept")
             elif error.code==403:
                 failure=PermissionError("governance access denied; verify key expiry, scopes and delegated permissions")
             elif error.code==409:
