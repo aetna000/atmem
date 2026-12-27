@@ -193,8 +193,8 @@ authors wrote both sets.
 | Corrections found | 29 of 72 | 66 of 72 | 72 of 72 |
 | Unrelated facts found | 36 of 36 | 36 of 36 | 36 of 36 |
 
-AtMem 2.9.5 hides none of the 12 repeats written as "set to", and misses 4 of the
-12 corrections that compare the new value with the old one.
+AtMem 2.9.5 hides none of the 12 repeats written as "FYI, X has custody set to Y",
+and 4 of the 12 corrections that name the old value as another company's.
 
 ## Track B: forensics (native capabilities)
 
