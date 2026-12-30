@@ -10,7 +10,7 @@ PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "claude-code"
 
 
 def pins(text: str) -> set[str]:
-    return set(re.findall(r"atmem==([0-9][0-9.]*[0-9])", text))
+    return set(re.findall(r"atmem==([0-9]+[.][0-9]+[.][0-9]+(?:(?:a|b|rc)[0-9]+)?)", text))
 
 
 def test_hooks_brief_on_start_and_point_after_compaction():

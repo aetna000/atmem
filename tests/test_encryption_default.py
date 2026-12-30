@@ -179,7 +179,10 @@ def test_init_encrypt_yes_migrates_store_and_history(home, capsys) -> None:
 
 
 @pytest.mark.parametrize(("answer", "expected"), [("", "encrypted"), ("y", "encrypted"), ("n", "plaintext")])
-def test_init_asks_before_encrypting_an_existing_store(home, monkeypatch, capsys, answer, expected) -> None:
+@pytest.mark.parametrize("has_keyring", [False, True])
+def test_init_asks_before_encrypting_an_existing_store(home, monkeypatch, capsys, answer, expected, has_keyring) -> None:
+    # The optional package changes the interactive prompts on developer machines.
+    monkeypatch.setitem(sys.modules, "keyring", object() if has_keyring else None)
     _plaintext_store(home)
     questions: list[str] = []
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
@@ -187,7 +190,10 @@ def test_init_asks_before_encrypting_an_existing_store(home, monkeypatch, capsys
 
     cli._init_encryption(_args())
 
-    assert questions == ["\nEncrypt your memory store now? It keeps working the same way. [Y/n] "]
+    prompts = ["\nEncrypt your memory store now? It keeps working the same way. [Y/n] "]
+    if has_keyring and expected == "encrypted":
+        prompts.append("Keep the encryption key in a file in AtMem Home (f) or in the system keyring (k)? [F/k] ")
+    assert questions == prompts
     assert HouseholdPolicy.load(_store(home)).state == expected
     if expected == "plaintext":
         assert "atmem household migrate" in capsys.readouterr().out

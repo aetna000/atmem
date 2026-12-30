@@ -4,6 +4,8 @@ recursive-include docs *.md *.json
 recursive-include tools *.py
 recursive-include integrations/openclaw *.ts *.json *.md *.mjs
 prune integrations/openclaw/node_modules
+prune integrations/openclaw/.openclaw-declarations
+prune integrations/openclaw/dist
 global-exclude *.py[cod]
 global-exclude __pycache__
 global-exclude .DS_Store
