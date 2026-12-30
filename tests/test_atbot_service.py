@@ -4,6 +4,7 @@ import os
 import json
 from pathlib import Path
 import stat
+import subprocess
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
@@ -156,3 +157,23 @@ def test_user_cli_profile_configures_private_argv_and_explicit_egress(tmp_path):
     with pytest.raises(ValueError, match="argv"):
         manager.configure(profile="user-cli", command="echo {}", force=True)
     assert json.loads(manager.config_path.read_text())["providers"][0]["command"] == ["trusted-wrapper"]
+
+
+def test_status_probes_fail_closed_on_timeout(monkeypatch, tmp_path):
+    def timeout(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    manager = AtBotServiceManager(tmp_path)
+    monkeypatch.setattr(manager, "_pid_alive", lambda pid: True)
+    monkeypatch.setattr(subprocess, "run", timeout)
+    executable = tmp_path / "atbot"
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    monkeypatch.setattr(manager, "_executable", lambda: executable)
+    monkeypatch.setattr(manager, "_state", lambda: {"pid": 123, "executable": str(executable)})
+    monkeypatch.setattr(manager, "fallback_selected", lambda: False)
+    monkeypatch.setattr("atmem.control.atbot_companion.AtBotCompanionClient.health", lambda self: {})
+    status = manager.status()
+    assert not status["compatible"]
+    assert not status["managed_process"]
+    assert "timed out" in status["setup_actions"][0]
+    assert "--force" not in str(status["setup_actions"])
