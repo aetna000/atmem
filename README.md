@@ -29,6 +29,7 @@
 
 <p align="center">
   <a href="./docs/releases/v2.9.5.md"><img alt="Version 2.9.5" src="https://img.shields.io/badge/version-2.9.5-873B50?style=flat-square&labelColor=172033"/></a>
+  <a href="./docs/releases/v2.9.6b1.md"><img alt="Beta Version 2.9.6b1" src="https://img.shields.io/badge/beta_version-2.9.6b1-873B50?style=flat-square&labelColor=172033"/></a>
   <a href="https://pypi.org/project/atmem/"><img alt="pypi" src="https://img.shields.io/pypi/v/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=pypi"/></a>
   <a href="https://pepy.tech/projects/atmem"><img alt="downloads" src="https://img.shields.io/pepy/dt/atmem?style=flat-square&labelColor=172033&color=5F6A7C&label=downloads"/></a>
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-5F6A7C?style=flat-square&labelColor=172033"/>

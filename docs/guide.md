@@ -365,6 +365,20 @@ The control plane starts in **shadow mode**: it records, and gives the agent no 
 record, activate it, and return to shadow whenever you want. For OpenClaw, AtMem also copies the existing
 memory, keeps it unchanged while AtMem is active, and restores it exactly.
 
+### Testing the shared-memory beta
+
+Keep the stable installation above for everyday work. To try the
+[2.9.6b1 broker](releases/v2.9.6b1.md) after publication, create a separate
+virtual environment and choose the command for your integration.
+
+```bash
+python -m pip install 'atmem[atbot]==2.9.6b1'
+python -m pip install 'atmem[pydantic-ai]==2.9.6b1'
+python -m pip install 'atmem[langgraph]==2.9.6b1'
+```
+
+See the [broker guide](memory-broker.md) for permissions, Kafka and optional JetStream.
+
 ## Installation details
 
 ```bash
