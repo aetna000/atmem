@@ -25,7 +25,7 @@ is confirmed, and tells the sender what happened. The target is all 15 tests of 
 - [x] [T003] Adapter for the 15 tests, with no gateway
 - [x] [T004a] Local broker CLI and stdio MCP tools bound to individual broker keys
 - [x] [T004b] AtMem identity integration and remote broker access through `atmem serve`
-- [ ] [T008] atmem.ai: manage agents, groups, rights and blocks; show delivery and failures without record text
+- [x] [T008] atmem.ai: manage agents, groups, rights and blocks; show delivery and failures without record text
 - [x] [T009] Live local model recipient pilot across patterns 1 to 7 with scripted writers
 - [ ] [T010] Guide, release notes, version pins and release gates for 2.9.6b1
 

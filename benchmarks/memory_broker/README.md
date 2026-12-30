@@ -69,3 +69,10 @@ SQLite using the seven sharing patterns. Writers and routing are scripted. Eleve
 model decisions use only the delivered records and a task instruction. Acknowledgment
 means the receiver handled the input, even when the model chose the wrong action.
 This small diagnostic has no independent baseline and is separate from GMES scoring.
+
+In a local development run with Qwen 2.5 1.5B the initial instruction yielded 9/11
+correct decisions. A more explicit instruction with different codes yielded 10/11.
+In both runs a non-owner chose a dispatch intended for another recipient. The one-to-many
+case deliberately delivers to both, so routing alone cannot enforce responsibility.
+Treat these as exploratory observations. Never give a model authority to execute solely
+on the basis of its answer.

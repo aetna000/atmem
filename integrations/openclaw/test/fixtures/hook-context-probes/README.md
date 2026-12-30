@@ -324,3 +324,15 @@ probe only, not installed-runtime qualification or an expansion of native
 authorization. Missing identity/owner values must still fail closed.
 
 Snapshot SHA-256: `8abdee3fb07fa937981626785c9823e3b048c2fb30511af945486bb7b42a0429`.
+
+## OpenClaw 2026.12.24 review — 2026-12-30
+
+The published npm archive for PR #84 matches the registry integrity
+`sha512-r62l9CjyWD5FtWPjf3F7dEggcnikQ+4PAXYrzLgRmR3w6OGNOgQmvofEKKjjTojtfeMtv6Md8iJosWuMQ5A3Bg==`.
+
+The recorded hook bindings, identity fields and owner optionality match
+2026.12.21. Only the version changed. The declaration check passed locally.
+Native authorization remains unchanged and missing owner signals still deny
+access. This check does not exercise an installed host.
+
+Snapshot SHA-256 `0d8db1886c778d693720d1b04b8435e5fedd6309759dd568c1dc8ced3b09da86`.
