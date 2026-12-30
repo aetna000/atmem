@@ -107,8 +107,14 @@ class Agents:
 
     def revoke(self, name: str) -> None:
         def change(agents):
-            if agents.pop(name, None) is None:
+            removed = agents.pop(name, None)
+            if removed is None:
                 raise ValueError(f"no agent named {name}")
+            if re.fullmatch(r"[0-9a-f]{64}", removed.get("key", "")):
+                folder = self.path.parent / "broker" / removed["key"]
+                if folder.is_dir():
+                    for binding in folder.iterdir():
+                        binding.unlink(missing_ok=True)
 
         self._change(change)
 
@@ -217,7 +223,7 @@ class _Handler(BaseHTTPRequestHandler):
                     return self._reply(401, {"error": "this invite was used, revoked or is older than one hour"})
                 print(f"{joined[0]} joined from {self.client_address[0]}", flush=True)
                 return self._reply(200, {"name": joined[0], "key": joined[1], "workspace": self.server.workspace,
-                                         "scope": self.server.scope})
+                                         "scope": self.server.scope, "broker": bool(self.server.broker)})
             name = self.server.agents.name_of(key)
             if name is None:
                 return self._reply(401, {"error": "this agent's key was revoked"})
@@ -228,7 +234,11 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path != "/v1/call" or not isinstance(body, dict) or not isinstance(body.get("name"), str) \
                     or not isinstance(body.get("arguments"), dict):
                 return self._reply(400, {"error": "invalid request"})
-            self._reply(200, self.server.call(name, body["name"], body["arguments"]))
+            if body["name"].startswith("broker_"):
+                result = self.server.broker_call(name, key, body["name"], body["arguments"])
+            else:
+                result = self.server.call(name, body["name"], body["arguments"])
+            self._reply(200, result)
         except (ValueError, TypeError):
             self._reply(400, {"error": "invalid request"})
         except OSError:
@@ -244,6 +254,8 @@ class NetworkServer(ThreadingHTTPServer):
     def __init__(self, database: Path, workspace: str, *, host: str = "0.0.0.0", port: int = PORT) -> None:
         folder = network_folder()
         self.agents, self.database, self.workspace = Agents(folder), database, workspace
+        self.broker = None
+        self.broker_workspace = None
         self.scope = "default" if workspace == "personal" else "project:shared"
         cert, key, self.fingerprint = certificate(folder)
         self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -274,6 +286,28 @@ class NetworkServer(ThreadingHTTPServer):
             return self._servers[agent].call(name, arguments)
 
         return self._worker.submit(work).result(timeout=120)
+
+    def enable_broker(self, database: Path, workspace: str):
+        from atmem.broker import Broker
+        from atmem.broker.core import NAME
+        if not database.is_file() or not NAME.fullmatch(workspace):
+            raise ValueError("supply an existing broker database and a workspace name")
+        if database.resolve() == self.database.resolve():
+            raise ValueError("use a separate broker database")
+        self.broker = Broker(database)
+        self.broker_workspace = workspace
+
+    def broker_call(self, agent, token, name, arguments):
+        from atmem.broker.mcp import BrokerMCP
+        refusal = {"isError": True, "content": [{"type": "text", "text": "broker access unavailable"}]}
+        if self.broker is None or self.agents.name_of(token) != agent:
+            return refusal
+        path = self.agents.path.parent / "broker" / _digest(token) / self.broker_workspace
+        try:
+            session = self.broker.session(path.read_text().strip(), expected_identity=(self.broker_workspace, agent))
+        except OSError:
+            return refusal
+        return BrokerMCP(session)._call_tool(1, name, arguments).get("result", refusal)
 
     def verify_request(self, request: Any, client_address: Any) -> bool:
         return _local_peer(client_address[0])
@@ -307,6 +341,8 @@ class NetworkServer(ThreadingHTTPServer):
         super().server_close()
 
         def close():
+            if self.broker is not None:
+                self.broker.close()
             for server in self._servers.values():
                 server.recorder.finish()
             if self._memory is not None:
@@ -378,8 +414,16 @@ class RemoteMCPServer(MCPServer):
         super().__init__(None, default_subject=link["scope"], tool_set="core")
         self.link = link
 
+    def _tool_definitions(self):
+        tools = super()._tool_definitions()
+        if self.link.get("broker"):
+            from atmem.broker.mcp import BrokerMCP
+            tools = [*tools, *BrokerMCP(None)._tool_definitions()]
+        return tools
+
     def _tool_enabled(self, name: str) -> bool:
-        return name in NETWORK_TOOLS and name != "delete_memory"
+        return (name in NETWORK_TOOLS and name != "delete_memory") or (
+            bool(self.link.get("broker")) and name.startswith("broker_"))
 
     def link_problem(self) -> str | None:
         return super().link_problem() if self.link.get("atmem_ai") else None
@@ -389,7 +433,7 @@ class RemoteMCPServer(MCPServer):
             return {"jsonrpc": "2.0", "id": request_id, "result": value}
 
         try:
-            if name not in NETWORK_TOOLS:
+            if name not in NETWORK_TOOLS and not self._tool_enabled(name):
                 raise ValueError(f"{name} is not available over the network")
             from atmem.local_connect import refusal
 
@@ -407,7 +451,7 @@ class RemoteMCPServer(MCPServer):
         except Exception as error:
             return answer({"content": [{"type": "text", "text": f"error: {error}"}], "isError": True})
         activity = getattr(self, "activity", None)
-        if activity is not None and not result.get("isError"):
+        if activity is not None and not name.startswith("broker_") and not result.get("isError"):
             try:
                 activity.tool_used(name, json.loads(text))
             except Exception:
@@ -459,7 +503,7 @@ def join(code: str, *, agent: str, host_config: str | None = None, project: str 
             pass
         if reporting:
             break
-    link.update(name=given["name"], key=given["key"], workspace=given["workspace"], scope=given["scope"], atmem_ai=reporting)
+    link.update(broker=given.get("broker", False), name=given["name"], key=given["key"], workspace=given["workspace"], scope=given["scope"], atmem_ai=reporting)
     saved = home / "config" / "network.json"
     write_private(saved, (json.dumps(link, indent=2) + "\n").encode())
     entry = {"command": sys.executable, "args": module_arguments("atmem.cli", "mcp", "--remote", str(saved)), "env": {"ATMEM_HOME": str(home)}}
@@ -498,7 +542,15 @@ def run(args: Any) -> int:
             print("No agents yet. Add one with: atmem serve invite NAME")
     else:
         database, workspace = choose_database(args.workspace)
+        if bool(args.broker_db) != bool(args.broker_workspace):
+            raise ValueError("use --broker-db and --broker-workspace together")
         server = NetworkServer(database, workspace, host=args.bind, port=args.port).open()
+        if args.broker_db:
+            try:
+                server.enable_broker(args.broker_db, args.broker_workspace)
+            except BaseException:
+                server.server_close()
+                raise
         print(f"AtMem is sharing memory {workspace} at {args.address or own_address()}:{server.server_port}\n"
               "Only agents you invite can connect, and only from a private network.\n"
               "Add one from another terminal: atmem serve invite claude-laptop\nKeep this running. Press Ctrl-C to stop.", flush=True)

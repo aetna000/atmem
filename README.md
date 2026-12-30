@@ -337,6 +337,7 @@ themselves.
 - [See what your agents remember (`atmem discover`)](docs/discover.md)
 - [Context Receipts](docs/website/context-receipts.md)
 - [Every release and what it brings](docs/releases/README.md)
+- [Memory broker beta](docs/releases/v2.9.6b1.md)
 - [2.9.5 release notes](docs/releases/v2.9.5.md)
 - [Install on a company computer](docs/install.md)
 - [Memory on several computers](docs/network-memory.md)

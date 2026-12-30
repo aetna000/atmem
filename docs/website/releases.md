@@ -1,5 +1,9 @@
 # Releases
 
+## 2.9.6b1 beta
+
+[Shared records and delivery receipts](../releases/v2.9.6b1.md) are opt-in.
+
 ## 2.9.5, current release
 
 AtMem 2.9.5 lets a correction through while the wrong memory is held. In a test with 12 real corrections, all 12 are found and every exact repeat of the old value stays hidden. An agent is told when a save is held, and `atmem incident allow` shows one held memory again. [AtMem 2.9.5 release notes](../releases/v2.9.5.md)

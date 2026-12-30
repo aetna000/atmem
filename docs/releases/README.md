@@ -18,6 +18,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
+### [2.9.6b1](v2.9.6b1.md) · Beta
+
+Share exact records with named agents and groups. Track confirmation and retry deliveries.
+
 ### [2.9.5](v2.9.5.md) · 2026-12-27
 
 When you hold a wrong memory, its correction is saved and found. A held save says so, and one command shows it again.

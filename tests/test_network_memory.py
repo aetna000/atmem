@@ -114,3 +114,37 @@ def test_invites_expire_and_keys_are_kept_only_as_hashes(host, monkeypatch):
                                              ("::ffff:192.168.1.4", True), ("8.8.8.8", False), ("2001:4860:4860::8888", False)])
 def test_only_private_networks_may_connect(address, allowed):
     assert network._local_peer(address) is allowed
+
+
+def test_broker_network_binding_is_per_join_and_revocable(host, tmp_path):
+    from atmem.broker import Broker
+    from atmem.broker.cli import run
+    from argparse import Namespace
+
+    path = tmp_path / "shared.db"
+    b = Broker(path)
+    b.create_workspace("lab")
+    key = b.enrol("lab", "reader", rights=["read"])
+    agent_key = tmp_path / "reader.key"
+    agent_key.write_text(key)
+    author = b.session(b.enrol("lab", "writer"))
+    receipt = author.share("only for reader", agents=["reader"])
+    host.enable_broker(path, "lab")
+    link = {"address": "127.0.0.1", "port": host.server_port, "fingerprint": host.fingerprint}
+    def connect():
+        invite = host.agents.invite("reader")
+        joined = network.request(link, "/v1/join", invite, {})
+        assert joined["broker"]
+        return network.RemoteMCPServer({**link, **joined})
+    def call(remote, **kwargs):
+        return remote._call_tool(1, "broker_open", {"receipt": receipt, **kwargs})["result"]
+    remote = connect()
+    assert "broker_pull" in {t["name"] for t in remote.handle({"method": "tools/list", "id": 1})["result"]["tools"]}
+    assert call(remote)["isError"]
+    run(Namespace(postgres=False, db=path, workspace="lab", agent="reader", action="bind", key_file=agent_key))
+    assert json.loads(call(remote)["content"][0]["text"])["body"] == "only for reader"
+    assert call(remote, agent="writer")["isError"]
+    host.agents.revoke("reader")
+    assert call(remote)["isError"]
+    assert call(connect())["isError"]
+    b.close()

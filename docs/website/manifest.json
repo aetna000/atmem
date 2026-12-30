@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.5",
+  "version": "2.9.6b1",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,16 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.9.6b1",
+      "title": "AtMem 2.9.6b1 — Shared records between agents",
+      "source": "docs/releases/v2.9.6b1.md"
+    },
+    {
+      "slug": "reference/memory-broker",
+      "title": "Memory broker",
+      "source": "docs/memory-broker.md"
+    },
     {
       "slug": "releases/2.9.5",
       "title": "AtMem 2.9.5 — A correction gets through while the wrong fact is held",

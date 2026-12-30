@@ -486,7 +486,7 @@ def _user_home() -> Path:
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
     "search", "list", "show", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
-    "discover",
+    "discover", "broker",
 )
 
 
@@ -606,6 +606,8 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
         help="Use this AtMem Home (overrides ATMEM_HOME and ~/.atmem)",
     )
     subparsers = parser.add_subparsers(dest="command")
+    from atmem.broker.cli import register as register_broker
+    register_broker(subparsers)
 
     setup_parser = subparsers.add_parser("setup", help="Connect an agent: with a key from atmem.ai, or with --local and no account")
     setup_parser.add_argument("--local", action="store_true", help="Connect without an atmem.ai account: memory, activity and control stay on this computer")
@@ -1760,6 +1762,8 @@ or input errors.""",
     serve_parser.add_argument("action", nargs="?", choices=("start", "invite", "agents", "revoke"), default="start")
     serve_parser.add_argument("name", nargs="?", help="The agent to invite or revoke, such as claude-laptop")
     serve_parser.add_argument("--workspace", help="The workspace to share (default: the only one on this computer)")
+    serve_parser.add_argument("--broker-db", type=Path, help="Also serve a dedicated broker SQLite database")
+    serve_parser.add_argument("--broker-workspace", help="Broker workspace to expose to explicitly bound agents")
     serve_parser.add_argument("--port", type=int, default=8770)
     serve_parser.add_argument("--bind", default="0.0.0.0", help="Listen on this address only")
     serve_parser.add_argument("--address", help="This computer's address or name as other computers see it")
@@ -2246,6 +2250,12 @@ or input errors.""",
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)
     args = parser.parse_args()
+    if args.command == "broker":
+        from atmem.broker.cli import run as run_broker
+        try:
+            return run_broker(args)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
     if args.command == "incident":
         raise SystemExit(_run_incident(args))
     if args.command == "history":
