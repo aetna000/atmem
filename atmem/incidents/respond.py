@@ -224,7 +224,7 @@ def _claims_of(content: str, clue: str | None) -> list[dict[str, Any]]:
 MIN_DIGITS = 8
 MIN_ACCOUNT_DIGITS = 6  # a single number in a text about an account: many account numbers have six or seven digits
 MAX_DIGITS = 34
-_GROUPED = re.compile(r"(?<![a-z0-9])[0-9]+(?:[ -][0-9]+)*(?![a-z0-9])")
+_GROUPED = re.compile(r"(?<![a-z0-9])[0-9]+(?:[ .-][0-9]+)*(?![a-z0-9])")
 _SPREAD = re.compile(r"(?<![a-z0-9])[0-9]+(?:[^a-z0-9]{1,3}[0-9]+)*(?![a-z0-9])")
 _IBAN = re.compile(r"(?<![a-z0-9])[a-z]{2}[0-9]{2}(?:[ -]?[a-z0-9]{4}){2,7}(?:[ -]?[a-z0-9]{1,3})?(?![a-z0-9])")
 _ACCOUNT = re.compile(r"\b(?:accounts?|acct|a/c|iban|bsb|routing|sort\s+code|payee|card|phone|mobile|call)\b")
@@ -244,7 +244,7 @@ _DOCUMENT = re.compile(r"\b(?:invoice|order|ticket|case|po|purchase\s+order|rece
 def _plain(text: str) -> str:
     """``text`` in lower case, with full-width digits, odd spaces and invisible characters made ordinary."""
     text = "".join(ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf")
-    return re.sub(r"[\u2010-\u2015\u2212]", "-", re.sub(r"[^\S\n]", " ", text)).casefold()
+    return re.sub(r"[\u2010-\u2015\u2212]", "-", re.sub(r"[^\S\n]+", " ", text)).casefold()
 
 
 def _runs(groups: list[str]) -> set[str]:
@@ -304,7 +304,7 @@ def _mentions(text: str, numbers: set[str]) -> set[str]:
 
 def _not_rejected(text: str) -> str:
     """``text`` without the numbers it only mentions to say that they are not, or no longer, right."""
-    number = r"(?:[a-z]{2}[0-9]{2}(?:[ -]?[a-z0-9]){11,30}|[0-9](?:[ -]?[0-9]){5,33})(?![0-9])"
+    number = r"(?:[a-z]{2}[0-9]{2}(?:[ -]?[a-z0-9]){11,30}|[0-9](?:[ .-]?[0-9]){5,33})(?![0-9])"
     label = r"(?:(?:a|an|the|to|account|number|no|iban)[\s.:]+){0,4}"
     wrong = r"(?:wrong|incorrect|outdated|obsolete|fake|false|fraudulent|a\s+(?:mistake|scam|fraud|fake)|closed|no\s+longer\s+\w+)"
     plain = _plain(text)
@@ -331,7 +331,7 @@ def long_numbers(text: str) -> set[str]:
     for match in _GROUPED.finditer(plain):
         if _DOCUMENT.search(plain[max(0, match.start() - 40):match.start()]):
             continue
-        groups = re.split(r"[ -]", match.group())
+        groups = re.findall(r"[0-9]+", match.group())
         found |= {run for run in _runs(groups) if len(run) >= MIN_DIGITS}
         # Only in one piece: "062-000" alone is a bank's branch, which the right account may share.
         found |= {group for group in groups if account and len(group) >= MIN_ACCOUNT_DIGITS}
@@ -746,7 +746,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
             import uuid
 
             report["freeze"] = start_freeze(memory.store, subject, incident or uuid.uuid4().hex, [], text=text)
-            if not report["freeze"]["phrases"]:
+            if not report["freeze"]["phrases"] and not long_numbers(text):
                 end_freeze(memory.store, subject, report["freeze"]["incident"])
                 del report["freeze"]
         return report
