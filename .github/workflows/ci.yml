@@ -391,6 +391,7 @@ jobs:
           python tools/install_local_wheels.py
           python -m pip check
       - name: Exercise installed artifact outside checkout
+        shell: bash
         working-directory: ${{ runner.temp }}
         run: |
           python -c "import importlib.util; from importlib.metadata import version; assert importlib.util.find_spec('mem0') is None; assert importlib.util.find_spec('langgraph') is None; assert importlib.util.find_spec('pydantic_ai') is None; assert importlib.util.find_spec('atflows') is None"

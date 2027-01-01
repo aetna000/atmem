@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
+import sysconfig
 import tempfile
 
 
@@ -32,12 +32,12 @@ def main() -> None:
         if entry.group == "console_scripts"
     }
     assert scripts == {"atmem": "atmem.cli:main", "atmem-memory-study": "atmem.benchmark.memory_adaptation:main"}, scripts
-    study_executable = Path(sys.executable).with_name("atmem-memory-study.exe" if os.name == "nt" else "atmem-memory-study")
+    script_dir = Path(sysconfig.get_path("scripts"))
+    suffix = ".exe" if os.name == "nt" else ""
+    study_executable = script_dir / f"atmem-memory-study{suffix}"
     assert "explicit" in run(str(study_executable), "--help").stdout.lower() or "pilot" in run(str(study_executable), "--help").stdout.lower()
 
-    executable = Path(sys.executable).with_name(
-        "atmem.exe" if os.name == "nt" else "atmem"
-    )
+    executable = script_dir / f"atmem{suffix}"
     assert executable.is_file()
     assert EXPECTED_ATMEM_VERSION in run(str(executable), "--version").stdout
 
