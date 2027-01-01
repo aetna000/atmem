@@ -71,4 +71,4 @@ jobs:
           python-version: "3.12"
       - name: Memory reaches each agent's messages
         shell: cmd
-        run: python -m pip install --quiet . pytest && python -m pytest -q tests/test_prompt_hook.py tests/test_same_fact.py
+        run: python -m pip install --quiet -e . pytest && python -m pytest -q tests/test_prompt_hook.py tests/test_same_fact.py
