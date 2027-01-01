@@ -52,6 +52,13 @@ def main() -> None:
             "preferred editor",
         )
         assert isinstance(recalled, list) and "Vim" in recalled[0]["content"]
+        for text in ("I like black cars.", "No, I like blue cars.", "Sorry, I like the first one better."):
+            revision = json_run(str(executable), "remember", str(database), "release-smoke",
+                                text, "--session", "wheel-test")
+        assert revision["outcome"] == "updated" and revision["records"][0]["content"] == "User likes black cars."
+        ambiguous = json_run(str(executable), "remember", str(database), "release-smoke",
+                             "I prefer the first one.", "--session", "other")
+        assert ambiguous["reason"] == "ambiguous_preference" and ambiguous["clarification"]
         verification = json_run(str(executable), "verify", str(database), "--incremental")
         assert verification["valid"] is True
 

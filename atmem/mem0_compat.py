@@ -136,6 +136,9 @@ class Mem0CompatibleAPI:
                     "outcome": outcome["outcome"],
                     "reason": outcome["reason"],
                 }
+                if outcome.get("clarification"):
+                    entry["clarification"] = outcome["clarification"]
+                    notices.append(outcome["clarification"])
                 if outcome.get("duplicate_ids"):
                     entry["existing_ids"] = list(outcome["duplicate_ids"])
                 if outcome.get("refused"):
@@ -143,7 +146,9 @@ class Mem0CompatibleAPI:
                 skipped.append(entry)
         answer: dict[str, Any] = {"results": results, "skipped": skipped}
         if held:
-            answer.update(held=held, message=" ".join(notices))
+            answer["held"] = held
+        if notices:
+            answer["message"] = " ".join(notices)
         return answer
 
     def _remember_for_add(self, subject_id: str, content: str, **options: Any) -> dict[str, Any]:

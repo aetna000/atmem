@@ -4,6 +4,7 @@ mod connectors;
 mod grants;
 mod memory;
 mod owner;
+mod preferences;
 mod records;
 use pyo3::exceptions::{PyIOError, PyValueError};
 use pyo3::prelude::*;
@@ -312,6 +313,7 @@ fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResul
 
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(preferences::preference_revision, m)?)?;
     m.add_function(wrap_pyfunction!(backend::lock_delivery, m)?)?;
     m.add_function(wrap_pyfunction!(backend::broker_route, m)?)?;
     m.add_function(wrap_pyfunction!(backend::stream_mode, m)?)?;
