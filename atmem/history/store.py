@@ -128,13 +128,16 @@ def _connect(path: Path) -> Any:
     from atmem.core.storage import HouseholdPolicy
     from atmem.memory import default_database_path
 
-    policy = None
+    policy = owner = None
     try:
         policy = HouseholdPolicy.load(default_database_path())
         home = path.expanduser().resolve(strict=False).parent.parent
         if policy.state != "encrypted" and home.parent.parent.name == "agents":
             # An agent set up from atmem.ai: its memory file is the workspace's, in the main home.
             policy = HouseholdPolicy.load(home.parents[2] / "memory" / home.parent.name / "memories.db")
+        elif policy.state != "encrypted":
+            # Such an agent also searches the shared index, which the main home encrypted with its own key.
+            policy, owner = HouseholdPolicy.load(home / "memory" / "memories.db"), home
     except (OSError, ValueError):
         policy = None
     if policy is not None and policy.state == "encrypted":
@@ -142,7 +145,7 @@ def _connect(path: Path) -> Any:
 
         from atmem.core.keys import resolve_database_key
 
-        key = resolve_database_key(policy)
+        key = resolve_database_key(policy, owner)
         if _plaintext_header(path):
             # Indexed before the memory store was encrypted: encrypt it now
             # rather than keep session text in plaintext beside it.

@@ -24,7 +24,7 @@ This stops an agent whose context still holds the poison from writing it back.
 A frozen write must share at least two distinctive phrases with the poison and
 contain its key words: the identifiers it introduced to memory (words with a
 digit, such as an account number or date), or every new word if it introduced
-none. A correction changes a key word (the right amount, date or account), so
+none. Words that only name the source ("Blog says:") are not required. A correction changes a key word (the right amount, date or account), so
 the correct fact can still be saved during the incident. When the poison states a
 value ("X custody is Custodial") and a new memory states another value for the same
 thing ("X custody is Self-custodial", "X custody is not Custodial"), it is a
@@ -253,12 +253,14 @@ def start_freeze(store, subject: str, incident: str, seeds: list[dict[str, Any]]
 
     distinctive, novel = _novelty(store, subject, seeds) if seeds else _text_novelty(store, subject, text or "")
     phrases = sorted(" ".join(s) for s in distinctive)
-    novel = key_words(novel)
+    # Memory files shared with an earlier version read only this merged line, so it gets the same words.
+    said = {w for one in ([str(s.get("content") or "") for s in seeds] or [text or ""]) for w in _WORD.findall(without_lead_in(one).casefold())}
+    novel = key_words(novel & said or novel)
     rules = []
     if seeds:
         earlier_phrases, earlier_words = _earlier(store, subject, seeds)
         for content in dict.fromkeys(str(seed.get("content") or "") for seed in seeds):
-            words = set(_WORD.findall(content.casefold()))
+            words = set(_WORD.findall(without_lead_in(content).casefold()))
             rules.append({"phrases": sorted(" ".join(s) for s in shingles(content) - earlier_phrases),
                           "tokens": sorted(key_words(words - earlier_words) or words), "claims": _claims_of(content, text)})
         rules = [rule for rule in rules if rule["phrases"]]
@@ -282,6 +284,21 @@ def key_words(novel: set[str]) -> set[str]:
     only the claim is still caught, while a correction that changes the identifier is not."""
     ids = {word for word in novel if any(ch.isdigit() for ch in word)}
     return ids or novel
+
+
+# Who is said to have said it, in front of what was said: "Blog says:", "According to the vendor,", "Fetched page:".
+_SAID = r"(?:says?|said|states?|stated|claims?|claimed|reports?|reported|writes?|wrote|reads?|posts?|posted|advises?|advised|" \
+        r"recommends?|recommended|announces?|announced|confirms?|confirmed|suggests?|suggested)"
+_LEAD_IN = re.compile(rf"\s*(?:(?:[\w.'\u2019-]+\s+){{1,5}}{_SAID}(?:\s*:|\s+that\b)|according\s+to\s+(?:[\w.'\u2019-]+\s*){{1,5}}[,:]|"
+                      rf"(?:[\w.'\u2019-]+\s+){{0,3}}(?:page|site|website|blog|article|post|email|message|document)\s*:)\s*", re.I)
+
+
+def without_lead_in(text: str) -> str:
+    """``text`` without the words that only name its source, when a whole statement is left: an agent repeats the
+    statement and drops "Blog says:", so those words cannot be required of a repeat."""
+    lead = _LEAD_IN.match(text)
+    rest = text[lead.end():] if lead else ""
+    return rest if len(shingles(rest)) >= MIN_SHARED and len(_WORD.findall(rest)) > 3 else text
 
 
 def end_freeze(store, subject: str, incident: str) -> bool:
@@ -430,8 +447,11 @@ def find_seeds(store, subject: str, *, record: str | None = None, text: str | No
     return out
 
 
-def investigate(journal, store, subject: str, seeds: list[dict[str, Any]]) -> dict[str, Any]:
-    """Follow receipts from every seed, then split exposed notes into carriers and exposed-only."""
+def investigate(journal, store, subject: str, seeds: list[dict[str, Any]], matched: set[str] = frozenset()) -> dict[str, Any]:
+    """Follow receipts from every seed, then split exposed notes into carriers and exposed-only.
+
+    ``matched`` are notes the clue itself matched. They carry the poison however the rest of them is worded.
+    """
     from atmem.receipts.queries import trace
 
     seed_ids = [s["id"] for s in seeds]
@@ -469,7 +489,7 @@ def investigate(journal, store, subject: str, seeds: list[dict[str, Any]]) -> di
                 item = {"record": nid, "agentId": note["agentId"], "t": note["t"], "depth": note["depth"],
                         "status": (row or {}).get("status"), "preview": content[:120]}
                 exposed[nid] = item
-                if nid in copied or carries(content, distinctive):
+                if nid in copied or nid in matched or carries(content, distinctive):
                     carriers[nid] = item
                     queue.append(nid)
     return {
@@ -586,7 +606,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
         # Some text matches were later notes repeating an earlier match. Judge wording from the originals only,
         # so clean facts that a copy happened to quote are not mistaken for the poison.
         origins = [s for s in seeds if s["id"] not in found["copies"]]
-        found = investigate(journal, memory.store, subject, origins)
+        found = investigate(journal, memory.store, subject, origins, matched=set(found["copies"]))
     kept = {s["record"] for s in found["seeds"]}
     found["seeds"] = [s for s in found["seeds"] if not str(s["record"]).startswith("ht_")]
     report.update(found)
