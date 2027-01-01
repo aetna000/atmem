@@ -1,5 +1,9 @@
 # Releases
 
+## 2.9.6b2 candidate
+
+The [Rust engine candidate](../releases/v2.9.6b2.md) adds local and distributed memory subscriptions.
+
 ## 2.9.6b1 beta
 
 [Shared records and delivery receipts](../releases/v2.9.6b1.md) are opt-in.

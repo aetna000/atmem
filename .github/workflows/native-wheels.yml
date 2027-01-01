@@ -61,3 +61,17 @@ jobs:
           ATMEM_TEST_NATS: nats://127.0.0.1:4222
           ATMEM_TEST_KAFKA: 127.0.0.1:9092
           ATMEM_TEST_BROKER_DSN: postgresql://postgres:disposable@localhost:5432/postgres
+      - uses: actions/checkout@v4
+        with:
+          repository: gmes-org/brain
+          ref: 5d9f064dd276275aa819fa8202194536a138ff9d
+          path: qualification
+          sparse-checkout: research
+      - name: Exercise all GMES checks with PostgreSQL failover
+        run: |
+          ulimit -Sn 4096
+          python benchmarks/memory_broker/adapter.py --suite qualification/research/memory-broker --postgres-bin "$(pg_config --bindir)" --at-once 2 --blocks 96 --json "$RUNNER_TEMP/gmes.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gmes-postgres
+          path: ${{ runner.temp }}/gmes.json
