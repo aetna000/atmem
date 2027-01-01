@@ -371,3 +371,36 @@ def test_watch_cli_reports_cursor_overflow_and_corruption(tmp_path, monkeypatch,
         message = capsys.readouterr().err
         assert exc.value.code == 2
         assert ("database" if bad_db else "--after") in message and "Traceback" not in message
+
+
+def test_watch_cli_reports_corrupt_encrypted_audit_page(tmp_path, monkeypatch, capsys):
+    import sys
+    from atmem import Memory
+    from atmem.cli import main
+    from atmem.store.sqlite import watch_connection
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
+    path = tmp_path / "encrypted.db"
+    memory = Memory(path, encrypted=True, auto_vectors=False)
+    try:
+        memory.add("My preferred editor is Zed.", user_id="alice", infer=False)
+    finally:
+        memory.close()
+    with watch_connection(path) as conn:
+        root = conn.execute("SELECT rootpage FROM sqlite_master WHERE name='audit_log'").fetchone()[0]
+        page_size = int(conn.execute("PRAGMA page_size").fetchone()[0])
+    # Damage only the audit page so that opening the database still succeeds.
+    with path.open("r+b") as stream:
+        offset = (root - 1) * page_size + 20
+        stream.seek(offset)
+        original = stream.read(1)
+        stream.seek(offset)
+        stream.write(bytes([original[0] ^ 1]))
+
+    monkeypatch.setattr(sys, "argv", ["atmem", "watch", "--db", str(path), "--subject", "alice", "--once"])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    message = capsys.readouterr().err
+    assert exc.value.code == 2
+    assert "atmem: error:" in message and "Traceback" not in message

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from contextvars import ContextVar
 import threading
 from datetime import datetime, timedelta, timezone
@@ -21,20 +21,30 @@ _issued_events = ContextVar("atmem_mcp_write_events", default=None)
 
 
 @contextmanager
+def _validated_watch_connection(path, policy, mode):
+    from atmem import _engine
+
+    with closing(connect(path, policy=policy, mode=mode)) as conn:
+        try:
+            _engine.validate_memory_store(conn)
+            yield conn
+        except conn.DatabaseError as exc:
+            # SQLCipher and sqlite3 expose separate DB-API exception classes.
+            raise RuntimeError(str(exc)) from exc
+
+
+@contextmanager
 def watch_connection(path):
     """Open a live, read-only owner feed without initializing a household."""
-    from contextlib import closing
-    from atmem import _engine
     from atmem.filters import register_sql_functions
 
     policy = HouseholdPolicy.load(path)
     # Inspect before acquiring the household lock, which can create a lock file.
-    with closing(connect(path, policy=policy, mode="inspect")) as probe:
-        _engine.validate_memory_store(probe)
+    with _validated_watch_connection(path, policy, "inspect"):
+        pass
     with HouseholdLock(policy):
         policy = HouseholdPolicy.load(path)
-        with closing(connect(path, policy=policy, mode="read_only")) as conn:
-            _engine.validate_memory_store(conn)
+        with _validated_watch_connection(path, policy, "read_only") as conn:
             conn.row_factory = row_factory_for(policy)
             register_sql_functions(conn)
             yield conn
