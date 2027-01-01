@@ -54,6 +54,11 @@ impl MemorySubscription {
         let memory = self.memory.bind(py);
         let store = memory.getattr("store")?;
         let conn = store.getattr("_conn")?;
+        if conn.getattr("in_transaction")?.is_truthy()? {
+            return Err(PyValueError::new_err(
+                "poll after the current memory transaction commits",
+            ));
+        }
         let rows=conn.call_method1("execute",(
             "SELECT sequence,event_id,event_type,record_id FROM audit_log WHERE subject_id=? AND sequence>? AND event_type LIKE 'memory.%' ORDER BY sequence LIMIT 64",
             (&self.subject,self.cursor)))?.call_method0("fetchall")?;

@@ -17,6 +17,7 @@ class BrokerMCP(MCPServer):
 
     def _tool_definitions(self):
         schemas = {
+            "after": {"type": "integer", "minimum": 0}, "threshold": {"type": "number", "minimum": -1, "maximum": 1},
             "body": {}, "agents": {"type": "array", "items": {"type": "string"}},
             "below": {"type": "boolean"}, "limit": {"type": "integer"},
         }

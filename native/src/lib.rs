@@ -1,4 +1,8 @@
+mod access;
+mod backend;
+mod connectors;
 mod memory;
+mod owner;
 mod records;
 use pyo3::exceptions::{PyIOError, PyValueError};
 use pyo3::prelude::*;
@@ -245,6 +249,8 @@ fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResul
 
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(backend::broker_route, m)?)?;
+    m.add_function(wrap_pyfunction!(backend::events, m)?)?;
     m.add_function(wrap_pyfunction!(mode, m)?)?;
     m.add_function(wrap_pyfunction!(lease, m)?)?;
     m.add_function(wrap_pyfunction!(confirm, m)?)?;
@@ -253,6 +259,20 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(records::open, m)?)?;
     m.add_function(wrap_pyfunction!(records::withdraw, m)?)?;
     m.add_function(wrap_pyfunction!(records::status, m)?)?;
+    m.add_function(wrap_pyfunction!(access::pass_on, m)?)?;
+    m.add_function(wrap_pyfunction!(access::member, m)?)?;
+    m.add_function(wrap_pyfunction!(access::block, m)?)?;
+    m.add_function(wrap_pyfunction!(access::failures, m)?)?;
+    m.add_function(wrap_pyfunction!(access::recover, m)?)?;
+    m.add_function(wrap_pyfunction!(access::search, m)?)?;
+    m.add_function(wrap_pyfunction!(owner::create_workspace, m)?)?;
+    m.add_function(wrap_pyfunction!(owner::enrol, m)?)?;
+    m.add_function(wrap_pyfunction!(owner::revoke, m)?)?;
+    m.add_function(wrap_pyfunction!(owner::identity, m)?)?;
+    m.add_function(wrap_pyfunction!(connectors::ingest_kafka, m)?)?;
+    m.add_function(wrap_pyfunction!(connectors::jetstream_notice, m)?)?;
+    m.add_function(wrap_pyfunction!(connectors::check_ack, m)?)?;
+    m.add_function(wrap_pyfunction!(connectors::probe, m)?)?;
     m.add_class::<memory::MemorySubscription>()?;
     m.add_class::<Subscription>()?;
     Ok(())

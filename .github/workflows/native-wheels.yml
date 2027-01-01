@@ -51,7 +51,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e . pytest
+      - name: Start disposable connector services
+        run: |
+          docker run -d --name atmem-test-kafka -p 127.0.0.1:9092:9092 apache/kafka:4.1.1
+          docker run -d --name atmem-test-nats -p 127.0.0.1:4222:4222 nats:2.11-alpine -js
+      - run: python -m pip install -e ".[kafka,jetstream]" pytest
       - run: python -m pytest -q tests/broker
         env:
+          ATMEM_TEST_NATS: nats://127.0.0.1:4222
+          ATMEM_TEST_KAFKA: 127.0.0.1:9092
           ATMEM_TEST_BROKER_DSN: postgresql://postgres:disposable@localhost:5432/postgres

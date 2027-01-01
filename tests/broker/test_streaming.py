@@ -104,3 +104,29 @@ def test_canonical_stream_subjects_and_persisted_resume(tmp_path, monkeypatch):
         assert resumed.poll()[0]["seq"] > last
     finally:
         reopened.close()
+
+
+def test_mcp_subscription_uses_current_permissions(tmp_path, monkeypatch):
+    from atmem.broker.cli import invoke
+    import json
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    broker = Broker(tmp_path / "broker.db")
+    try:
+        broker.create_workspace("lab")
+        key = broker.enrol("lab", "agent")
+        session = broker.session(key)
+        receipt = session.share("example", agents=["agent"])
+        with pytest.raises(ValueError, match="mode"):
+            invoke(session, "events", {})
+        _engine.mode(tmp_path, "streaming")
+        page = json.loads(invoke(session, "events", {"after": 0}))
+        assert page == {"events": [{"seq": 1, "receipt": receipt}], "cursor": 1}
+        for bad_args in ({"after": True}, {"threshold": False}, {"caller": "owner"}):
+            with pytest.raises(ValueError):
+                invoke(session, "events", bad_args)
+        broker.revoke("lab", "agent")
+        with pytest.raises(Refused):
+            invoke(session, "events", {})
+    finally:
+        broker.close()

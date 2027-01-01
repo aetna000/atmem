@@ -10,6 +10,7 @@ import sys
 # Only this list is reachable from an agent. Owner operations stay on the CLI.
 OPERATIONS = {
     "share": ("Share an exact JSON record with agents or a group.", ["body"], ["agents", "group", "below", "request_id"]),
+    "events": ("Read the next page of permitted shared events from a sequence cursor.", [], ["after", "query", "threshold"]),
     "pull": ("Lease the oldest pending record. Confirm it after handling.", [], []),
     "confirm": ("Acknowledge a delivered receipt.", ["receipt"], []),
     "open": ("Open a readable receipt.", ["receipt"], []),
@@ -33,8 +34,8 @@ def invoke(session, name, args):
     if not set(required) <= args.keys() <= set(required + optional):
         raise ValueError("missing or unexpected arguments")
     for field, value in args.items():
-        expected = {"below": bool, "limit": int, "agents": list}.get(field, str)
-        if field != "body" and type(value) is not expected:
+        expected = {"below": (bool,), "limit": (int,), "after": (int,), "threshold": (int, float), "agents": (list,)}.get(field, (str,))
+        if field != "body" and type(value) not in expected:
             raise ValueError(f"invalid {field}")
         if field == "agents" and not all(isinstance(item, str) for item in value):
             raise ValueError("expected agent names")
@@ -82,26 +83,14 @@ def run(args):
     from . import Broker, PostgresBroker
 
     from atmem import _engine
-    from atmem.home.layout import resolve_home
-
-    home = resolve_home()
-    operating_mode = _engine.mode(home, None)
-    if args.action == "watch" and operating_mode == "classic":
-        raise ValueError("select streaming or distributed with atmem mode first")
-    if operating_mode == "distributed" and args.db:
-        raise ValueError("distributed mode uses ATMEM_BROKER_DSN")
-    if operating_mode == "streaming" and not args.db and not args.postgres:
-        args.db = home / "broker" / "streaming.db"
-        if args.action == "create":
-            args.db.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if args.postgres or operating_mode == "distributed":
+    selected = _engine.broker_route(args.db, args.postgres, args.action)
+    if selected is None:
         dsn = os.environ.get("ATMEM_BROKER_DSN")
         if not dsn:
             raise ValueError("set ATMEM_BROKER_DSN")
         broker = PostgresBroker(dsn, initialize=args.action == "create")
     else:
-        if args.db is None:
-            raise ValueError("specify --db or --postgres for the Classic broker")
+        args.db = Path(selected)
         if not args.db.exists():
             if args.action != "create":
                 raise ValueError("create the broker store first")
