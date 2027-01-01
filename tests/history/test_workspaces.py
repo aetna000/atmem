@@ -153,3 +153,28 @@ def test_an_agent_without_projects_is_told_what_the_user_can_do(two, monkeypatch
             assert 'atmem history workspace add "Client C" --project DIR' in outcome["hint"]
     finally:
         service.close()
+
+
+def test_an_agent_reads_the_index_that_the_main_home_encrypted(two, monkeypatch):
+    """`atmem history enable` encrypts the shared index with the main home's key. An agent set up from
+    atmem.ai runs in a home of its own, and has to open that index all the same."""
+    pytest.importorskip("sqlcipher3")
+    from atmem.core.storage import HouseholdPolicy
+
+    main, homes, folders = two
+    database = main / "memory" / "memories.db"
+    database.parent.mkdir(parents=True, exist_ok=True)
+    HouseholdPolicy(str(database), database.parent / "memories.db.encryption.json", None, "encrypted", "file",
+                    "key-1", "salt-1").write()
+    key = main / "identity" / "keys" / "db.key"
+    key.parent.mkdir(parents=True)
+    key.write_text("cd" * 32)
+    key.chmod(0o600)
+    assert cli("add", "Client A", "--project", folders["alpha"]).returncode == 0
+    HistoryStore.open_default().close()
+    index = main / "history" / "history.db"
+    assert not index.read_bytes().startswith(b"SQLite format 3")
+    monkeypatch.setenv("ATMEM_HOME", str(homes[A]))
+    monkeypatch.delenv("ATMEM_DB", raising=False)
+    found = seen(homes[A])
+    assert "Heron" in found and "Osprey" not in found

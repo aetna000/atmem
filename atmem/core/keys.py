@@ -50,6 +50,11 @@ def key_path_for(database_path: str | Path) -> Path:
     home = workspace_home(database_path)
     if home is None or DEFAULT_KEY_PATH != _IMPORT_KEY_PATH:
         return default_key_path()
+    return home_key_path(home)
+
+
+def home_key_path(home: Path) -> Path:
+    """The key file of one AtMem Home, whichever home this process runs in."""
     canonical, legacy = home / "identity" / "keys" / "db.key", home / "keys" / "db.key"
     return legacy if legacy.exists() and not canonical.exists() else canonical
 
@@ -169,15 +174,17 @@ def initialize_keys(database_path: str | Path, *, backend: str = "file") -> dict
     return key_status(database_path)
 
 
-def resolve_database_key(policy: HouseholdPolicy) -> str:
+def resolve_database_key(policy: HouseholdPolicy, home: Path | None = None) -> str:
+    """The key of an encrypted household. ``home`` names the AtMem Home that keeps its key file, when it is another one."""
     override = os.environ.get(KEY_ENV)
     if override:
         return _validate_key(override)
     if policy.backend == "file":
+        path = home_key_path(home) if home else key_path_for(policy.database_path)
         try:
-            return _read_file_key(key_path_for(policy.database_path))
+            return _read_file_key(path)
         except FileNotFoundError as exc:
-            raise RuntimeError(f"database key file is missing: {key_path_for(policy.database_path)}") from exc
+            raise RuntimeError(f"database key file is missing: {path}") from exc
     if policy.backend == "keyring":
         try:
             import keyring
