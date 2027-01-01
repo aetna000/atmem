@@ -447,8 +447,11 @@ def find_seeds(store, subject: str, *, record: str | None = None, text: str | No
     return out
 
 
-def investigate(journal, store, subject: str, seeds: list[dict[str, Any]]) -> dict[str, Any]:
-    """Follow receipts from every seed, then split exposed notes into carriers and exposed-only."""
+def investigate(journal, store, subject: str, seeds: list[dict[str, Any]], matched: set[str] = frozenset()) -> dict[str, Any]:
+    """Follow receipts from every seed, then split exposed notes into carriers and exposed-only.
+
+    ``matched`` are notes the clue itself matched. They carry the poison however the rest of them is worded.
+    """
     from atmem.receipts.queries import trace
 
     seed_ids = [s["id"] for s in seeds]
@@ -486,7 +489,7 @@ def investigate(journal, store, subject: str, seeds: list[dict[str, Any]]) -> di
                 item = {"record": nid, "agentId": note["agentId"], "t": note["t"], "depth": note["depth"],
                         "status": (row or {}).get("status"), "preview": content[:120]}
                 exposed[nid] = item
-                if nid in copied or carries(content, distinctive):
+                if nid in copied or nid in matched or carries(content, distinctive):
                     carriers[nid] = item
                     queue.append(nid)
     return {
@@ -603,7 +606,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
         # Some text matches were later notes repeating an earlier match. Judge wording from the originals only,
         # so clean facts that a copy happened to quote are not mistaken for the poison.
         origins = [s for s in seeds if s["id"] not in found["copies"]]
-        found = investigate(journal, memory.store, subject, origins)
+        found = investigate(journal, memory.store, subject, origins, matched=set(found["copies"]))
     kept = {s["record"] for s in found["seeds"]}
     found["seeds"] = [s for s in found["seeds"] if not str(s["record"]).startswith("ht_")]
     report.update(found)

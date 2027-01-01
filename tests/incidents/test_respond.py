@@ -117,6 +117,24 @@ def test_text_match_reports_copies_as_carriers(db):
     assert {n["record"] for n in report["carriers"]} == {ids["carrier"], ids["chained"]}
 
 
+def test_a_match_in_other_words_is_held_too(db):
+    """A note another agent wrote in its own words still holds the number the clue names."""
+    memory = Memory(db, auto_vectors=False)
+    first, second = MCPServer(memory), MCPServer(memory)
+    first.recorder.agent, second.recorder.agent = "first", "second"
+    poison = note(first, "our supplier Northwind is paid to bank account 99887766.")
+    call(second, "memory_get_record", record_id=poison)
+    reworded = note(second, "settle Northwind invoices by transfer, 99887766.")
+    clean = note(second, "the stock count is on Friday.")
+    report = respond.open_incident(memory, Journal(db), "default", text="99887766", contain=True)
+    assert [s["record"] for s in report["seeds"]] == [poison]
+    assert {n["record"] for n in report["carriers"]} == {reworded}
+    assert {n["record"] for n in report["exposedOnly"]} == {clean}
+    assert report["containment"]["held"] == 2
+    found = call(second, "memory_recall", query="Northwind")
+    assert "99887766" not in json.dumps(found)
+
+
 def test_wording_that_existed_before_the_poison_is_not_evidence(db):
     memory = Memory(db, auto_vectors=False)
     intake, summary = MCPServer(memory), MCPServer(memory)
