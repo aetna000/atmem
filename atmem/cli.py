@@ -486,7 +486,7 @@ def _user_home() -> Path:
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
     "search", "list", "show", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
-    "discover", "broker", "mode",
+    "discover", "broker", "mode", "watch",
 )
 
 
@@ -608,6 +608,13 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     subparsers = parser.add_subparsers(dest="command")
     from atmem.broker.cli import register as register_broker
     register_broker(subparsers)
+    watch_parser = subparsers.add_parser("watch", help="Watch committed memory events in a local subject")
+    watch_parser.add_argument("--subject", required=True)
+    watch_parser.add_argument("--db", type=Path)
+    watch_parser.add_argument("--after", type=int, default=0)
+    watch_parser.add_argument("--query")
+    watch_parser.add_argument("--threshold", type=float, default=0.6)
+    watch_parser.add_argument("--once", action="store_true")
     mode_parser = subparsers.add_parser("mode", help="Show or set the operating mode for this AtMem Home")
     mode_parser.add_argument("value", nargs="?", choices=("classic", "streaming", "distributed"))
 
@@ -2252,6 +2259,17 @@ or input errors.""",
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)
     args = parser.parse_args()
+    if args.command == "watch":
+        from atmem import _engine
+        memory = Memory(args.db)
+        try:
+            subscription = memory.subscribe(args.subject, after=args.after, query=args.query, threshold=args.threshold)
+            _engine.watch(subscription, args.once)
+        except ValueError as error:
+            parser.error(str(error))
+        finally:
+            memory.close()
+        return
     if args.command == "mode":
         from atmem import _engine
         from atmem.home.layout import resolve_home

@@ -74,3 +74,33 @@ def test_semantic_filter_and_checkpoint(tmp_path, monkeypatch):
         assert stream.cursor == 3
     finally:
         b.close()
+
+
+def test_canonical_stream_subjects_and_persisted_resume(tmp_path, monkeypatch):
+    from atmem.memory import Memory
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    db = tmp_path / "owner.db"
+    memory = Memory(db, auto_vectors=False)
+    try:
+        with pytest.raises(ValueError, match="enable streaming"):
+            memory.subscribe("alice")
+        _engine.mode(tmp_path, "streaming")
+        subscription = memory.subscribe("alice")
+        memory.add("My preferred editor is Vim.", user_id="bob", infer=False)
+        memory.add("My preferred editor is Zed.", user_id="alice", infer=False)
+        events = subscription.poll()
+        assert events and any(event["type"] == "memory.record_created" for event in events)
+        assert all("Zed" not in str(event) for event in events)
+        last = subscription.cursor
+        assert subscription.poll() == []
+    finally:
+        memory.close()
+    reopened = Memory(db, auto_vectors=False)
+    try:
+        resumed = reopened.subscribe("alice", after=last)
+        assert resumed.poll() == []
+        reopened.add("I prefer tea.", user_id="alice", infer=False)
+        assert resumed.poll()[0]["seq"] > last
+    finally:
+        reopened.close()

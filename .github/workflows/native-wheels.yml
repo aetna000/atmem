@@ -24,12 +24,14 @@ jobs:
       - uses: pypa/cibuildwheel@v3.2.1
         env:
           CIBW_BUILD: "cp310-*"
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
           CIBW_SKIP: "*-musllinux*"
           CIBW_ARCHS: ${{ matrix.arch }}
           CIBW_BEFORE_ALL_LINUX: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal"
           CIBW_ENVIRONMENT_LINUX: 'PATH="$HOME/.cargo/bin:$PATH"'
           CIBW_TEST_REQUIRES: pytest
-          CIBW_TEST_COMMAND: "python -m pytest -o pythonpath= -q {project}/tests/broker"
+          CIBW_TEST_SOURCES: "tests/broker"
+          CIBW_TEST_COMMAND: "python -m pytest -q"
       - uses: actions/upload-artifact@v4
         with:
           name: native-${{ matrix.os }}

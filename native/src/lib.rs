@@ -1,3 +1,4 @@
+mod memory;
 mod records;
 use pyo3::exceptions::{PyIOError, PyValueError};
 use pyo3::prelude::*;
@@ -104,12 +105,45 @@ fn cosine(a: &[f64], b: &[f64]) -> PyResult<f64> {
     Ok(score.clamp(-1., 1.))
 }
 
+struct SemanticFilter {
+    model: Py<PyAny>,
+    query: Vec<f64>,
+    threshold: f64,
+}
+
+impl SemanticFilter {
+    fn load(py: Python<'_>, query: Option<&str>, threshold: f64) -> PyResult<Option<Self>> {
+        if !(-1.0..=1.0).contains(&threshold) || query.is_some_and(|q| q.trim().is_empty()) {
+            return Err(PyValueError::new_err("invalid semantic query or threshold"));
+        }
+        let Some(query) = query else {
+            return Ok(None);
+        };
+        let model = py
+            .import("atmem.semantic.builtin")?
+            .getattr("OnnxEmbedder")?
+            .call0()?;
+        let vector = model.call_method1("embed_query", (query,))?.extract()?;
+        Ok(Some(Self {
+            model: model.unbind(),
+            query: vector,
+            threshold,
+        }))
+    }
+    fn similarity(&self, py: Python<'_>, text: String) -> PyResult<Option<f64>> {
+        let docs = self
+            .model
+            .bind(py)
+            .call_method1("embed_documents", (vec![text],))?;
+        let score = cosine(&self.query, &docs.get_item(0)?.extract::<Vec<f64>>()?)?;
+        Ok((score >= self.threshold).then_some(score))
+    }
+}
+
 #[pyclass]
 struct Subscription {
     cursor: i64,
-    model: Option<Py<PyAny>>,
-    query: Vec<f64>,
-    threshold: f64,
+    filter: Option<SemanticFilter>,
     session: Py<PyAny>,
 }
 
@@ -124,30 +158,13 @@ impl Subscription {
         query: Option<&str>,
         threshold: f64,
     ) -> PyResult<Self> {
-        if after < 0
-            || !(-1.0..=1.0).contains(&threshold)
-            || query.is_some_and(|q| q.trim().is_empty())
-        {
-            return Err(PyValueError::new_err(
-                "invalid cursor, semantic query or similarity threshold",
-            ));
+        if after < 0 {
+            return Err(PyValueError::new_err("negative cursor"));
         }
         session.bind(py).call_method1("_me", ("read",))?;
-        let (model, vector) = if let Some(q) = query {
-            let model = py
-                .import("atmem.semantic.builtin")?
-                .getattr("OnnxEmbedder")?
-                .call0()?;
-            let vector = model.call_method1("embed_query", (q,))?.extract()?;
-            (Some(model.unbind()), vector)
-        } else {
-            (None, Vec::new())
-        };
         Ok(Self {
             cursor: after,
-            model,
-            query: vector,
-            threshold,
+            filter: SemanticFilter::load(py, query, threshold)?,
             session,
         })
     }
@@ -180,7 +197,7 @@ impl Subscription {
                 continue;
             }
             let event = PyDict::new(py);
-            if let Some(model) = &self.model {
+            if let Some(filter) = &self.filter {
                 let body = record.getattr("body")?;
                 let text = match body.extract::<String>() {
                     Ok(text) => text,
@@ -189,13 +206,9 @@ impl Subscription {
                         .call_method1("dumps", (body,))?
                         .extract()?,
                 };
-                let docs = model
-                    .bind(py)
-                    .call_method1("embed_documents", (vec![text],))?;
-                let score = cosine(&self.query, &docs.get_item(0)?.extract::<Vec<f64>>()?)?;
-                if score < self.threshold {
+                let Some(score) = filter.similarity(py, text)? else {
                     continue;
-                }
+                };
                 event.set_item("similarity", score)?;
             }
             event.set_item("seq", next)?;
@@ -208,10 +221,10 @@ impl Subscription {
 }
 
 #[pyfunction]
-fn watch(py: Python<'_>, mut subscription: PyRefMut<'_, Subscription>, once: bool) -> PyResult<()> {
+fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResult<()> {
     loop {
-        let previous = subscription.cursor;
-        let page = subscription.poll(py)?;
+        let previous: i64 = subscription.getattr("cursor")?.extract()?;
+        let page = subscription.call_method0("poll")?.cast_into::<PyList>()?;
         for event in page.iter() {
             let line = py.import("json")?.call_method1("dumps", (event,))?;
             let kw = PyDict::new(py);
@@ -220,7 +233,7 @@ fn watch(py: Python<'_>, mut subscription: PyRefMut<'_, Subscription>, once: boo
                 .getattr("print")?
                 .call((line,), Some(&kw))?;
         }
-        if previous == subscription.cursor {
+        if previous == subscription.getattr("cursor")?.extract::<i64>()? {
             if once {
                 return Ok(());
             }
@@ -240,6 +253,7 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(records::open, m)?)?;
     m.add_function(wrap_pyfunction!(records::withdraw, m)?)?;
     m.add_function(wrap_pyfunction!(records::status, m)?)?;
+    m.add_class::<memory::MemorySubscription>()?;
     m.add_class::<Subscription>()?;
     Ok(())
 }
