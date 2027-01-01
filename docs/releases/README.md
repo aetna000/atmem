@@ -18,6 +18,10 @@ Every AtMem release, newest first, and what each one does for you.
 
 ## Releases
 
+### [2.9.6b2](v2.9.6b2.md) · Beta candidate
+
+Opt in to local memory subscriptions or a distributed PostgreSQL broker. Existing installations start in Classic mode.
+
 ### [2.9.6b1](v2.9.6b1.md) · Beta
 
 Share exact records with named agents and groups. Track confirmation and retry deliveries.
