@@ -10,6 +10,12 @@ Open an [issue](https://github.com/aetna000/atmem/issues/new/choose) and pick
 the bug or feature template. For a security problem, don't open an issue;
 follow [SECURITY.md](SECURITY.md).
 
+## Rust engine development
+
+Starting with 2.9.6b2, implement new AtMem features in Rust under `native/src/`. The existing Python implementation is in maintenance mode. Use thin bindings to expose native functionality through the Python SDK, CLI, MCP and existing integrations. Preserve the stable interfaces and the existing Home format when porting a feature.
+
+Install the Rust toolchain for your build machine before an editable install. Run `cargo fmt --check --manifest-path native/Cargo.toml`, rebuild with `python -m pip install -e .`, then run `python -m pytest -q tests/broker`. Published platform wheels include the compiled engine. The release checks exercise the installed wheels on Windows, Linux and macOS.
+
 ## Set up
 
 ```bash
