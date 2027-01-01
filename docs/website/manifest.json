@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.6b1",
+  "version": "2.9.6b2",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -12,9 +12,9 @@
   },
   "pages": [
     {
-      "slug": "releases/2.9.6b1",
-      "title": "AtMem 2.9.6b1 — Shared records between agents",
-      "source": "docs/releases/v2.9.6b1.md"
+      "slug": "releases/2.9.6b2",
+      "title": "AtMem 2.9.6b2 — Shared records between agents",
+      "source": "docs/releases/v2.9.6b2.md"
     },
     {
       "slug": "reference/memory-broker",

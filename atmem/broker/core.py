@@ -266,27 +266,9 @@ class Session:
         if reasons := screen_content(text, trusted=True).reason_codes:
             raise ValueError("AtMem does not store this content: " + ", ".join(reasons))
         digest = _digest(json.dumps([text, names, reach, target]))
-        b = self._broker
-        with b._change():
-            me = self._me("write")
-            space = me["workspace"]
-            if request_id is not None:
-                old = b._one("SELECT receipt, request_sha256 FROM broker_records "
-                             "WHERE workspace = ? AND author = ? AND request_id = ?", space, me["name"], request_id)
-                if old:
-                    if old["request_sha256"] != digest:
-                        raise Conflict("this request ID was used for a different record")
-                    return old["receipt"]
-            for name in names:
-                self._agent(space, name)
-            seq, receipt = b._last_seq(space) + 1, uuid.uuid4().hex
-            b._db.execute("UPDATE broker_workspaces SET last_seq = ? WHERE name = ?", (seq, space))
-            b._db.execute("INSERT INTO broker_records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (
-                receipt, space, seq, me["name"], reach, target, text, request_id, digest,
-                datetime.now(timezone.utc).isoformat()))
-            b._db.executemany("INSERT INTO broker_recipients VALUES (?, ?, ?)",
-                              [(receipt, name, me["name"]) for name in names])
-        return receipt
+        from atmem import _engine
+        with self._broker._change():
+            return _engine.share(self, text, names, reach, target, digest, request_id)
 
     def pass_on(self, receipt: str, agent: str) -> None:
         """Give another agent a record this one is entitled to. It keeps its author, content and receipt."""
@@ -307,50 +289,27 @@ class Session:
 
     def withdraw(self, receipt: str) -> None:
         """The author takes a record back. Its text is erased and nobody can open it again."""
-        b = self._broker
-        with b._change():
-            me = self._me()
-            done = b._db.execute("UPDATE broker_records SET body = NULL WHERE receipt = ? AND workspace = ? AND author = ?",
-                                 (receipt, me["workspace"], me["name"]))
-            if done.rowcount != 1:
-                raise Refused("only the author can withdraw a record")
+        from atmem import _engine
+        with self._broker._change():
+            _engine.withdraw(self, receipt)
 
     # ------------------------------------------------------------------ reading
     def pull(self) -> Record | None:
         """The next record for this agent, oldest first, or None. Confirm it once it is handled."""
-        b = self._broker
-        with b._change():
-            me, now = self._me("read"), b._clock()
-            row = b._one(f"""
-                SELECT r.*, COALESCE(d.attempts, 0) AS attempts FROM broker_agents a
-                JOIN broker_records r ON r.workspace = a.workspace
-                LEFT JOIN broker_deliveries d ON d.receipt = r.receipt AND d.agent = a.name
-                WHERE a.key_sha256 = ? AND ({MAY_READ})
-                  AND (d.receipt IS NULL OR (d.confirmed = 0 AND d.attempts < ? AND d.last_at <= ?))
-                ORDER BY r.seq LIMIT 1""", self._key, b.tries, now - b.retry_after)
-            if row is None:
-                return None
-            b._db.execute("INSERT INTO broker_deliveries VALUES (?, ?, 1, ?, 0) ON CONFLICT (receipt, agent) "
-                          "DO UPDATE SET attempts = broker_deliveries.attempts + 1, last_at = excluded.last_at",
-                          (row["receipt"], me["name"], now))
-            return self._record(row, row["attempts"] + 1)
+        from atmem import _engine
+        with self._broker._change():
+            return _engine.lease(self)
 
     def confirm(self, receipt: str) -> None:
-        """Say that a delivered record was handled, so that it does not come again."""
-        b = self._broker
-        with b._change():
-            me = self._me("read")
-            done = b._db.execute("UPDATE broker_deliveries SET confirmed = 1 WHERE receipt = ? AND agent = ?",
-                                 (receipt, me["name"]))
-            if done.rowcount != 1:
-                raise Refused("this record was not delivered to you")
+        """Acknowledge an existing delivery for this workspace and agent."""
+        from atmem import _engine
+        with self._broker._change():
+            _engine.confirm(self, receipt)
 
     def open(self, receipt: str) -> Record | None:
         """The record behind a receipt, or None. Unknown and forbidden look the same."""
-        self._me()
-        row = self._broker._one(f"SELECT r.* FROM broker_records r, broker_agents a "
-                                f"WHERE r.receipt = ? AND a.key_sha256 = ? AND ({MAY_READ})", receipt, self._key)
-        return self._record(row) if row else None
+        from atmem import _engine
+        return _engine.open(self, receipt)
 
     def search(self, words: str, *, limit: int = 50) -> list[Record]:
         """Readable records that contain every word, newest first."""
@@ -368,19 +327,9 @@ class Session:
     # ------------------------------------------------------------------ receipts to the sender
     def status(self, receipt: str) -> dict[str, str]:
         """For the author only: stored, delivered, acknowledged or failed, for each agent entitled to it."""
-        b = self._broker
-        with b._lock:
-            me = self._me()
-            if not b._one("SELECT 1 FROM broker_records WHERE receipt = ? AND workspace = ? AND author = ?",
-                          receipt, me["workspace"], me["name"]):
-                raise Refused("only the author is told who has a record")
-            rows = b._all(f"SELECT a.name, d.attempts, d.last_at, d.confirmed FROM broker_records r "
-                          f"JOIN broker_agents a ON a.workspace = r.workspace "
-                          f"LEFT JOIN broker_deliveries d ON d.receipt = r.receipt AND d.agent = a.name "
-                          f"WHERE r.receipt = ? AND ({MAY_READ}) ORDER BY a.name", receipt)
-        late = b._clock() - b.retry_after
-        return {r["name"]: "stored" if r["attempts"] is None else "acknowledged" if r["confirmed"]
-                else "failed" if r["attempts"] >= b.tries and r["last_at"] <= late else "delivered" for r in rows}
+        from atmem import _engine
+        with self._broker._lock:
+            return _engine.status(self, receipt)
 
     # ------------------------------------------------------------------ administration
     def _administer(self, agent: str) -> sqlite3.Row:

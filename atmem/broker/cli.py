@@ -43,7 +43,7 @@ def invoke(session, name, args):
 
 def register(commands):
     parser = commands.add_parser("broker", help="Manage shared records, agent inboxes and receipts")
-    store = parser.add_mutually_exclusive_group(required=True)
+    store = parser.add_mutually_exclusive_group()
     store.add_argument("--db", type=Path, help="Dedicated unencrypted SQLite broker file")
     store.add_argument("--postgres", action="store_true", help="Use ATMEM_BROKER_DSN")
     subs = parser.add_subparsers(dest="action", required=True)
@@ -56,6 +56,12 @@ def register(commands):
             sub.add_argument("--group")
             sub.add_argument("--rights", nargs="+", choices=["read", "write", "share", "admin"], required=True)
             sub.add_argument("--key-file", type=Path, required=True)
+    watch = subs.add_parser("watch", help="Stream authorized shared-record receipts as JSON lines")
+    watch.add_argument("--key-file", type=Path, required=True)
+    watch.add_argument("--after", type=int, default=0, help="Resume after this workspace sequence number")
+    watch.add_argument("--query", help="Filter with the installed offline semantic model")
+    watch.add_argument("--threshold", type=float, default=0.6)
+    watch.add_argument("--once", action="store_true", help="Replay available records and exit")
     sync = subs.add_parser("sync", help="Send broker metadata to the connected AtMem.ai dashboard")
     sync.add_argument("workspace")
     sync.add_argument("--credential-file", type=Path, required=True)
@@ -75,12 +81,27 @@ def register(commands):
 def run(args):
     from . import Broker, PostgresBroker
 
-    if args.postgres:
+    from atmem import _engine
+    from atmem.home.layout import resolve_home
+
+    home = resolve_home()
+    operating_mode = _engine.mode(home, None)
+    if args.action == "watch" and operating_mode == "classic":
+        raise ValueError("select streaming or distributed with atmem mode first")
+    if operating_mode == "distributed" and args.db:
+        raise ValueError("distributed mode uses ATMEM_BROKER_DSN")
+    if operating_mode == "streaming" and not args.db and not args.postgres:
+        args.db = home / "broker" / "streaming.db"
+        if args.action == "create":
+            args.db.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if args.postgres or operating_mode == "distributed":
         dsn = os.environ.get("ATMEM_BROKER_DSN")
         if not dsn:
             raise ValueError("set ATMEM_BROKER_DSN")
         broker = PostgresBroker(dsn, initialize=args.action == "create")
     else:
+        if args.db is None:
+            raise ValueError("specify --db or --postgres for the Classic broker")
         if not args.db.exists():
             if args.action != "create":
                 raise ValueError("create the broker store first")
@@ -119,7 +140,10 @@ def run(args):
             broker.revoke(args.workspace, args.agent)
         else:
             session = broker.session(args.key_file.read_text().strip())
-            if args.action == "mcp":
+            if args.action == "watch":
+                stream = _engine.Subscription(session, args.after, args.query, args.threshold)
+                _engine.watch(stream, args.once)
+            elif args.action == "mcp":
                 from .mcp import BrokerMCP
                 BrokerMCP(session).serve()
             else:

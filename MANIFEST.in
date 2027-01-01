@@ -11,3 +11,5 @@ global-exclude __pycache__
 global-exclude .DS_Store
 include atmem/control/assets/team-examples.json
 recursive-include atmem/control/assets *.jpg *.html *.css *.js *.woff2 *.txt
+include native/Cargo.toml native/Cargo.lock
+recursive-include native/src *.rs

@@ -13,6 +13,9 @@ permissions:
   contents: read
 
 jobs:
+  native-wheels:
+    uses: ./.github/workflows/native-wheels.yml
+
   unit-tests:
     name: Python ${{ matrix.python-version }} tests
     if: ${{ !cancelled() && !failure() && !(github.ref_type == 'tag' && contains(github.ref_name, 'b')) }}
@@ -136,7 +139,7 @@ jobs:
   build:
     name: Build release artifacts
     if: ${{ !cancelled() && !failure() }}
-    needs: [unit-tests, atbot-tests, latest-frameworks, provider-extras, openclaw-plugin]
+    needs: [native-wheels, unit-tests, atbot-tests, latest-frameworks, provider-extras, openclaw-plugin]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -176,6 +179,14 @@ jobs:
         run: |
           python -m pip wheel --no-deps --wheel-dir rebuilt dist/*.tar.gz
           python -m pip wheel --no-deps --wheel-dir atbot-rebuilt atbot-dist/*.tar.gz
+      - name: Collect platform wheels tested on their native runners
+        run: rm dist/*.whl
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: dist
+      - run: python -m twine check dist/*
       - uses: actions/upload-artifact@v4
         with:
           name: release-distributions
@@ -240,7 +251,7 @@ jobs:
           path: atbot-dist
       - name: Install and exercise wheel
         run: |
-          python -m pip install atbot-dist/*.whl dist/*.whl
+          python -m pip install atbot-dist/*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')"
           python -m pip check
           cd "$RUNNER_TEMP"
           python -c "import importlib.util; from importlib.metadata import version; assert importlib.util.find_spec('mem0') is None; assert importlib.util.find_spec('langgraph') is None; assert importlib.util.find_spec('pydantic_ai') is None; assert importlib.util.find_spec('atflows') is None"
@@ -269,7 +280,7 @@ jobs:
           path: atbot-dist
       - name: Exercise opt-in AtFlows handoff from installed wheels
         run: |
-          python -m pip install atbot-dist/*.whl dist/*.whl atflows==0.1.8
+          python -m pip install atbot-dist/*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')" atflows==0.1.8
           python -c "from importlib.metadata import version; assert version('atflows') == '0.1.8'"
           python -m pip check
           cd "$RUNNER_TEMP"
@@ -297,7 +308,7 @@ jobs:
       - name: Install wheel and initialize without system Bun
         shell: pwsh
         run: |
-          $wheel = Get-ChildItem dist\atmem-*.whl | Select-Object -First 1
+          $wheel = Get-ChildItem dist\atmem-*-win_amd64.whl | Select-Object -First 1
           $atbot = Get-ChildItem atbot-dist\atmem_atbot-*.whl | Select-Object -First 1
           python -m pip install $atbot.FullName $wheel.FullName atflows==0.1.8
           python -m pip check
@@ -357,7 +368,7 @@ jobs:
           fi
           python3 -m venv /tmp/atmem-wheel-env
           . /tmp/atmem-wheel-env/bin/activate
-          python -m pip install atbot-dist/atmem_atbot-*.whl dist/atmem-*.whl atflows==0.1.8
+          python -m pip install atbot-dist/atmem_atbot-*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')" atflows==0.1.8
           python -m pip check
           export ATMEM_HOME=/tmp/atmem-home
           atmem init --with-atflows --json --no-open >/tmp/atmem-init.json
@@ -405,7 +416,7 @@ jobs:
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" create "$RUNNER_TEMP/upgrade-data"
       - name: Upgrade in place and verify identity, evidence, and recall
         run: |
-          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade atbot-dist/*.whl dist/*.whl
+          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade atbot-dist/*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')"
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" verify "$RUNNER_TEMP/upgrade-data"
 

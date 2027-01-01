@@ -486,7 +486,7 @@ def _user_home() -> Path:
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
     "search", "list", "show", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
-    "discover", "broker",
+    "discover", "broker", "mode",
 )
 
 
@@ -608,6 +608,8 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     subparsers = parser.add_subparsers(dest="command")
     from atmem.broker.cli import register as register_broker
     register_broker(subparsers)
+    mode_parser = subparsers.add_parser("mode", help="Show or set the operating mode for this AtMem Home")
+    mode_parser.add_argument("value", nargs="?", choices=("classic", "streaming", "distributed"))
 
     setup_parser = subparsers.add_parser("setup", help="Connect an agent: with a key from atmem.ai, or with --local and no account")
     setup_parser.add_argument("--local", action="store_true", help="Connect without an atmem.ai account: memory, activity and control stay on this computer")
@@ -2250,6 +2252,11 @@ or input errors.""",
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)
     args = parser.parse_args()
+    if args.command == "mode":
+        from atmem import _engine
+        from atmem.home.layout import resolve_home
+        print(_engine.mode(resolve_home(), args.value))
+        return
     if args.command == "broker":
         from atmem.broker.cli import run as run_broker
         try:
