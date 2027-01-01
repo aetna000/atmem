@@ -112,6 +112,10 @@ delegated AtFlows asks for an AtMem username and password. It prints a versioned
 default; add `--human` to read it in the terminal. The report lists the errors AtFlows recorded in
 that session. See the [AtFlows guide](atflows.md) for setup.
 
+## Optional beta subscriptions
+
+With [2.9.6b2](../releases/v2.9.6b2.md) installed, run `atmem mode streaming` and then `atmem watch --subject alice` to follow local changes for that subject. A shared PostgreSQL broker supports `atmem mode distributed`. Run `atmem mode classic` to turn subscriptions off.
+
 ## Upgrade and recovery
 Follow the [2.9.5 release commands](../releases/v2.9.5.md) and
 [portable Home recovery](../data-storage-and-backup.md).

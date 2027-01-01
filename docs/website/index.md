@@ -51,5 +51,5 @@ AtMem records the memory each agent was shown and what its program reported. A p
 or a message is confirmed by the system that sent it. See
 [evidence and roles](evidence.md) to choose what is recorded.
 
-These pages describe AtMem 2.9.5. For an older version, read
+These guides cover stable AtMem 2.9.5. See the [2.9.6b2 beta](../releases/v2.9.6b2.md) for Rust subscriptions, preference corrections and the shared broker. For an older version, read
 [its release notes](releases.md).
