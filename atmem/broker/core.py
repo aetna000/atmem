@@ -30,6 +30,17 @@ RIGHTS = {"read", "write", "share", "admin"}
 MAX_BODY = 65_536
 MAX_RECIPIENTS = 1_000
 
+GRANT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS broker_stream_grants (
+  workspace TEXT NOT NULL REFERENCES broker_workspaces(name),
+  agent TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  receipt TEXT NOT NULL REFERENCES broker_records(receipt),
+  PRIMARY KEY (receipt, agent),
+  UNIQUE (workspace, agent, seq)
+)
+"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS broker_workspaces (
   name TEXT PRIMARY KEY,
@@ -81,7 +92,7 @@ CREATE TABLE IF NOT EXISTS broker_deliveries (
   confirmed INTEGER NOT NULL,
   PRIMARY KEY (receipt, agent)
 );
-"""
+""" + GRANT_SCHEMA
 
 # Agent ``a`` is entitled to record ``r``. A block on the group a record was shared with beats every
 # permission, including being named. A member sees what was shared after it joined.
@@ -127,15 +138,22 @@ def _checked(pattern: re.Pattern[str], value: Any, what: str) -> str:
 class Broker:
     """The owner's side: one database file, its workspaces and its agents."""
 
+    _read_only = False
+
     def __init__(self, path: str | Path, *, retry_after: float = 60.0, tries: int = 3,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time, read_only: bool = False) -> None:
         if retry_after <= 0 or type(tries) is not int or tries < 1:
             raise ValueError("retry_after must be positive and tries at least 1")
         self.retry_after, self.tries, self._clock = float(retry_after), tries, clock
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(str(path), timeout=30, isolation_level=None, check_same_thread=False)
+        self._read_only = read_only
+        database = Path(path).resolve().as_uri() + "?mode=ro" if read_only else str(path)
+        self._db = sqlite3.connect(database, uri=read_only, timeout=30, isolation_level=None, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         try:
+            if read_only:
+                self._db.execute("PRAGMA query_only=ON")
+                return
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
             self._db.execute("PRAGMA foreign_keys=ON")

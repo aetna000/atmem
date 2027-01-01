@@ -20,6 +20,26 @@ from atmem.core.storage import BackendCapabilities
 _issued_events = ContextVar("atmem_mcp_write_events", default=None)
 
 
+@contextmanager
+def watch_connection(path):
+    """Open a live, read-only owner feed without initializing a household."""
+    from contextlib import closing
+    from atmem import _engine
+    from atmem.filters import register_sql_functions
+
+    policy = HouseholdPolicy.load(path)
+    # Inspect before acquiring the household lock, which can create a lock file.
+    with closing(connect(path, policy=policy, mode="inspect")) as probe:
+        _engine.validate_memory_store(probe)
+    with HouseholdLock(policy):
+        policy = HouseholdPolicy.load(path)
+        with closing(connect(path, policy=policy, mode="read_only")) as conn:
+            _engine.validate_memory_store(conn)
+            conn.row_factory = row_factory_for(policy)
+            register_sql_functions(conn)
+            yield conn
+
+
 class SQLiteStore:
     def __init__(
         self,

@@ -12,6 +12,31 @@ pub fn current(py: Python<'_>) -> PyResult<(PathBuf, String)> {
 }
 
 #[pyfunction]
+pub fn stream_mode(py: Python<'_>) -> PyResult<String> {
+    let selected = current(py)?.1;
+    if selected == "classic" {
+        return Err(PyValueError::new_err(
+            "enable streaming or distributed with atmem mode",
+        ));
+    }
+    Ok(selected)
+}
+
+pub fn check_subscription(session: &Bound<'_, PyAny>) -> PyResult<()> {
+    let py = session.py();
+    if stream_mode(py)? == "distributed"
+        && !session
+            .getattr("_broker")?
+            .is_instance(&py.import("atmem.broker")?.getattr("PostgresBroker")?)?
+    {
+        return Err(PyValueError::new_err(
+            "distributed subscriptions require a PostgreSQL broker",
+        ));
+    }
+    Ok(())
+}
+
+#[pyfunction]
 pub fn broker_route(
     py: Python<'_>,
     path: Option<PathBuf>,
@@ -58,11 +83,6 @@ pub fn events<'py>(
     query: Option<&str>,
     threshold: f64,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
-    if current(py)?.1 == "classic" {
-        return Err(PyValueError::new_err(
-            "select streaming or distributed with atmem mode first",
-        ));
-    }
     let mut stream = super::Subscription::new(py, session, after, query, threshold)?;
     let result = pyo3::types::PyDict::new(py);
     result.set_item("events", stream.poll(py)?)?;

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import threading
 import time
 
-from .core import Broker, SCHEMA
+from .core import Broker, GRANT_SCHEMA, SCHEMA
 
 
 class _Connection:
@@ -54,16 +54,21 @@ class PostgresBroker(Broker):
         self.retry_after, self.tries, self._clock = float(retry_after), tries, clock
         self._lock = threading.RLock()
         self._db = _Connection(dsn)
-        if initialize:
-            try:
+        try:
+            if initialize:
                 with self._change():
                     # Epoch seconds need sub-second precision, unlike PostgreSQL REAL.
                     for statement in SCHEMA.replace("last_at REAL", "last_at DOUBLE PRECISION").split(";"):
                         if statement.strip():
                             self._db.execute(statement)
-            except BaseException:
-                self.close()
-                raise
+            elif self._one("SELECT to_regclass('broker_stream_grants') AS grants")["grants"] is None:
+                # Upgrade an existing b1 schema under the same interprocess lock
+                # as writes. The foreign keys require a real broker to exist.
+                with self._change():
+                    self._db.execute(GRANT_SCHEMA)
+        except BaseException:
+            self.close()
+            raise
 
     @contextmanager
     def _change(self):

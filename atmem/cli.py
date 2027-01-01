@@ -2261,14 +2261,15 @@ or input errors.""",
     args = parser.parse_args()
     if args.command == "watch":
         from atmem import _engine
-        memory = Memory(args.db)
+        from atmem.memory import default_database_path
+        from atmem.store.sqlite import watch_connection
         try:
-            subscription = memory.subscribe(args.subject, after=args.after, query=args.query, threshold=args.threshold)
-            _engine.watch(subscription, args.once)
-        except ValueError as error:
+            _engine.stream_mode()
+            with watch_connection(args.db or default_database_path()) as conn:
+                subscription = _engine.MemorySubscription(conn, args.subject, args.after, args.query, args.threshold)
+                _engine.watch(subscription, args.once)
+        except (OSError, RuntimeError, ValueError) as error:
             parser.error(str(error))
-        finally:
-            memory.close()
         return
     if args.command == "mode":
         from atmem import _engine
@@ -2277,9 +2278,10 @@ or input errors.""",
         return
     if args.command == "broker":
         from atmem.broker.cli import run as run_broker
+        from atmem.semantic.builtin import ModelUnavailableError
         try:
             return run_broker(args)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, ModelUnavailableError) as error:
             parser.error(str(error))
     if args.command == "incident":
         raise SystemExit(_run_incident(args))

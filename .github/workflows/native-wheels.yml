@@ -30,6 +30,22 @@ jobs:
           CIBW_TEST_REQUIRES: pytest
           CIBW_TEST_SOURCES: "tests/broker"
           CIBW_TEST_COMMAND: "python -m pytest -q"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Smoke test the wheel that will be uploaded
+        shell: bash
+        run: |
+          set -eu
+          wheels=(wheelhouse/*.whl)
+          test "${#wheels[@]}" -eq 1
+          python -m venv "$RUNNER_TEMP/smoke-env"
+          py="$RUNNER_TEMP/smoke-env/bin/python"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then py="$RUNNER_TEMP/smoke-env/Scripts/python.exe"; fi
+          "$py" -m pip install ./packages/atbot "${wheels[0]}"
+          "$py" -m pip check
+          cd "$RUNNER_TEMP"
+          "$py" "$GITHUB_WORKSPACE/tools/smoke_installed_package.py"
       - uses: actions/upload-artifact@v4
         with:
           name: native-${{ matrix.os }}

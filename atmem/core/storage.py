@@ -151,7 +151,7 @@ def connect(
     path: str | Path,
     *,
     policy: HouseholdPolicy,
-    mode: Literal["runtime", "migration"] = "runtime",
+    mode: Literal["runtime", "migration", "read_only", "inspect"] = "runtime",
     isolation_level: str | None = None,
 ):
     if str(path) == ":memory:":
@@ -159,9 +159,17 @@ def connect(
             raise ValueError(":memory: requires the explicit lock-free plaintext policy")
         return sqlite3.connect(":memory:", isolation_level=isolation_level)
     target = Path(path).expanduser().resolve(strict=False)
+    readonly = mode in {"read_only", "inspect"}
+    database = str(target)
+    if readonly:
+        if not target.is_file():
+            raise ValueError(f"no existing AtMem database at {target}")
+        database = target.as_uri() + "?mode=ro"
+        if mode == "inspect" and not Path(f"{target}-wal").exists():
+            database += "&immutable=1"
     state = policy.state
     header = _header(target)
-    if mode == "runtime" and state in {
+    if mode != "migration" and state in {
         "migration-prepared", "encrypting", "encrypted-finalizing", "decrypting"
     }:
         raise RuntimeError(
@@ -175,7 +183,7 @@ def connect(
             raise RuntimeError(
                 "household state says plaintext but the database header is not plaintext SQLite"
             )
-        return sqlite3.connect(str(target), isolation_level=isolation_level)
+        return sqlite3.connect(database, uri=readonly, isolation_level=isolation_level)
     if state == "encrypted":
         backup = target.with_name(f".{target.name}.atmem-plaintext-backup")
         if backup.exists():
@@ -197,7 +205,7 @@ def connect(
         from atmem.core.keys import resolve_database_key
 
         key = resolve_database_key(policy)
-        connection = sqlcipher.connect(str(target), isolation_level=isolation_level)
+        connection = sqlcipher.connect(database, uri=readonly, isolation_level=isolation_level)
         connection.execute(f"PRAGMA key = \"x'{key}'\"")
         try:
             connection.execute("SELECT count(*) FROM sqlite_master").fetchone()

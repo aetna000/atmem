@@ -16,7 +16,9 @@ def test_default_and_persisted_mode(tmp_path):
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
-def test_replay_live_permissions_and_independent_readers(tmp_path, backend):
+def test_replay_live_permissions_and_independent_readers(tmp_path, backend, monkeypatch):
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "distributed" if backend == "postgres" else "streaming")
     if backend == "postgres":
         dsn = os.environ.get("ATMEM_TEST_BROKER_DSN")
         if not dsn:
@@ -34,7 +36,7 @@ def test_replay_live_permissions_and_independent_readers(tmp_path, backend):
         reader = observer.session(key)
         replay = _engine.Subscription(reader)
         assert replay.poll() == []
-        w.share("private", agents=["writer"])
+        private = w.share("private", agents=["writer"])
         receipt = w.share("public", agents=["reader"])
         assert replay.poll() == [{"seq": 2, "receipt": receipt}]
         assert reader.pull().receipt == receipt
@@ -45,6 +47,10 @@ def test_replay_live_permissions_and_independent_readers(tmp_path, backend):
         w.withdraw(withdrawn)
         latest = w.share("available", agents=["reader"])
         assert again.poll() == [{"seq": 4, "receipt": latest}]
+        w.pass_on(private, "reader")
+        w.pass_on(private, "reader")
+        assert again.poll() == [{"seq": 5, "receipt": private}]
+        assert reader.events(after=5) == {"events": [], "cursor": 5}
         writer.revoke(workspace, "reader")
         with pytest.raises(Refused):
             again.poll()
@@ -54,6 +60,8 @@ def test_replay_live_permissions_and_independent_readers(tmp_path, backend):
 
 
 def test_semantic_filter_and_checkpoint(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
     class Embedder:
         def embed_query(self, query):
             assert query == "vehicle"
@@ -128,5 +136,141 @@ def test_mcp_subscription_uses_current_permissions(tmp_path, monkeypatch):
         broker.revoke("lab", "agent")
         with pytest.raises(Refused):
             invoke(session, "events", {})
+    finally:
+        broker.close()
+
+
+@pytest.mark.parametrize("mode", ["classic", "streaming", "distributed"])
+def test_watch_rejects_unrelated_and_missing_files_without_writes(tmp_path, monkeypatch, capsys, mode):
+    import sqlite3
+    import sys
+    from atmem.cli import main
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path / "home"))
+    _engine.mode(tmp_path / "home", mode)
+    path = tmp_path / "other #1.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE unrelated (payload TEXT)")
+    db.close()
+    original = path.read_bytes()
+    entries = set(tmp_path.iterdir())
+    for target in (path, tmp_path / "missing.db"):
+        monkeypatch.setattr(sys, "argv", ["atmem", "watch", "--subject", "alice", "--once", "--db", str(target)])
+        with pytest.raises(SystemExit) as error:
+            main()
+        assert error.value.code == 2
+        assert "Traceback" not in capsys.readouterr().err
+        assert path.read_bytes() == original
+        assert set(tmp_path.iterdir()) == entries
+
+
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_read_only_watch_sees_later_commits_and_all_deletions(tmp_path, monkeypatch, encrypted):
+    from atmem.memory import Memory
+    from atmem.store.sqlite import watch_connection
+
+    class Model:
+        def embed_query(self, text):
+            return [1.]
+        def embed_documents(self, texts):
+            return [[1.] for _ in texts]
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("atmem.semantic.builtin.OnnxEmbedder", Model)
+    _engine.mode(tmp_path / "home", "streaming")
+    path = tmp_path / "memory #1.db"
+    writer = Memory(path, encrypted=encrypted, auto_vectors=False)
+    writer.close()
+    with watch_connection(path) as conn:
+        plain = _engine.MemorySubscription(conn, "alice")
+        semantic = _engine.MemorySubscription(conn, "alice", query="editor")
+        writer = Memory(path, auto_vectors=False)
+        try:
+            ids = set()
+            for word in ("red", "blue"):
+                result = writer.add(f"My favourite paint is {word}.", user_id="alice", infer=False)
+                ids.add(result["results"][0]["id"])
+            assert len(ids) == 2
+            assert plain.poll() and semantic.poll()
+            writer.delete_all(user_id="alice")
+            for stream in (plain, semantic):
+                event, = stream.poll()
+                assert event["type"] == "memory.forget"
+                assert set(event["purged_record_ids"]) == ids
+                assert "similarity" not in event
+                assert stream.poll() == []
+            with pytest.raises(Exception, match="readonly|read.only"):
+                conn.execute("DELETE FROM audit_log")
+        finally:
+            writer.close()
+
+
+@pytest.mark.parametrize("change", ["withdraw", "revoke", "block"])
+def test_semantic_page_authorized_after_last_embedding(tmp_path, monkeypatch, change):
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
+    broker = Broker(tmp_path / "broker.db")
+    try:
+        broker.create_workspace("lab")
+        writer = broker.session(broker.enrol("lab", "writer", rights=["read", "write", "share", "admin"]))
+        reader = broker.session(broker.enrol("lab", "reader", group="team"))
+        first = writer.share("first", group="team")
+        second = writer.share("second", agents=["reader"])
+
+        class Model:
+            def embed_query(self, text):
+                return [1.]
+            def embed_documents(self, texts):
+                if texts == ["second"]:
+                    if change == "revoke":
+                        broker.revoke("lab", "reader")
+                    elif change == "block":
+                        writer.block("reader", "team")
+                    else:
+                        writer.withdraw(first)
+                return [[1.]]
+
+        monkeypatch.setattr("atmem.semantic.builtin.OnnxEmbedder", Model)
+        if change == "revoke":
+            with pytest.raises(Refused):
+                reader.events(query="match")
+        else:
+            page = reader.events(query="match")
+            assert [event["receipt"] for event in page["events"]] == [second]
+    finally:
+        broker.close()
+
+
+def test_mode_switch_and_semantic_setup_errors(tmp_path, monkeypatch, capsys):
+    import sys
+    from atmem.broker.mcp import BrokerMCP
+    from atmem.cli import main
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    monkeypatch.setenv("ATMEM_MODEL_DIR", str(tmp_path / "model"))
+    _engine.mode(tmp_path, "streaming")
+    path = tmp_path / "lab.db"
+    broker = Broker(path)
+    try:
+        broker.create_workspace("lab")
+        key = broker.enrol("lab", "reader")
+        session = broker.session(key)
+        subscription = _engine.Subscription(session)
+        response = BrokerMCP(session)._call_tool(1, "broker_events", {"query": "music"})
+        assert response["result"]["isError"]
+        assert "atmem semantic download" in response["result"]["content"][0]["text"]
+        key_file = tmp_path / "reader.key"
+        key_file.write_text(key)
+        monkeypatch.setattr(sys, "argv", ["atmem", "broker", "--db", str(path), "watch", "--once",
+                                          "--query", "music", "--key-file", str(key_file)])
+        with pytest.raises(SystemExit) as error:
+            main()
+        message = capsys.readouterr().err
+        assert error.value.code == 2 and "atmem semantic download" in message and "Traceback" not in message
+        for mode in ("distributed", "classic"):
+            _engine.mode(tmp_path, mode)
+            for operation in (session.events, subscription.poll, lambda: _engine.Subscription(session)):
+                with pytest.raises(ValueError):
+                    operation()
     finally:
         broker.close()

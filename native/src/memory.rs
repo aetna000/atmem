@@ -1,4 +1,4 @@
-use super::{mode, SemanticFilter};
+use super::{backend::stream_mode, SemanticFilter};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -7,7 +7,7 @@ use pyo3::types::{PyDict, PyList};
 // Shared subscriptions use the broker's independently authorized receipt feed.
 #[pyclass]
 pub struct MemorySubscription {
-    memory: Py<PyAny>,
+    conn: Py<PyAny>,
     subject: String,
     filter: Option<SemanticFilter>,
     cursor: i64,
@@ -16,29 +16,21 @@ pub struct MemorySubscription {
 #[pymethods]
 impl MemorySubscription {
     #[new]
-    #[pyo3(signature=(memory, subject, after=0, query=None, threshold=0.6))]
+    #[pyo3(signature=(conn, subject, after=0, query=None, threshold=0.6))]
     fn new(
         py: Python<'_>,
-        memory: Py<PyAny>,
+        conn: Py<PyAny>,
         subject: String,
         after: i64,
         query: Option<String>,
         threshold: f64,
     ) -> PyResult<Self> {
-        let home = py
-            .import("atmem.home.layout")?
-            .call_method0("resolve_home")?
-            .extract()?;
-        if mode(home, None)? == "classic" {
-            return Err(PyValueError::new_err(
-                "enable streaming or distributed with atmem mode",
-            ));
-        }
+        stream_mode(py)?;
         if subject.is_empty() || after < 0 {
             return Err(PyValueError::new_err("invalid subject or cursor"));
         }
         Ok(Self {
-            memory,
+            conn,
             subject,
             filter: SemanticFilter::load(py, query.as_deref(), threshold)?,
             cursor: after,
@@ -51,16 +43,15 @@ impl MemorySubscription {
     }
 
     fn poll<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        let memory = self.memory.bind(py);
-        let store = memory.getattr("store")?;
-        let conn = store.getattr("_conn")?;
+        stream_mode(py)?;
+        let conn = self.conn.bind(py);
         if conn.getattr("in_transaction")?.is_truthy()? {
             return Err(PyValueError::new_err(
                 "poll after the current memory transaction commits",
             ));
         }
         let rows=conn.call_method1("execute",(
-            "SELECT sequence,event_id,event_type,record_id FROM audit_log WHERE subject_id=? AND sequence>? AND event_type LIKE 'memory.%' ORDER BY sequence LIMIT 64",
+            "SELECT sequence,event_id,event_type,record_id,payload FROM audit_log WHERE subject_id=? AND sequence>? AND (event_type LIKE 'memory.%' OR event_type='media.artifact_forgotten') ORDER BY sequence LIMIT 64",
             (&self.subject,self.cursor)))?.call_method0("fetchall")?;
         let out = PyList::empty(py);
         if rows.len()? == 0 {
@@ -72,8 +63,9 @@ impl MemorySubscription {
                 .import("atmem.filters")?
                 .getattr("SQL_UNEXPIRED_CLAUSE")?
                 .extract()?;
-            Some((format!("SELECT content FROM records WHERE subject_id=? AND id=? AND status='active' AND {expiry}"),
-                  store.call_method1("excluded_record_ids", (&self.subject,))?))
+            Some(format!("SELECT content FROM records r WHERE subject_id=? AND id=?
+                AND status='active' AND {expiry} AND NOT EXISTS (SELECT 1 FROM retrieval_exclusions x
+                WHERE x.subject_id=r.subject_id AND x.record_id=r.id)"))
         } else {
             None
         };
@@ -82,8 +74,18 @@ impl MemorySubscription {
             next = row.get_item("sequence")?.extract()?;
             let id = row.get_item("record_id")?;
             let event = PyDict::new(py);
-            if let (Some(filter), Some((sql, excluded))) = (&self.filter, &eligible) {
-                if id.is_none() || excluded.contains(&id)? {
+            let kind: String = row.get_item("event_type")?.extract()?;
+            if matches!(
+                kind.as_str(),
+                "memory.forget" | "memory.record_rejected" | "media.artifact_forgotten"
+            ) {
+                let payload = py
+                    .import("json")?
+                    .call_method1("loads", (row.get_item("payload")?,))?;
+                let ids: Vec<String> = payload.get_item("purged_record_ids")?.extract()?;
+                event.set_item("purged_record_ids", ids)?;
+            } else if let (Some(filter), Some(sql)) = (&self.filter, &eligible) {
+                if id.is_none() {
                     continue;
                 }
                 let now = py.import("atmem.memory")?.call_method0("_now_iso")?;
@@ -108,4 +110,21 @@ impl MemorySubscription {
         self.cursor = next;
         Ok(out)
     }
+}
+
+#[pyfunction]
+pub fn validate_memory_store(conn: &Bound<'_, PyAny>) -> PyResult<()> {
+    let sql = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN
+               ('schema_migrations','records','audit_log','retrieval_exclusions')";
+    let count: i64 = conn
+        .call_method1("execute", (sql,))?
+        .call_method0("fetchone")?
+        .get_item(0)?
+        .extract()?;
+    if count != 4 {
+        return Err(PyValueError::new_err(
+            "expected an existing AtMem memory store",
+        ));
+    }
+    Ok(())
 }

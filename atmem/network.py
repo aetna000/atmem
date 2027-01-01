@@ -287,14 +287,14 @@ class NetworkServer(ThreadingHTTPServer):
 
         return self._worker.submit(work).result(timeout=120)
 
-    def enable_broker(self, database: Path, workspace: str):
-        from atmem.broker import Broker
+    def enable_broker(self, database: Path | None, workspace: str):
+        from atmem.broker.cli import open_broker
         from atmem.broker.core import NAME
-        if not database.is_file() or not NAME.fullmatch(workspace):
-            raise ValueError("supply an existing broker database and a workspace name")
-        if database.resolve() == self.database.resolve():
+        if not NAME.fullmatch(workspace):
+            raise ValueError("supply a valid broker workspace name")
+        if database is not None and database.resolve() == self.database.resolve():
             raise ValueError("use a separate broker database")
-        self.broker = Broker(database)
+        self.broker = open_broker(database, False, "serve")
         self.broker_workspace = workspace
 
     def broker_call(self, agent, token, name, arguments):
@@ -542,10 +542,10 @@ def run(args: Any) -> int:
             print("No agents yet. Add one with: atmem serve invite NAME")
     else:
         database, workspace = choose_database(args.workspace)
-        if bool(args.broker_db) != bool(args.broker_workspace):
+        if args.broker_db and not args.broker_workspace:
             raise ValueError("use --broker-db and --broker-workspace together")
         server = NetworkServer(database, workspace, host=args.bind, port=args.port).open()
-        if args.broker_db:
+        if args.broker_workspace:
             try:
                 server.enable_broker(args.broker_db, args.broker_workspace)
             except BaseException:

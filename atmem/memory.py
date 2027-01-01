@@ -388,7 +388,7 @@ class Memory(Mem0CompatibleAPI):
     def subscribe(self, subject_id: str, *, after: int = 0, query: str | None = None, threshold: float = 0.6):
         """Subscribe to committed memory events in this locally owned subject."""
         from atmem._engine import MemorySubscription
-        return MemorySubscription(self, subject_id, after, query, threshold)
+        return MemorySubscription(self.store._conn, subject_id, after, query, threshold)
 
     def __init__(
         self,

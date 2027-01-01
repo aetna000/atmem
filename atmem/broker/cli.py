@@ -79,23 +79,33 @@ def register(commands):
             sub.add_argument("--stdin", action="store_true", help="Read JSON arguments from standard input")
 
 
-def run(args):
+def open_broker(path, postgres, action):
+    from contextlib import closing
+    from atmem import _engine
+    from atmem.discover import sqlite_ro
     from . import Broker, PostgresBroker
 
-    from atmem import _engine
-    selected = _engine.broker_route(args.db, args.postgres, args.action)
+    selected = _engine.broker_route(path, postgres, action)
     if selected is None:
         dsn = os.environ.get("ATMEM_BROKER_DSN")
         if not dsn:
             raise ValueError("set ATMEM_BROKER_DSN")
-        broker = PostgresBroker(dsn, initialize=args.action == "create")
-    else:
-        args.db = Path(selected)
-        if not args.db.exists():
-            if args.action != "create":
-                raise ValueError("create the broker store first")
-            args.db.touch(mode=0o600, exist_ok=False)
-        broker = Broker(args.db)
+        return PostgresBroker(dsn, initialize=action == "create")
+    path = Path(selected)
+    if not path.exists():
+        if action != "create":
+            raise ValueError("create the broker store first")
+        path.touch(mode=0o600, exist_ok=False)
+    elif action != "create" or path.stat().st_size:
+        with closing(sqlite_ro.connect(path)) as probe:
+            if not {"broker_workspaces", "broker_agents", "broker_records"} <= sqlite_ro.tables(probe):
+                raise ValueError("expected an existing AtMem broker database")
+    return Broker(path, read_only=action == "watch")
+
+
+def run(args):
+    from atmem import _engine
+    broker = open_broker(args.db, args.postgres, args.action)
     try:
         if args.action == "create":
             broker.create_workspace(args.workspace)

@@ -165,6 +165,7 @@ impl Subscription {
         if after < 0 {
             return Err(PyValueError::new_err("negative cursor"));
         }
+        backend::check_subscription(session.bind(py))?;
         session.bind(py).call_method1("_me", ("read",))?;
         Ok(Self {
             cursor: after,
@@ -180,16 +181,35 @@ impl Subscription {
 
     fn poll<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let session = self.session.bind(py);
+        backend::check_subscription(session)?;
         session.call_method1("_me", ("read",))?;
         let sql = format!(
-            "SELECT r.seq,r.receipt FROM broker_records r JOIN broker_agents a
-          ON a.workspace=r.workspace WHERE a.key_sha256=? AND ({}) AND r.seq>?
-          ORDER BY r.seq LIMIT 64",
-            read_rule(py)?
+            "SELECT r.seq,r.receipt FROM broker_agents a JOIN broker_records r ON r.workspace=a.workspace
+             WHERE a.key_sha256=? AND r.seq>? AND ({rule}) AND NOT EXISTS (
+                SELECT 1 FROM broker_stream_grants g WHERE g.receipt=r.receipt AND g.agent=a.name)
+             UNION ALL
+             SELECT g.seq,r.receipt FROM broker_agents a JOIN broker_stream_grants g
+               ON g.workspace=a.workspace AND g.agent=a.name JOIN broker_records r ON r.receipt=g.receipt
+             WHERE a.key_sha256=? AND g.seq>? AND ({rule}) ORDER BY seq LIMIT 64",
+            rule = read_rule(py)?
         );
-        let rows = session
-            .getattr("_broker")?
-            .call_method1("_all", (sql, session.getattr("_key")?, self.cursor))?;
+        let key = session.getattr("_key")?;
+        let broker = session.getattr("_broker")?;
+        // A read-only watcher can attach to a b1 store before its first b2
+        // writer opens it. Recheck each poll so that writer's grants are live.
+        let legacy = broker.getattr("_read_only")?.is_truthy()? && broker.call_method1("_one",
+            ("SELECT 1 FROM sqlite_master WHERE type='table' AND name='broker_stream_grants'",))?.is_none();
+        let rows = if legacy {
+            let sql = format!(
+                "SELECT r.seq,r.receipt FROM broker_records r JOIN broker_agents a
+                ON r.workspace=a.workspace WHERE a.key_sha256=? AND r.seq>? AND ({})
+                ORDER BY r.seq LIMIT 64",
+                read_rule(py)?
+            );
+            broker.call_method1("_all", (sql, &key, self.cursor))?
+        } else {
+            broker.call_method1("_all", (sql, &key, self.cursor, &key, self.cursor))?
+        };
         let events = PyList::empty(py);
         let mut next = self.cursor;
         for item in rows.try_iter()? {
@@ -219,8 +239,38 @@ impl Subscription {
             event.set_item("receipt", receipt)?;
             events.append(event)?;
         }
+        // Embedding can release the GIL for a long time. Authorize the entire
+        // page in one fresh database snapshot after all scoring has finished.
+        let allowed = PyList::empty(py);
+        if !events.is_empty() {
+            backend::check_subscription(session)?;
+            session.call_method1("_me", ("read",))?;
+            let placeholders = vec!["?"; events.len()].join(",");
+            let sql = format!(
+                "SELECT r.receipt FROM broker_records r JOIN broker_agents a
+                ON r.workspace=a.workspace WHERE a.key_sha256=? AND r.receipt IN ({placeholders})
+                AND ({})",
+                read_rule(py)?
+            );
+            let mut args = vec![sql.into_pyobject(py)?.into_any(), key];
+            for event in events.iter() {
+                args.push(event.get_item("receipt")?);
+            }
+            let rows = session
+                .getattr("_broker")?
+                .call_method1("_all", pyo3::types::PyTuple::new(py, args)?)?;
+            let mut receipts = std::collections::HashSet::<String>::new();
+            for row in rows.try_iter()? {
+                receipts.insert(row?.get_item("receipt")?.extract()?);
+            }
+            for event in events.iter() {
+                if receipts.contains(&event.get_item("receipt")?.extract::<String>()?) {
+                    allowed.append(event)?;
+                }
+            }
+        }
         self.cursor = next;
-        Ok(events)
+        Ok(allowed)
     }
 }
 
@@ -230,6 +280,17 @@ fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResul
         let previous: i64 = subscription.getattr("cursor")?.extract()?;
         let page = subscription.call_method0("poll")?.cast_into::<PyList>()?;
         for event in page.iter() {
+            if let Ok(shared) = subscription.cast::<Subscription>() {
+                let stream = shared.borrow();
+                let session = stream.session.bind(py);
+                backend::check_subscription(session)?;
+                if session
+                    .call_method1("open", (event.get_item("receipt")?,))?
+                    .is_none()
+                {
+                    continue;
+                }
+            }
             let line = py.import("json")?.call_method1("dumps", (event,))?;
             let kw = PyDict::new(py);
             kw.set_item("flush", true)?;
@@ -250,6 +311,8 @@ fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResul
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(backend::broker_route, m)?)?;
+    m.add_function(wrap_pyfunction!(backend::stream_mode, m)?)?;
+    m.add_function(wrap_pyfunction!(memory::validate_memory_store, m)?)?;
     m.add_function(wrap_pyfunction!(backend::events, m)?)?;
     m.add_function(wrap_pyfunction!(mode, m)?)?;
     m.add_function(wrap_pyfunction!(lease, m)?)?;

@@ -37,13 +37,38 @@ pub fn pass_on(s: &Bound<'_, PyAny>, receipt: &str, agent: &str) -> PyResult<()>
             &format!("{agent} is blocked from this record"),
         )?);
     }
-    b.getattr("_db")?.call_method1(
+    let already_readable = format!(
+        "SELECT 1 FROM broker_agents a JOIN broker_records r
+        ON a.workspace=r.workspace WHERE r.receipt=? AND a.name=? AND ({entitled})"
+    );
+    let already_readable = !b
+        .call_method1("_one", (already_readable, receipt, agent))?
+        .is_none();
+    let db = b.getattr("_db")?;
+    let inserted = db.call_method1(
         "execute",
         (
             "INSERT INTO broker_recipients VALUES (?,?,?) ON CONFLICT DO NOTHING",
             (receipt, agent, me.get_item("name")?),
         ),
     )?;
+    if inserted.getattr("rowcount")?.extract::<i64>()? == 1 && !already_readable {
+        db.call_method1(
+            "execute",
+            (
+                "UPDATE broker_workspaces SET last_seq=last_seq+1 WHERE name=?",
+                (&space,),
+            ),
+        )?;
+        db.call_method1(
+            "execute",
+            (
+                "INSERT INTO broker_stream_grants (workspace,agent,seq,receipt)
+            SELECT name,?,last_seq,? FROM broker_workspaces WHERE name=?",
+                (agent, receipt, &space),
+            ),
+        )?;
+    }
     Ok(())
 }
 
