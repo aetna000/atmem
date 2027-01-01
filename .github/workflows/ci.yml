@@ -13,6 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  native-wheels:
+    uses: ./.github/workflows/native-wheels.yml
+
   mcp-registry-metadata:
     name: Official MCP Registry metadata
     runs-on: ubuntu-latest
@@ -297,7 +300,7 @@ jobs:
 
   distribution:
     runs-on: ubuntu-latest
-    needs: [unit-tests, atbot-tests, latest-frameworks, provider-extras, openclaw-plugin, openclaw-hook-context-matrix]
+    needs: [native-wheels, unit-tests, atbot-tests, latest-frameworks, provider-extras, openclaw-plugin, openclaw-hook-context-matrix]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -312,6 +315,12 @@ jobs:
           python -m twine check atbot-dist/*
           python -m pip wheel --no-deps --wheel-dir rebuilt dist/*.tar.gz
           python -m pip wheel --no-deps --wheel-dir atbot-rebuilt atbot-dist/*.tar.gz
+      - run: rm dist/*.whl
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: dist
       - uses: actions/upload-artifact@v4
         with:
           name: distributions
@@ -328,7 +337,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source-version: ["2.3.12", "2.3.11b1", "2.3.14", "2.3.15b1"]
+        source-version: ["2.9.5", "2.3.12", "2.3.11b1", "2.3.14", "2.3.15b1"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -350,7 +359,7 @@ jobs:
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" create "$RUNNER_TEMP/upgrade-data"
       - name: Upgrade and verify retained memory and encrypted control evidence
         run: |
-          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade atbot-dist/*.whl dist/*.whl
+          "$RUNNER_TEMP/upgrade-env/bin/python" -m pip install --upgrade atbot-dist/*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')"
           "$RUNNER_TEMP/upgrade-env/bin/python" -m pip check
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/upgrade-env/bin/python" "$GITHUB_WORKSPACE/tools/smoke_upgrade_from_2_1.py" verify "$RUNNER_TEMP/upgrade-data"
@@ -456,7 +465,7 @@ jobs:
           path: atbot-dist
       - name: Exercise opt-in AtFlows handoff from explicit optional installation
         run: |
-          python -m pip install atbot-dist/*.whl dist/*.whl atflows==0.1.8
+          python -m pip install atbot-dist/*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')" atflows==0.1.8
           python -c "from importlib.metadata import version; assert version('atflows') == '0.1.8'"
           python -m pip check
           cd "$RUNNER_TEMP"
@@ -483,7 +492,7 @@ jobs:
       - name: Install wheel and initialize without system Bun
         shell: pwsh
         run: |
-          $wheel = Get-ChildItem dist\atmem-*.whl | Select-Object -First 1
+          $wheel = Get-ChildItem dist\atmem-*-win_amd64.whl | Select-Object -First 1
           $atbot = Get-ChildItem atbot-dist\atmem_atbot-*.whl | Select-Object -First 1
           python -m pip install $atbot.FullName $wheel.FullName atflows==0.1.8
           python -m pip check
@@ -542,7 +551,7 @@ jobs:
           fi
           python3 -m venv /tmp/atmem-wheel-env
           . /tmp/atmem-wheel-env/bin/activate
-          python -m pip install atbot-dist/atmem_atbot-*.whl dist/atmem-*.whl atflows==0.1.8
+          python -m pip install atbot-dist/atmem_atbot-*.whl --find-links dist "atmem==$(python -c 'from pathlib import Path; print(next(Path("dist").glob("atmem-*.whl")).name.split("-")[1])')" atflows==0.1.8
           python -m pip check
           export ATMEM_HOME=/tmp/atmem-home
           atmem init --with-atflows --json --no-open >/tmp/atmem-init.json

@@ -15,7 +15,17 @@ def one(pattern: str) -> Path:
 
 
 atbot = one("atbot-dist/atmem_atbot-*.whl")
-atmem = one("dist/atmem-*.whl")
+# pip is present in every installation-test environment. Match using the
+# same compatibility tags it will apply when installing the release.
+from pip._vendor.packaging.tags import sys_tags
+from pip._vendor.packaging.utils import parse_wheel_filename
+
+supported = set(sys_tags())
+candidates = [wheel for wheel in Path("dist").glob("atmem-*.whl")
+              if supported.intersection(parse_wheel_filename(wheel.name)[3])]
+if len(candidates) != 1:
+    raise SystemExit(f"expected one compatible AtMem wheel, found {candidates}")
+atmem = candidates[0]
 subprocess.run(
     [sys.executable, "-m", "pip", "install", str(atbot), str(atmem)],
     check=True,
