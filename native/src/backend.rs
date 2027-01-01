@@ -3,6 +3,26 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::{fs, path::PathBuf};
 
+// b1 and b2 writers hold the global exclusive lock. Deliveries may share
+// it, but only one transaction can lease or confirm a given agent's inbox.
+// PostgreSQL's two-integer locks occupy a separate namespace. A hash
+// collision only serializes two unrelated inboxes.
+#[pyfunction]
+pub fn lock_delivery(conn: &Bound<'_, PyAny>, key: &str) -> PyResult<()> {
+    conn.call_method1(
+        "execute",
+        ("SELECT pg_advisory_xact_lock_shared(1827015181)",),
+    )?;
+    conn.call_method1(
+        "execute",
+        (
+            "SELECT pg_advisory_xact_lock(1827015181, hashtext(%s))",
+            (key,),
+        ),
+    )?;
+    Ok(())
+}
+
 pub fn current(py: Python<'_>) -> PyResult<(PathBuf, String)> {
     let home: PathBuf = py
         .import("atmem.home.layout")?

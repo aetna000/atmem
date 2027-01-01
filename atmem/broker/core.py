@@ -172,7 +172,7 @@ class Broker:
             self._db.close()
 
     @contextmanager
-    def _change(self) -> Iterator[None]:
+    def _change(self, *, delivery_key: str | None = None) -> Iterator[None]:
         """One write transaction. The permission check and the write it allows are never apart."""
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
@@ -294,13 +294,13 @@ class Session:
     def pull(self) -> Record | None:
         """The next record for this agent, oldest first, or None. Confirm it once it is handled."""
         from atmem import _engine
-        with self._broker._change():
+        with self._broker._change(delivery_key=self._key):
             return _engine.lease(self)
 
     def confirm(self, receipt: str) -> None:
         """Acknowledge an existing delivery for this workspace and agent."""
         from atmem import _engine
-        with self._broker._change():
+        with self._broker._change(delivery_key=self._key):
             _engine.confirm(self, receipt)
 
     def open(self, receipt: str) -> Record | None:

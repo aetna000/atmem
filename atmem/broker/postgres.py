@@ -86,10 +86,10 @@ class PostgresBroker(Broker):
             _engine.install_grant_hooks(self._db, True)
 
     @contextmanager
-    def _change(self):
+    def _change(self, *, delivery_key=None):
         import psycopg
 
-        # Same serialization as SQLite BEGIN IMMEDIATE, across all broker connections.
+        # Permission and content changes exclude every in-flight delivery.
         with self._lock:
             for attempt in range(2):
                 conn = self._db.connect()
@@ -99,7 +99,11 @@ class PostgresBroker(Broker):
                     with conn.transaction():
                         conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
                         conn.execute("SET LOCAL synchronous_commit = 'remote_apply'")
-                        conn.execute("SELECT pg_advisory_xact_lock(1827015181)")
+                        if delivery_key is None:
+                            conn.execute("SELECT pg_advisory_xact_lock(1827015181)")
+                        else:
+                            from atmem import _engine
+                            _engine.lock_delivery(conn, delivery_key)
                         started = True
                         yield
                     return

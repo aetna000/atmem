@@ -312,6 +312,7 @@ fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResul
 
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(backend::lock_delivery, m)?)?;
     m.add_function(wrap_pyfunction!(backend::broker_route, m)?)?;
     m.add_function(wrap_pyfunction!(backend::stream_mode, m)?)?;
     m.add_function(wrap_pyfunction!(grants::install_grant_hooks, m)?)?;
