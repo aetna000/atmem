@@ -130,3 +130,23 @@ def test_ambiguous_direct_correction_keeps_both_likes(memory):
     result = memory.add(NEXT, user_id="u", run_id="chat")
     assert result["skipped"][0]["reason"] == "ambiguous_preference"
     assert len(active(memory)) == 2
+
+
+
+@pytest.mark.parametrize("name", ["Formula One", "the Xbox One"])
+def test_names_ending_in_one_are_ordinary_likes(memory, name):
+    assert add(memory, f"I like {name}.")["memory"] == f"User likes {name}."
+
+
+def test_question_does_not_commit_an_inferred_choice(memory):
+    add(memory, FIRST)
+    add(memory, NEXT)
+    reply = memory.add("I like the first one better?", user_id="u", run_id="chat")
+    assert "?" in reply["message"] and active(memory) == ["User likes blue cars."]
+
+
+@pytest.mark.parametrize("reference", ["Sorry. I like the first one more.", "I prefer the previous ones."])
+def test_explicit_correction_in_two_sentences(memory, reference):
+    add(memory, FIRST)
+    add(memory, "No. I like blue cars.")
+    assert add(memory, reference)["memory"] == "User likes black cars."

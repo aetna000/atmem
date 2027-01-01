@@ -22,14 +22,15 @@ fn parse(message: &str) -> Option<Intent> {
     if message.len() > 256 {
         return None;
     }
+    let question = message.trim_end().ends_with('?');
     let text = message
         .trim()
-        .trim_end_matches(['.', '!'])
+        .trim_end_matches(['.', '!', '?'])
         .to_ascii_lowercase();
     let mut words = text.split_whitespace().collect::<Vec<_>>();
     let mut correction = false;
     while let Some(prefix) = words.first() {
-        match prefix.trim_end_matches(',') {
+        match prefix.trim_end_matches([',', '.', '!']) {
             "sorry" => (),
             "no" | "actually" => correction = true,
             _ => break,
@@ -44,20 +45,31 @@ fn parse(message: &str) -> Option<Intent> {
         r
     });
     let reference = rest.strip_prefix(&["the"]).unwrap_or(rest);
-    let reference = reference.strip_suffix(&["better"]).unwrap_or(reference);
-    match reference {
-        ["first" | "previous" | "former", "one"] | ["former"] => {
-            return Some(Intent::Reference { first: true })
-        }
-        ["second" | "latter", "one"] | ["latter"] => {
-            return Some(Intent::Reference { first: false })
-        }
-        [_, "one"]
-        | ["that" | "it" | "this" | "first" | "second" | "previous"]
+    let reference = match reference {
+        [stem @ .., "better" | "more" | "best"] => stem,
+        other => other,
+    };
+    // Named things such as Formula One are ordinary likes. Require a
+    // demonstrative or an ordinal before treating "one" as a reference.
+    let first = match reference {
+        ["first" | "previous" | "former", "one" | "ones"] | ["former"] => Some(true),
+        ["second" | "latter", "one" | "ones"] | ["latter"] => Some(false),
+        ["that" | "it" | "this" | "first" | "second" | "previous" | "one"]
+        | ["that" | "this" | "other" | "original" | "earlier" | "last" | "third" | "next", "one" | "ones"]
         | ["first" | "second" | "previous" | "other" | "original", "option" | "choice"] => {
             return Some(Intent::Ambiguous)
         }
-        _ => (),
+        _ => None,
+    };
+    if let Some(first) = first {
+        return Some(if question {
+            Intent::Ambiguous
+        } else {
+            Intent::Reference { first }
+        });
+    }
+    if question {
+        return None;
     }
     // A common noun alone cannot establish a conflict (e.g. fast and blue).
     let [value, topic] = rest else {
