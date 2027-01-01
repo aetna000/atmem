@@ -319,6 +319,36 @@ def test_unblock_and_legacy_writer_restore_receipts_after_checkpoint(tmp_path, m
         assert receipts == [private, *hidden]
         writer.unblock("reader", "team")
         assert reader.events(after=page["cursor"])["events"] == []
+
+        # Dashboard rights can be suspended independently of group blocks.
+        from types import SimpleNamespace
+        from atmem.broker.management import sync
+
+        def set_access(rights, blocks):
+            def exchange(path, method, body):
+                return {"pending": dict(id=uuid4().hex, version=body["snapshot"]["version"],
+                                        action="update", agent="reader", group="team",
+                                        rights=rights, blocks=blocks)}
+            result = sync(broker, space, SimpleNamespace(request=exchange), "a" * 32, allow_changes=True)
+            assert result["result"] == "applied"
+
+        writer.block("reader", "team")
+        waiting = writer.share("waiting", group="team")
+        writer.share("checkpoint", agents=["reader"])
+        checkpoint = reader.events(after=page["cursor"])["cursor"]
+        set_access(["write"], ["team"])
+        writer.unblock("reader", "team")
+        with pytest.raises(Refused):
+            reader.events(after=checkpoint)
+        set_access(["read"], [])
+        restored = []
+        while True:
+            page = reader.events(after=checkpoint)
+            if not page["events"]:
+                break
+            restored.extend(e["receipt"] for e in page["events"])
+            checkpoint = page["cursor"]
+        assert restored == [*hidden, waiting]
     finally:
         broker.close()
 
@@ -404,3 +434,109 @@ def test_watch_cli_reports_corrupt_encrypted_audit_page(tmp_path, monkeypatch, c
     message = capsys.readouterr().err
     assert exc.value.code == 2
     assert "atmem: error:" in message and "Traceback" not in message
+
+
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_sdk_poll_uses_fresh_snapshot_with_outstanding_iterator(tmp_path, monkeypatch, encrypted):
+    from atmem import Memory
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
+    path = tmp_path / "owner.db"
+    reader = Memory(path, encrypted=encrypted, auto_vectors=False)
+    writer = Memory(path, auto_vectors=False)
+    iterator = reader.store.iter_records("alice")
+    try:
+        writer.add("My preferred editor is Zed.", user_id="alice", infer=False)
+        writer.add("My favourite colour is green.", user_id="alice", infer=False)
+        next(iterator)
+
+        class Model:
+            def embed_query(self, query):
+                return [1.]
+
+            def embed_documents(self, docs):
+                writer.delete_all(user_id="alice")
+                return [[1.]]
+
+        monkeypatch.setattr("atmem.semantic.builtin.OnnxEmbedder", Model)
+        stream = reader.subscribe("alice", query="editor")
+        with reader.store.transaction():
+            with pytest.raises(ValueError, match="commits"):
+                stream.poll()
+        assert stream.poll() == []
+        deletion, = stream.poll()
+        assert deletion["type"] == "memory.forget"
+        assert len(deletion["purged_record_ids"]) == 2
+    finally:
+        iterator.close()
+        writer.close()
+        reader.close()
+
+
+def test_correction_and_subject_reset_invalidate_cached_matches(tmp_path, monkeypatch):
+    from atmem import Memory
+
+    class Model:
+        def embed_query(self, query):
+            return [1., 0.]
+
+        def embed_documents(self, docs):
+            return [[1., 0.] if "Zed" in doc else [0., 1.] for doc in docs]
+
+    monkeypatch.setattr("atmem.semantic.builtin.OnnxEmbedder", Model)
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
+    path = tmp_path / "owner.db"
+    memory = Memory(path, auto_vectors=False)
+    try:
+        plain = memory.subscribe("alice")
+        semantic = memory.subscribe("alice", query="Zed")
+        old = memory.add("My editor is Zed.", user_id="alice", infer=False)["results"][0]["id"]
+        for stream in (plain, semantic):
+            assert old in [e["record_id"] for e in stream.poll()]
+        new = memory.update(old, "My editor is Vim.")["id"]
+        assert any(old in e.get("invalidated_record_ids", []) for e in plain.poll())
+        events = semantic.poll()
+        assert events and all(old in e["invalidated_record_ids"] for e in events)
+        assert new not in str(events) and "similarity" not in str(events)
+        checkpoint = semantic.cursor
+        memory.reset_subject("alice")
+        for stream in (plain, semantic):
+            reset, = stream.poll()
+            assert reset["type"] == "memory.subject_reset" and reset["seq"] > checkpoint
+            assert old not in str(reset) and new not in str(reset)
+        assert memory.subscribe("bob").poll() == []
+    finally:
+        memory.close()
+    reopened = Memory(path, auto_vectors=False)
+    try:
+        resumed = reopened.subscribe("alice", after=checkpoint, query="Zed")
+        assert [e["type"] for e in resumed.poll()] == ["memory.subject_reset"]
+        assert resumed.poll() == []
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("operation", ["prepare", "watch"])
+def test_distributed_cli_unavailable_database(tmp_path, monkeypatch, capsys, operation):
+    import sys
+    import psycopg
+    from atmem.cli import main
+
+    def unavailable(*args, **kwargs):
+        raise psycopg.OperationalError("connection failed password=test-secret")
+
+    monkeypatch.setattr(psycopg, "connect", unavailable)
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    monkeypatch.setenv("ATMEM_BROKER_DSN", "host=example.invalid")
+    _engine.mode(tmp_path, "distributed")
+    command = ["atmem", "broker", "--postgres", operation]
+    if operation == "watch":
+        command.extend(["--key-file", "reader.key", "--once"])
+    monkeypatch.setattr(sys, "argv", command)
+    with pytest.raises(SystemExit) as error:
+        main()
+    message = capsys.readouterr().err
+    assert error.value.code == 2 and "ATMEM_BROKER_DSN" in message
+    assert "Traceback" not in message and "test-secret" not in message

@@ -2279,10 +2279,18 @@ or input errors.""",
         print(_engine.mode(resolve_home(), args.value))
         return
     if args.command == "broker":
+        from psycopg import Error as PostgresError
         from atmem.broker.cli import run as run_broker
         from atmem.semantic.builtin import ModelUnavailableError
         try:
             return run_broker(args)
+        except PostgresError as error:
+            # Connection exceptions can include credentials from the supplied DSN.
+            if error.sqlstate and not error.sqlstate.startswith("08"):
+                parser.error(f"PostgreSQL broker operation failed (SQLSTATE {error.sqlstate}). "
+                             "Check the broker schema and database permissions.")
+            parser.error("Cannot connect to the PostgreSQL broker. Check ATMEM_BROKER_DSN, "
+                         "credentials and availability of the writable primary.")
         except OverflowError:
             if args.action == "watch":
                 parser.error("--after must be between 0 and 9223372036854775807")

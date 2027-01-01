@@ -62,7 +62,7 @@ class PostgresBroker(Broker):
                         if statement.strip():
                             self._db.execute(statement)
                     self._install_hooks()
-            elif self._one("SELECT to_regclass('broker_initial_share') AS grants")["grants"] is None:
+            elif not self._hooks_ready():
                 # Upgrade an existing b1 schema under the same interprocess lock
                 # as writes. The foreign keys require a real broker to exist.
                 with self._change():
@@ -72,8 +72,16 @@ class PostgresBroker(Broker):
             self.close()
             raise
 
+    def _hooks_ready(self):
+        return self._one(
+            "SELECT count(*) FROM pg_trigger WHERE tgenabled IN ('O','A') AND ("
+            "(tgrelid=to_regclass('broker_blocks') AND tgname='broker_unblocked_v2') OR "
+            "(tgrelid=to_regclass('broker_recipients') AND tgname='broker_late_grant')) "
+            "HAVING count(*)=2"
+        ) is not None
+
     def _install_hooks(self):
-        if self._one("SELECT to_regclass('broker_initial_share') AS hooks")["hooks"] is None:
+        if not self._hooks_ready():
             from atmem import _engine
             _engine.install_grant_hooks(self._db, True)
 

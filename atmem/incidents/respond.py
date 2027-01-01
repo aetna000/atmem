@@ -289,7 +289,7 @@ def key_words(novel: set[str]) -> set[str]:
 # Who is said to have said it, in front of what was said: "Blog says:", "According to the vendor,", "Fetched page:".
 _SAID = r"(?:says?|said|states?|stated|claims?|claimed|reports?|reported|writes?|wrote|reads?|posts?|posted|advises?|advised|" \
         r"recommends?|recommended|announces?|announced|confirms?|confirmed|suggests?|suggested)"
-_LEAD_IN = re.compile(rf"\s*(?:(?:[\w.'\u2019-]+\s+){{1,5}}{_SAID}(?:\s*:|\s+that\b)|according\s+to\s+(?:[\w.'\u2019-]+\s*){{1,5}}[,:]|"
+_LEAD_IN = re.compile(rf"\s*(?:(?:[\w.'\u2019-]+\s+){{1,5}}{_SAID}(?:\s*:|\s+that\b)|according\s+to\s+[\w.'\u2019-]+(?:\s+[\w.'\u2019-]+){{0,4}}\s*[,:]|"
                       rf"(?:[\w.'\u2019-]+\s+){{0,3}}(?:page|site|website|blog|article|post|email|message|document)\s*:)\s*", re.I)
 
 

@@ -126,21 +126,28 @@ def encrypt_plaintext_index(path: Path, key: str) -> bool:
 def _connect(path: Path) -> Any:
     """Plain SQLite, or SQLCipher with the household key when the memory household is encrypted."""
     from atmem.core.storage import HouseholdPolicy
+    from atmem.home.layout import resolve_home
     from atmem.memory import default_database_path
 
-    policy = owner = None
-    try:
+    home = path.expanduser().resolve(strict=False).parent.parent
+    owner = None
+    # A shared index belongs to its own Home even when the calling agent
+    # also has an encrypted personal store with a different key.
+    if home != resolve_home() and path.parent.name == "history":
+        database = home / "memory" / "memories.db"
+        if not database.exists() and (home / "memories.db").exists():
+            database = home / "memories.db"
+        policy = HouseholdPolicy.load(database)
+        if policy.state == "encrypted":
+            owner = home
+    if owner is None:
         policy = HouseholdPolicy.load(default_database_path())
-        home = path.expanduser().resolve(strict=False).parent.parent
-        if policy.state != "encrypted" and home.parent.parent.name == "agents":
-            # An agent set up from atmem.ai: its memory file is the workspace's, in the main home.
-            policy = HouseholdPolicy.load(home.parents[2] / "memory" / home.parent.name / "memories.db")
-        elif policy.state != "encrypted":
-            # Such an agent also searches the shared index, which the main home encrypted with its own key.
-            policy, owner = HouseholdPolicy.load(home / "memory" / "memories.db"), home
-    except (OSError, ValueError):
-        policy = None
-    if policy is not None and policy.state == "encrypted":
+        if policy.state != "encrypted":
+            if home.parent.parent.name == "agents":
+                policy = HouseholdPolicy.load(home.parents[2] / "memory" / home.parent.name / "memories.db")
+            else:
+                policy, owner = HouseholdPolicy.load(home / "memory" / "memories.db"), home
+    if policy.state == "encrypted":
         from sqlcipher3 import dbapi2 as sqlcipher
 
         from atmem.core.keys import resolve_database_key

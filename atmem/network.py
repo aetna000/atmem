@@ -238,6 +238,11 @@ class _Handler(BaseHTTPRequestHandler):
                 result = self.server.broker_call(name, key, body["name"], body["arguments"])
             else:
                 result = self.server.call(name, body["name"], body["arguments"])
+                # A queued search can outlive the agent's authorization.
+                if self.server.agents.name_of(key) != name:
+                    return self._reply(200, {"isError": True, "content": [
+                        {"type": "text", "text": "this agent's key was revoked"}
+                    ]})
             self._reply(200, result)
         except (ValueError, TypeError):
             self._reply(400, {"error": "invalid request"})

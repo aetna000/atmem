@@ -78,6 +78,7 @@ class SQLiteStore:
 
         register_sql_functions(self._conn)
         self._receipt_memory = None
+        self._stream_reader = None
         self._transaction_depth = 0
         self._fts_enabled = False
         self._graph_fts_enabled = False
@@ -108,8 +109,27 @@ class SQLiteStore:
             self._receipt_memory = secret, uri, sqlite3.connect(uri, uri=True)
         return self._receipt_memory[:2]
 
+    def subscription_reader(self):
+        """Keep SDK polls independent of unfinished queries on the application connection."""
+        if self.path == ":memory:":
+            return self._conn
+        if self._stream_reader is None:
+            from atmem.filters import register_sql_functions
+
+            reader = connect(self.policy.database_path, policy=self.policy, mode="read_only")
+            try:
+                reader.row_factory = row_factory_for(self.policy)
+                register_sql_functions(reader)
+            except BaseException:
+                reader.close()
+                raise
+            self._stream_reader = reader
+        return self._stream_reader
+
     def close(self) -> None:
         try:
+            if self._stream_reader is not None:
+                self._stream_reader.close()
             if self._receipt_memory is not None:
                 self._receipt_memory[2].close()
             self._conn.close()
@@ -343,9 +363,13 @@ class SQLiteStore:
                 "DELETE FROM audit_verification_state WHERE subject_id = ?",
                 (subject_id,),
             )
-            self._conn.execute(
+            removed = self._conn.execute(
                 "DELETE FROM audit_log WHERE subject_id = ?", (subject_id,)
             )
+            if removed.rowcount:
+                # Start a new chain in the same transaction. No previous record IDs
+                # or contents are needed to clear the entire subject downstream.
+                self.append_audit_event(subject_id=subject_id, event_type="memory.subject_reset")
             self._conn.execute(
                 "DELETE FROM record_generations WHERE subject_id = ?", (subject_id,)
             )

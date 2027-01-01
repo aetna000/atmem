@@ -196,9 +196,20 @@ impl Subscription {
         );
         let key = session.getattr("_key")?;
         let broker = session.getattr("_broker")?;
-        if broker.getattr("_read_only")?.is_truthy()? && broker.call_method1("_one",
-            ("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='broker_late_grant'",))?.is_none() {
-            return Err(PyValueError::new_err("prepare this broker for streaming with atmem broker --db PATH prepare"));
+        if broker.getattr("_read_only")?.is_truthy()?
+            && broker
+                .call_method1(
+                    "_one",
+                    (
+                        "SELECT 1 WHERE (SELECT count(*) FROM sqlite_master WHERE type='trigger'
+                AND name IN ('broker_late_grant','broker_unblocked_v2'))=2",
+                    ),
+                )?
+                .is_none()
+        {
+            return Err(PyValueError::new_err(
+                "prepare this broker for streaming with atmem broker --db PATH prepare",
+            ));
         }
         let rows = broker.call_method1("_all", (sql, &key, self.cursor, &key, self.cursor))?;
         let events = PyList::empty(py);

@@ -179,3 +179,25 @@ def test_network_revoke_during_broker_event_scoring(host, tmp_path, monkeypatch)
         assert result["isError"] and receipt not in str(result) and "similarity" not in str(result)
     finally:
         broker.close()
+
+
+def test_network_search_revoked_before_delivery(host, monkeypatch):
+    link = {"address": "127.0.0.1", "port": host.server_port, "fingerprint": host.fingerprint}
+    joined = network.request(link, "/v1/join", host.agents.invite("reader"), {})
+
+    def call(name, **arguments):
+        return network.request(link, "/v1/call", joined["key"], {"name": name, "arguments": arguments})
+
+    call("add_memory", content="My favourite colour is zebrablue.")
+    assert "zebrablue" in str(call("search_memory", query="favourite colour"))
+    original = Memory.search
+
+    def revoke_after_search(memory, *args, **kwargs):
+        result = original(memory, *args, **kwargs)
+        host.agents.revoke("reader")
+        return result
+
+    monkeypatch.setattr(Memory, "search", revoke_after_search)
+    reply = call("search_memory", query="favourite colour")
+    assert host.agents.name_of(joined["key"]) is None
+    assert reply["isError"] and "revoked" in str(reply) and "zebrablue" not in str(reply)
