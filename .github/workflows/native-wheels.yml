@@ -67,7 +67,14 @@ jobs:
           python-version: "3.12"
       - name: Start disposable connector services
         run: |
-          docker run -d --name atmem-test-kafka -p 127.0.0.1:9092:9092 apache/kafka:4.1.1
+          docker run -d --name atmem-test-kafka -p 127.0.0.1:9092:9092 \
+            -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller \
+            -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 \
+            -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092 \
+            -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+            -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@127.0.0.1:9093 \
+            -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+            -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 apache/kafka:4.1.1
           docker run -d --name atmem-test-nats -p 127.0.0.1:4222:4222 nats:2.11-alpine -js
       - run: python -m pip install -e ".[kafka,jetstream]" pytest
       - name: Exercise broker permissions, live transports and PostgreSQL failover

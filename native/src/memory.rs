@@ -121,7 +121,15 @@ pub fn validate_memory_store(conn: &Bound<'_, PyAny>) -> PyResult<()> {
         .call_method0("fetchone")?
         .get_item(0)?
         .extract()?;
-    if count != 4 {
+    // The table names alone are generic. Verify the migration marker before
+    // the CLI is allowed to take an AtMem household lock beside the file.
+    let marker = "SELECT 1 FROM schema_migrations WHERE identifier='0000_pre_registry_baseline'";
+    if count != 4
+        || !conn
+            .call_method1("execute", (marker,))
+            .and_then(|cursor| cursor.call_method0("fetchone"))
+            .is_ok_and(|row| !row.is_none())
+    {
         return Err(PyValueError::new_err(
             "expected an existing AtMem memory store",
         ));

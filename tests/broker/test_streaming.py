@@ -152,15 +152,20 @@ def test_watch_rejects_unrelated_and_missing_files_without_writes(tmp_path, monk
     with sqlite3.connect(path) as db:
         db.execute("CREATE TABLE unrelated (payload TEXT)")
     db.close()
-    original = path.read_bytes()
+    lookalike = tmp_path / "unrelated.db"
+    with sqlite3.connect(lookalike) as db:
+        for table in ("schema_migrations", "audit_log", "records", "retrieval_exclusions"):
+            db.execute(f"CREATE TABLE {table} (identifier TEXT)")
+    db.close()
+    originals = {p: p.read_bytes() for p in (path, lookalike)}
     entries = set(tmp_path.iterdir())
-    for target in (path, tmp_path / "missing.db"):
+    for target in (path, lookalike, tmp_path / "missing.db"):
         monkeypatch.setattr(sys, "argv", ["atmem", "watch", "--subject", "alice", "--once", "--db", str(target)])
         with pytest.raises(SystemExit) as error:
             main()
         assert error.value.code == 2
         assert "Traceback" not in capsys.readouterr().err
-        assert path.read_bytes() == original
+        assert all(p.read_bytes() == before for p, before in originals.items())
         assert set(tmp_path.iterdir()) == entries
 
 

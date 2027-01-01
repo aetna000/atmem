@@ -165,7 +165,7 @@ def connect(
         if not target.is_file():
             raise ValueError(f"no existing AtMem database at {target}")
         database = target.as_uri() + "?mode=ro"
-        if mode == "inspect" and not Path(f"{target}-wal").exists():
+        if mode == "inspect" and not all(Path(f"{target}{suffix}").exists() for suffix in ("-wal", "-shm")):
             database += "&immutable=1"
     state = policy.state
     header = _header(target)
