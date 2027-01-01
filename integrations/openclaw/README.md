@@ -2,12 +2,12 @@
 
 This npm package connects OpenClaw to AtMem. AtMem installs it for you.
 
-AtMem 2.9.6b1 pairs with bridge 2.9.6-beta.1.
+AtMem 2.9.6b2 pairs with bridge 2.9.6-beta.2.
 
 Install AtMem and let it set up the bridge:
 
 ```bash
-python -m pip install --upgrade atmem==2.9.6b1
+python -m pip install --upgrade atmem==2.9.6b2
 atmem openclaw install
 ```
 

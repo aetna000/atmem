@@ -238,6 +238,11 @@ class _Handler(BaseHTTPRequestHandler):
                 result = self.server.broker_call(name, key, body["name"], body["arguments"])
             else:
                 result = self.server.call(name, body["name"], body["arguments"])
+                # A queued search can outlive the agent's authorization.
+                if self.server.agents.name_of(key) != name:
+                    return self._reply(200, {"isError": True, "content": [
+                        {"type": "text", "text": "this agent's key was revoked"}
+                    ]})
             self._reply(200, result)
         except (ValueError, TypeError):
             self._reply(400, {"error": "invalid request"})
@@ -287,14 +292,14 @@ class NetworkServer(ThreadingHTTPServer):
 
         return self._worker.submit(work).result(timeout=120)
 
-    def enable_broker(self, database: Path, workspace: str):
-        from atmem.broker import Broker
+    def enable_broker(self, database: Path | None, workspace: str):
+        from atmem.broker.cli import open_broker
         from atmem.broker.core import NAME
-        if not database.is_file() or not NAME.fullmatch(workspace):
-            raise ValueError("supply an existing broker database and a workspace name")
-        if database.resolve() == self.database.resolve():
+        if not NAME.fullmatch(workspace):
+            raise ValueError("supply a valid broker workspace name")
+        if database is not None and database.resolve() == self.database.resolve():
             raise ValueError("use a separate broker database")
-        self.broker = Broker(database)
+        self.broker = open_broker(database, False, "serve")
         self.broker_workspace = workspace
 
     def broker_call(self, agent, token, name, arguments):
@@ -307,7 +312,10 @@ class NetworkServer(ThreadingHTTPServer):
             session = self.broker.session(path.read_text().strip(), expected_identity=(self.broker_workspace, agent))
         except OSError:
             return refusal
-        return BrokerMCP(session)._call_tool(1, name, arguments).get("result", refusal)
+        result = BrokerMCP(session)._call_tool(1, name, arguments).get("result", refusal)
+        if self.agents.name_of(token) != agent:
+            return refusal
+        return result
 
     def verify_request(self, request: Any, client_address: Any) -> bool:
         return _local_peer(client_address[0])
@@ -542,10 +550,10 @@ def run(args: Any) -> int:
             print("No agents yet. Add one with: atmem serve invite NAME")
     else:
         database, workspace = choose_database(args.workspace)
-        if bool(args.broker_db) != bool(args.broker_workspace):
+        if args.broker_db and not args.broker_workspace:
             raise ValueError("use --broker-db and --broker-workspace together")
         server = NetworkServer(database, workspace, host=args.bind, port=args.port).open()
-        if args.broker_db:
+        if args.broker_workspace:
             try:
                 server.enable_broker(args.broker_db, args.broker_workspace)
             except BaseException:

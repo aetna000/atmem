@@ -1,24 +1,6 @@
 """Optional Kafka transport. Use a dedicated writer per source and a reader per export topic."""
 
-import hashlib
-import json
-
-from atmem.extract.validation import screen_content
-
-from .core import MAX_BODY, Session
-
-
-def _screen(value):
-    if isinstance(value, str):
-        if not screen_content(value).admissible:
-            raise ValueError("untrusted Kafka content refused")
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            _screen(key)
-            _screen(item)
-    elif isinstance(value, list):
-        for item in value:
-            _screen(item)
+from .core import Session
 
 
 class KafkaSource:
@@ -49,20 +31,8 @@ class KafkaSource:
             msg = self.consumer.poll(timeout)
             if msg is None:
                 return None
-            if msg.error() or msg.topic() != self.topic:
-                raise RuntimeError("Kafka poll failed or returned an unexpected topic")
-            raw = msg.value()
-            if not raw or len(raw) > MAX_BODY:
-                raise ValueError("missing or oversized Kafka value")
-            body = json.loads(raw.decode("utf-8"))
-            _screen(body)
-            position = json.dumps([self.topic, msg.partition(), msg.offset()])
-            request = "kafka:" + hashlib.sha256(position.encode()).hexdigest()
-            receipt = self.writer.share(body, agents=self.agents, request_id=request)
-            offsets = self.consumer.commit(message=msg, asynchronous=False)
-            if not offsets or any(p.error for p in offsets):
-                raise RuntimeError("Kafka offset commit failed")
-            return receipt
+            from atmem import _engine
+            return _engine.ingest_kafka(self, msg)
         except BaseException:
             self.close()
             raise

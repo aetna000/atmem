@@ -55,3 +55,6 @@ integrations/openclaw/*.tgz
 
 # Optional cloud emulator diagnostics (may include local synthetic test state).
 firestore-debug.log
+/native/target/
+/atmem/_engine*.so
+/atmem/_engine*.pyd

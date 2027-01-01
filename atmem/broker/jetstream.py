@@ -19,9 +19,9 @@ class JetStreamSink:
         if record is None:
             return None
         receipt = record.receipt
-        ack = await js.publish(self.subject, receipt.encode("ascii"), stream=self.stream,
-                               headers={"Nats-Msg-Id": f"{self.subject}:{receipt}"}, timeout=timeout)
-        if ack.stream != self.stream or not ack.seq:
-            raise RuntimeError("JetStream delivery unconfirmed")
+        from atmem import _engine
+        notice, headers = _engine.jetstream_notice(self.subject, receipt)
+        ack = await js.publish(self.subject, notice, stream=self.stream, headers=headers, timeout=timeout)
+        _engine.check_ack(ack, self.stream)
         await asyncio.to_thread(self.reader.confirm, receipt)
         return receipt

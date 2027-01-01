@@ -76,6 +76,7 @@ def create_fixture(root: Path) -> None:
         "capture_candidate_ids": sorted(capture.get("candidate_ids") or []),
     }
     assert manifest["source_version"] in {
+        "2.9.5",
         "2.1.0",
         "2.2.3",
         "2.2.4",

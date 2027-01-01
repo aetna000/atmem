@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import threading
 import time
 
-from .core import Broker, SCHEMA
+from .core import Broker, GRANT_SCHEMA, SCHEMA
 
 
 class _Connection:
@@ -54,22 +54,42 @@ class PostgresBroker(Broker):
         self.retry_after, self.tries, self._clock = float(retry_after), tries, clock
         self._lock = threading.RLock()
         self._db = _Connection(dsn)
-        if initialize:
-            try:
+        try:
+            if initialize:
                 with self._change():
                     # Epoch seconds need sub-second precision, unlike PostgreSQL REAL.
                     for statement in SCHEMA.replace("last_at REAL", "last_at DOUBLE PRECISION").split(";"):
                         if statement.strip():
                             self._db.execute(statement)
-            except BaseException:
-                self.close()
-                raise
+                    self._install_hooks()
+            elif not self._hooks_ready():
+                # Upgrade an existing b1 schema under the same interprocess lock
+                # as writes. The foreign keys require a real broker to exist.
+                with self._change():
+                    self._db.execute(GRANT_SCHEMA)
+                    self._install_hooks()
+        except BaseException:
+            self.close()
+            raise
+
+    def _hooks_ready(self):
+        return self._one(
+            "SELECT count(*) FROM pg_trigger WHERE tgenabled IN ('O','A') AND ("
+            "(tgrelid=to_regclass('broker_blocks') AND tgname='broker_unblocked_v2') OR "
+            "(tgrelid=to_regclass('broker_recipients') AND tgname='broker_late_grant')) "
+            "HAVING count(*)=2"
+        ) is not None
+
+    def _install_hooks(self):
+        if not self._hooks_ready():
+            from atmem import _engine
+            _engine.install_grant_hooks(self._db, True)
 
     @contextmanager
-    def _change(self):
+    def _change(self, *, delivery_key=None):
         import psycopg
 
-        # Same serialization as SQLite BEGIN IMMEDIATE, across all broker connections.
+        # Permission and content changes exclude every in-flight delivery.
         with self._lock:
             for attempt in range(2):
                 conn = self._db.connect()
@@ -79,7 +99,11 @@ class PostgresBroker(Broker):
                     with conn.transaction():
                         conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
                         conn.execute("SET LOCAL synchronous_commit = 'remote_apply'")
-                        conn.execute("SELECT pg_advisory_xact_lock(1827015181)")
+                        if delivery_key is None:
+                            conn.execute("SELECT pg_advisory_xact_lock(1827015181)")
+                        else:
+                            from atmem import _engine
+                            _engine.lock_delivery(conn, delivery_key)
                         started = True
                         yield
                     return

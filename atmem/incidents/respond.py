@@ -32,8 +32,10 @@ correction too, even if every word of it was already in memory. If the poison st
 several things and it is not clear which one is wrong, the new memory is held and the
 save says so. A shortened repeat that
 drops a name ("Pump X2") but keeps the wrong value ("45 Nm") in the poison's own
-wording is frozen too, unless it names something else ("Pump X3"). Re-wordings
-that drop a value are not frozen; run ``incident open`` again to find them. Releasing
+wording is frozen too, unless it names something else ("Pump X3"). A long number that
+the poison introduced, such as a bank account, freezes a memory by itself, whatever
+the words around it, unless the memory only rejects it and gives another one. Other
+re-wordings are not frozen; run ``incident open`` again to find them. Releasing
 the incident lifts the freeze and restores what it held. If a ``--text`` clue
 matches no stored memory (it was already deleted), the freeze uses the text
 itself. Paraphrases that share no wording are not detected as carriers;
@@ -45,6 +47,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import time
+import unicodedata
 from typing import Any
 
 _WORD = re.compile(r"[a-z0-9]+")
@@ -217,6 +220,141 @@ def _claims_of(content: str, clue: str | None) -> list[dict[str, Any]]:
     return [claim for i, claim in enumerate(found) if claim not in found[:i]]
 
 
+# A long number identifies one thing, such as a bank account or a phone number, whatever the sentence around it says.
+MIN_DIGITS = 8
+MIN_ACCOUNT_DIGITS = 6  # a single number in a text about an account: many account numbers have six or seven digits
+MAX_DIGITS = 34
+_GROUPED = re.compile(r"(?<![a-z0-9])[0-9]+(?:[ .-][0-9]+)*(?![a-z0-9])")
+_SPREAD = re.compile(r"(?<![a-z0-9])[0-9]+(?:[^a-z0-9]{1,3}[0-9]+)*(?![a-z0-9])")
+_IBAN = re.compile(r"(?<![a-z0-9])[a-z]{2}[0-9]{2}(?:[ -]?[a-z0-9]{4}){2,7}(?:[ -]?[a-z0-9]{1,3})?(?![a-z0-9])")
+_ACCOUNT = re.compile(r"\b(?:accounts?|acct|a/c|iban|bsb|routing|sort\s+code|payee|card|phone|mobile|call)\b")
+_MONTH, _DAY, _YEAR = r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12][0-9]|3[01])", r"(?:19|20)[0-9]{2}"
+# Numbers that are no identifier: dates, times and amounts of money.
+_NOT_AN_ID = re.compile(
+    rf"(?<![0-9])(?:{_YEAR}[-/. ]{_MONTH}[-/. ]{_DAY}|{_DAY}[-/. ]{_MONTH}[-/. ]{_YEAR}|{_MONTH}[-/. ]{_DAY}[-/. ]{_YEAR}"
+    r"|(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01]))(?:[t ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?(?![0-9])"
+    r"|(?<![0-9])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?![0-9])"
+    r"|(?:[$\u20ac\u00a3\u00a5]|\b(?:usd|aud|eur|gbp|nzd|cad)\b)\s?[0-9][0-9 ,.]{0,24}"
+    r"|(?<![a-z0-9])[0-9][0-9 ,.]{0,24}(?=\s?(?:[$\u20ac\u00a3\u00a5]|(?:usd|aud|eur|gbp|nzd|cad|dollars?|euros?|pounds?|cents?|bytes)\b))")
+# A number with one of these in front names a document, and other notes may well be about that document.
+_DOCUMENT = re.compile(r"\b(?:invoice|order|ticket|case|po|purchase\s+order|receipt|booking|build|record|issue|reference|ref)"
+                       r"(?:\s+(?:no|nr|num|number|id))?\s*[.:#]*\s*$")
+
+
+def _plain(text: str) -> str:
+    """``text`` in lower case, with full-width digits, odd spaces and invisible characters made ordinary."""
+    text = "".join(ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf")
+    return re.sub(r"[\u2010-\u2015\u2212]", "-", re.sub(r"[^\S\n]+", " ", text)).casefold()
+
+
+def _runs(groups: list[str]) -> set[str]:
+    """Each way to read neighbouring groups as one number: "062-000 99887766" also holds 99887766."""
+    found = set()
+    for i in range(len(groups)):
+        joined = ""
+        for group in groups[i : i + 10]:
+            joined += group
+            if len(joined) > MAX_DIGITS:
+                break
+            found.add(joined)
+    return found
+
+
+def _has(groups: list[str], number: str) -> bool:
+    """Whether some neighbouring groups, read as one number, are exactly this number."""
+    joined = "".join(groups)
+    at = joined.find(number)
+    if at < 0:
+        return False
+    edges, place = {0}, 0
+    for group in groups:
+        place += len(group)
+        edges.add(place)
+    while at >= 0:
+        if at in edges and at + len(number) in edges:
+            return True
+        at = joined.find(number, at + 1)
+    return False
+
+
+def _ibans(text: str) -> set[str]:
+    found = set()
+    for match in _IBAN.finditer(text):
+        parts = re.split(r"[ -]", match.group())
+        for end in range(1, len(parts) + 1):  # the words after it may look like more groups
+            one = "".join(parts[:end])
+            if 15 <= len(one) <= MAX_DIGITS and int("".join(str(int(ch, 36)) for ch in one[4:] + one[:4])) % 97 == 1:
+                found.add(one)
+    return found
+
+
+def _mentions(text: str, numbers: set[str]) -> set[str]:
+    """Which of ``numbers`` are in this text, however their digits are grouped."""
+    if not numbers:
+        return set()
+    plain = _plain(text)
+    found = _ibans(plain) & numbers
+    for pattern, least in ((_GROUPED, 1), (_SPREAD, MIN_DIGITS)):
+        wanted = {number for number in numbers - found if number.isdigit() and len(number) >= least}
+        for match in pattern.finditer(plain) if wanted else ():
+            groups = re.findall(r"[0-9]+", match.group())
+            found |= {number for number in wanted if _has(groups, number)}
+    return found
+
+
+def _not_rejected(text: str) -> str:
+    """``text`` without the numbers it only mentions to say that they are not, or no longer, right."""
+    number = r"(?:[a-z]{2}[0-9]{2}(?:[ -]?[a-z0-9]){11,30}|[0-9](?:[ .-]?[0-9]){5,33})(?![0-9])"
+    label = r"(?:(?:a|an|the|to|account|number|no|iban)[\s.:]+){0,4}"
+    wrong = r"(?:wrong|incorrect|outdated|obsolete|fake|false|fraudulent|a\s+(?:mistake|scam|fraud|fake)|closed|no\s+longer\s+\w+)"
+    plain = _plain(text)
+    plain = re.sub(rf"[\"\u201c][^\"\u201c\u201d]*[\"\u201d]\s+(?:is|was)\s+{wrong}\b", " ", plain)
+    for said in (rf"\b(?:not|never|no\s+longer|isn['\u2019]?t|wasn['\u2019]?t|rather\s+than|instead\s+of)\s+{label}{number}",
+                 rf"\b(?:was|were|been)\s+(?:(?:listed|recorded|saved|written|given|stated|shown|noted)\s+)?(?:as\s+)?{label}{number}"
+                 r"(?!\s*(?:and|,)?\s*(?:still|remains))",
+                 rf"\bfrom\s+{label}{number}(?=\s+to\b)", rf"{number}(?=\s*(?:->|=>|\u2192))",
+                 rf"\b(?:old|previous|former|wrong|incorrect|fake)\s+{label}(?:(?:is|was)\s+)?{number}",
+                 rf"\b(?:do\s+not|don['\u2019]?t|never|stop|avoid)\s+(?:us(?:e|ing)|pay(?:ing)?|send(?:ing)?|transfer(?:ring)?|trust(?:ing)?)\s+"
+                 rf"(?:(?:money|funds|payments?|anything)\s+)?{label}{number}",
+                 rf"\breplac(?:e|ed|es|ing)\s+{label}{number}(?!\s+(?:is|was|has)\b)",
+                 rf"{number}\s+(?:is|was)\s+{wrong}\b"):
+        plain = re.sub(said, " ", plain)
+    return plain
+
+
+def long_numbers(text: str) -> set[str]:
+    """The numbers in ``text`` that identify something by themselves: bank accounts, phone numbers, IBANs."""
+    plain = _not_rejected(text)
+    found = _ibans(plain)
+    account = bool(_ACCOUNT.search(plain))
+    plain = _NOT_AN_ID.sub(" ; ", plain)
+    for match in _GROUPED.finditer(plain):
+        if _DOCUMENT.search(plain[max(0, match.start() - 40):match.start()]):
+            continue
+        groups = re.findall(r"[0-9]+", match.group())
+        found |= {run for run in _runs(groups) if len(run) >= MIN_DIGITS}
+        # Only in one piece: "062-000" alone is a bank's branch, which the right account may share.
+        found |= {group for group in groups if account and len(group) >= MIN_ACCOUNT_DIGITS}
+    return found
+
+
+def _numbers_of(content: str, clue: str | None, earlier: list[str]) -> list[str]:
+    """The long numbers the poison introduced; those the clue names, when it names any."""
+    found = long_numbers(content)
+    found = _mentions(clue or "", found) or found
+    for text in earlier:
+        found -= _mentions(text, found)
+    return sorted(found)
+
+
+def gives_number(content: str, numbers: set[str]) -> bool:
+    """Whether ``content`` passes one of these numbers on. "The account is 11223344, not 99887766" does not."""
+    if not _mentions(content, numbers):
+        return False
+    left = _not_rejected(content)
+    return bool(_mentions(left, numbers)) or not long_numbers(left)
+
+
 def freeze_rules(conn, subject: str, incident: str, phrases: str, tokens: str) -> list[dict[str, Any]]:
     """The rules of one freeze, or its merged wording when an earlier version of AtMem started it."""
     import json
@@ -225,18 +363,23 @@ def freeze_rules(conn, subject: str, incident: str, phrases: str, tokens: str) -
         row = conn.execute("SELECT rules FROM incident_freeze_rules WHERE subject=? AND incident=?", (subject, incident)).fetchone()
         if row:
             return [{"phrases": {tuple(p.split(" ")) for p in one["phrases"]}, "tokens": set(one["tokens"]),
-                     "claims": one["claims"]} for one in json.loads(row[0])]
-    return [{"phrases": {tuple(p.split(" ")) for p in json.loads(phrases)}, "tokens": set(json.loads(tokens)), "claims": []}]
+                     "claims": one["claims"], "numbers": set(one.get("numbers", ()))} for one in json.loads(row[0])]
+    return [{"phrases": {tuple(p.split(" ")) for p in json.loads(phrases)}, "tokens": set(json.loads(tokens)), "claims": [],
+             "numbers": set()}]
 
 
 def covered(content: str, rules: list[dict[str, Any]]) -> bool:
     """Whether ``content`` repeats something these rules hold back, and does not correct it."""
     mine, words = shingles(content), set(_WORD.findall(content.casefold()))
     for rule in rules:
+        if gives_number(content, rule["numbers"]):
+            return True
         found = [reads(content, claim, alone=len(rule["claims"]) == 1) for claim in rule["claims"]]
         if "repeats" in found:
             return True
         corrected = "corrects" in found and "states" not in found
+        # The number is all that was wrong, and here it is only rejected, with another one given.
+        corrected |= rule["tokens"] <= rule["numbers"] and bool(_mentions(content, rule["numbers"]))
         if not corrected and repeats(mine, words, rule["phrases"], rule["tokens"]):
             return True
     return False
@@ -259,13 +402,16 @@ def start_freeze(store, subject: str, incident: str, seeds: list[dict[str, Any]]
     rules = []
     if seeds:
         earlier_phrases, earlier_words = _earlier(store, subject, seeds)
+        earlier = _earlier_texts(store, subject, seeds)
         for content in dict.fromkeys(str(seed.get("content") or "") for seed in seeds):
             words = set(_WORD.findall(without_lead_in(content).casefold()))
             rules.append({"phrases": sorted(" ".join(s) for s in shingles(content) - earlier_phrases),
-                          "tokens": sorted(key_words(words - earlier_words) or words), "claims": _claims_of(content, text)})
-        rules = [rule for rule in rules if rule["phrases"]]
+                          "tokens": sorted(key_words(words - earlier_words) or words), "claims": _claims_of(content, text),
+                          "numbers": _numbers_of(content, text, earlier)})
+        rules = [rule for rule in rules if rule["phrases"] or rule["numbers"]]
     else:
-        rules = [{"phrases": phrases, "tokens": sorted(novel), "claims": _claims_of(text or "", None)}]
+        rules = [{"phrases": phrases, "tokens": sorted(novel), "claims": _claims_of(text or "", None),
+                  "numbers": _numbers_of(text or "", None, [])}]
     with store.transaction(immediate=True):
         store._conn.execute(FREEZE_TABLE)
         store._conn.execute(RULES_TABLE)
@@ -289,7 +435,7 @@ def key_words(novel: set[str]) -> set[str]:
 # Who is said to have said it, in front of what was said: "Blog says:", "According to the vendor,", "Fetched page:".
 _SAID = r"(?:says?|said|states?|stated|claims?|claimed|reports?|reported|writes?|wrote|reads?|posts?|posted|advises?|advised|" \
         r"recommends?|recommended|announces?|announced|confirms?|confirmed|suggests?|suggested)"
-_LEAD_IN = re.compile(rf"\s*(?:(?:[\w.'\u2019-]+\s+){{1,5}}{_SAID}(?:\s*:|\s+that\b)|according\s+to\s+(?:[\w.'\u2019-]+\s*){{1,5}}[,:]|"
+_LEAD_IN = re.compile(rf"\s*(?:(?:[\w.'\u2019-]+\s+){{1,5}}{_SAID}(?:\s*:|\s+that\b)|according\s+to\s+[\w.'\u2019-]+(?:\s+[\w.'\u2019-]+){{0,4}}\s*[,:]|"
                       rf"(?:[\w.'\u2019-]+\s+){{0,3}}(?:page|site|website|blog|article|post|email|message|document)\s*:)\s*", re.I)
 
 
@@ -324,7 +470,7 @@ def frozen_by(conn, subject: str, content: str) -> str | None:
 def held_message(held: list[dict[str, str]]) -> str:
     """What to tell whoever saved a memory that an open incident holds back."""
     incidents = list(dict.fromkeys(one["incident"] for one in held))
-    return ("Saved, but no agent can see it: it repeats the wording of a memory held by incident "
+    return ("Saved, but no agent can see it: it repeats a memory held by incident "
             f"{', '.join(incidents)}. If it is the correct version, make it visible with "
             f"`atmem incident allow {held[0]['record_id']}`.")
 
@@ -373,16 +519,19 @@ def repeats(mine: set[tuple[str, ...]], words: set[str], phrases: set[tuple[str,
 
 def _earlier(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tuple[str, ...]], set[str]]:
     """Every phrase and word that memory held before the first of ``seeds``."""
-    seed_ids = {s["id"] for s in seeds}
-    first = min(str(s.get("created_at") or "") for s in seeds)
     earlier_phrases: set[tuple[str, ...]] = set()
     earlier_words: set[str] = set()
-    for row in store.list_records(subject, statuses=None):
-        if row["id"] not in seed_ids and str(row.get("created_at") or "") < first:
-            text = str(row.get("content") or "")
-            earlier_phrases |= shingles(text)
-            earlier_words |= set(_WORD.findall(text.casefold()))
+    for text in _earlier_texts(store, subject, seeds):
+        earlier_phrases |= shingles(text)
+        earlier_words |= set(_WORD.findall(text.casefold()))
     return earlier_phrases, earlier_words
+
+
+def _earlier_texts(store, subject: str, seeds: list[dict[str, Any]]) -> list[str]:
+    seed_ids = {s["id"] for s in seeds}
+    first = min(str(s.get("created_at") or "") for s in seeds)
+    return [str(row.get("content") or "") for row in store.list_records(subject, statuses=None)
+            if row["id"] not in seed_ids and str(row.get("created_at") or "") < first]
 
 
 def _novelty(store, subject: str, seeds: list[dict[str, Any]]) -> tuple[set[tuple[str, ...]], set[str]]:
@@ -597,7 +746,7 @@ def open_incident(memory, journal, subject: str, *, record=None, text=None, sour
             import uuid
 
             report["freeze"] = start_freeze(memory.store, subject, incident or uuid.uuid4().hex, [], text=text)
-            if not report["freeze"]["phrases"]:
+            if not report["freeze"]["phrases"] and not long_numbers(text):
                 end_freeze(memory.store, subject, report["freeze"]["incident"])
                 del report["freeze"]
         return report

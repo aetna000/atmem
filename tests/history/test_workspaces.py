@@ -155,7 +155,8 @@ def test_an_agent_without_projects_is_told_what_the_user_can_do(two, monkeypatch
         service.close()
 
 
-def test_an_agent_reads_the_index_that_the_main_home_encrypted(two, monkeypatch):
+@pytest.mark.parametrize("agent_encrypted", [False, True])
+def test_an_agent_reads_the_index_that_the_main_home_encrypted(two, monkeypatch, agent_encrypted):
     """`atmem history enable` encrypts the shared index with the main home's key. An agent set up from
     atmem.ai runs in a home of its own, and has to open that index all the same."""
     pytest.importorskip("sqlcipher3")
@@ -174,6 +175,15 @@ def test_an_agent_reads_the_index_that_the_main_home_encrypted(two, monkeypatch)
     HistoryStore.open_default().close()
     index = main / "history" / "history.db"
     assert not index.read_bytes().startswith(b"SQLite format 3")
+    if agent_encrypted:
+        local = homes[A] / "memory" / "memories.db"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        HouseholdPolicy(str(local), local.parent / "memories.db.encryption.json", None, "encrypted", "file",
+                        "key-2", "salt-2").write()
+        local_key = homes[A] / "identity" / "keys" / "db.key"
+        local_key.parent.mkdir(parents=True, exist_ok=True)
+        local_key.write_text("ef" * 32)
+        local_key.chmod(0o600)
     monkeypatch.setenv("ATMEM_HOME", str(homes[A]))
     monkeypatch.delenv("ATMEM_DB", raising=False)
     found = seen(homes[A])

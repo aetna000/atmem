@@ -32,6 +32,16 @@ def test_postgres_parallel_delivery_and_rollback():
         with ThreadPoolExecutor(4) as pool:
             results = list(pool.map(lambda reader: reader.pull(), readers))
         assert [r.receipt for r in results if r] == [first]
+        # Different inboxes can progress while a lease is held. The same
+        # inbox and legacy b1 writers still see a locked transaction.
+        other = brokers[1].session(owner.enrol("lab", "second"))
+        brokers[1]._db.execute("SET lock_timeout = '3s'")
+        with owner._change(delivery_key=readers[0]._key):
+            assert other.pull() is None
+            assert not brokers[2]._one(
+                "SELECT pg_try_advisory_xact_lock(1827015181,hashtext(?)) AS ok", readers[0]._key
+            )["ok"]
+            assert not brokers[2]._one("SELECT pg_try_advisory_xact_lock(1827015181) AS ok")["ok"]
         readers[1].confirm(first)
         assert writer.status(first) == {"worker": "acknowledged"}
         owner.revoke("lab", "worker")

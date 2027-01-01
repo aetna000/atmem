@@ -486,7 +486,7 @@ def _user_home() -> Path:
 CORE_COMMANDS = (
     "init", "setup", "connect", "login", "mcp", "dashboard", "remember", "recall",
     "search", "list", "show", "forget", "history", "incident", "receipts", "trace", "governance", "workspace", "gateway", "status", "verify",
-    "discover", "broker",
+    "discover", "broker", "mode", "watch",
 )
 
 
@@ -608,6 +608,15 @@ including integrations (OpenClaw, Hermes, AtBot, AtFlows) and labs.""",
     subparsers = parser.add_subparsers(dest="command")
     from atmem.broker.cli import register as register_broker
     register_broker(subparsers)
+    watch_parser = subparsers.add_parser("watch", help="Watch committed memory events in a local subject")
+    watch_parser.add_argument("--subject", required=True)
+    watch_parser.add_argument("--db", type=Path)
+    watch_parser.add_argument("--after", type=int, default=0)
+    watch_parser.add_argument("--query")
+    watch_parser.add_argument("--threshold", type=float, default=0.6)
+    watch_parser.add_argument("--once", action="store_true")
+    mode_parser = subparsers.add_parser("mode", help="Show or set the operating mode for this AtMem Home")
+    mode_parser.add_argument("value", nargs="?", choices=("classic", "streaming", "distributed"))
 
     setup_parser = subparsers.add_parser("setup", help="Connect an agent: with a key from atmem.ai, or with --local and no account")
     setup_parser.add_argument("--local", action="store_true", help="Connect without an atmem.ai account: memory, activity and control stay on this computer")
@@ -2250,11 +2259,43 @@ or input errors.""",
         sub.add_argument("--json", action="store_true")
     _focus_help(parser, subparsers)
     args = parser.parse_args()
+    if args.command == "watch":
+        from atmem import _engine
+        from atmem.memory import default_database_path
+        from atmem.store.sqlite import watch_connection
+        try:
+            _engine.stream_mode()
+            with watch_connection(args.db or default_database_path()) as conn:
+                subscription = _engine.MemorySubscription(conn, args.subject, args.after, args.query, args.threshold)
+                _engine.watch(subscription, args.once)
+        except OverflowError:
+            parser.error("--after must be between 0 and 9223372036854775807")
+        except (OSError, RuntimeError, ValueError, sqlite3.DatabaseError) as error:
+            parser.error(str(error))
+        return
+    if args.command == "mode":
+        from atmem import _engine
+        from atmem.home.layout import resolve_home
+        print(_engine.mode(resolve_home(), args.value))
+        return
     if args.command == "broker":
+        from psycopg import Error as PostgresError
         from atmem.broker.cli import run as run_broker
+        from atmem.semantic.builtin import ModelUnavailableError
         try:
             return run_broker(args)
-        except (OSError, ValueError) as error:
+        except PostgresError as error:
+            # Connection exceptions can include credentials from the supplied DSN.
+            if error.sqlstate and not error.sqlstate.startswith("08"):
+                parser.error(f"PostgreSQL broker operation failed (SQLSTATE {error.sqlstate}). "
+                             "Check the broker schema and database permissions.")
+            parser.error("Cannot connect to the PostgreSQL broker. Check ATMEM_BROKER_DSN, "
+                         "credentials and availability of the writable primary.")
+        except OverflowError:
+            if args.action == "watch":
+                parser.error("--after must be between 0 and 9223372036854775807")
+            parser.error("numeric argument outside the supported range")
+        except (OSError, ValueError, sqlite3.DatabaseError, ModelUnavailableError) as error:
             parser.error(str(error))
     if args.command == "incident":
         raise SystemExit(_run_incident(args))

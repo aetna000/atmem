@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import time
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator, TypeVar
@@ -384,6 +385,11 @@ class Memory(Mem0CompatibleAPI):
     class also exposes the Mem0-compatible ``add/search/get/get_all/update/
     delete/delete_all/history/reset`` API (see :mod:`atmem.mem0_compat`).
     """
+
+    def subscribe(self, subject_id: str, *, after: int = 0, query: str | None = None, threshold: float = 0.6):
+        """Subscribe to committed memory events in this locally owned subject."""
+        from atmem._engine import MemorySubscription
+        return MemorySubscription(self.store._conn, subject_id, after, query, threshold, store=self.store)
 
     def __init__(
         self,
@@ -3696,6 +3702,7 @@ class Memory(Mem0CompatibleAPI):
             },
         )
 
+        preference_id = clarification = None
         if interpreted_fact is not None:
             assert interpreted_candidate is not None
             content = interpreted_candidate.content
@@ -3748,6 +3755,17 @@ class Memory(Mem0CompatibleAPI):
             ] if verbatim else []
         else:
             candidates = extract_facts(text, source_type=source)
+            if source == "user_message" and not (force or explicit_fact) and len(candidates) == 1:
+                from atmem._engine import preference_revision
+
+                content, preference_id, clarification = preference_revision(
+                    self.store, subject_id, session_id, actor, record_agent_id, text,
+                    bool(record_metadata or record_expires_at),
+                )
+                if clarification:
+                    candidates = []
+                elif content:
+                    candidates = [replace(candidates[0], content=content)]
         extraction = (
             "interpreted"
             if interpreted_fact is not None
@@ -3758,7 +3776,9 @@ class Memory(Mem0CompatibleAPI):
             else "rules"
         )
         skip_reason: str | None = None
-        if not candidates and source == "user_message":
+        if clarification:
+            skip_reason = "ambiguous_preference"
+        elif not candidates and source == "user_message":
             skip_reason = (
                 None if (force or explicit_fact) else _verbatim_skip_reason(text)
             )
@@ -3811,11 +3831,14 @@ class Memory(Mem0CompatibleAPI):
 
             # A save that an open incident holds must not replace the memory agents still see.
             incident = frozen_by(self.store._conn, subject_id, candidate.content)
-            old_records = (
-                self.store.active_records_for_fact_key(subject_id, candidate.fact_key)
-                if status == "active" and incident is None
-                else []
-            )
+            old_records = []
+            if status == "active" and incident is None:
+                if preference_id:
+                    previous = self.store.get_record(subject_id, preference_id)
+                    assert previous is not None
+                    old_records = [previous]
+                else:
+                    old_records = self.store.active_records_for_fact_key(subject_id, candidate.fact_key)
             record_id = self.store.insert_record(
                 subject_id=subject_id,
                 content=candidate.content,
@@ -3969,6 +3992,8 @@ class Memory(Mem0CompatibleAPI):
             "extraction": extraction,
             "events": events,
         }
+        if clarification:
+            result.update(clarification=clarification, message=clarification)
         if held:
             if len(held) == len(records):
                 result.update(outcome="held", reason="incident_write_freeze")

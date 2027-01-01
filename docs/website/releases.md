@@ -1,5 +1,9 @@
 # Releases
 
+## 2.9.6b2 beta
+
+[AtMem 2.9.6b2](../releases/v2.9.6b2.md) adds local and distributed memory subscriptions. It also improves preference corrections, containment of blocked account numbers and access to encrypted chat history. Classic remains the default.
+
 ## 2.9.6b1 beta
 
 [Shared records and delivery receipts](../releases/v2.9.6b1.md) are opt-in.

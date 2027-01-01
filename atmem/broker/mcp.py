@@ -2,6 +2,8 @@
 
 from atmem.mcp.server import MCPServer, _error, _result
 
+from atmem.semantic.builtin import ModelUnavailableError
+
 from .cli import OPERATIONS, invoke
 from .core import Conflict, Refused
 
@@ -17,6 +19,7 @@ class BrokerMCP(MCPServer):
 
     def _tool_definitions(self):
         schemas = {
+            "after": {"type": "integer", "minimum": 0, "maximum": 2**63 - 1}, "threshold": {"type": "number", "minimum": -1, "maximum": 1},
             "body": {}, "agents": {"type": "array", "items": {"type": "string"}},
             "below": {"type": "boolean"}, "limit": {"type": "integer"},
         }
@@ -33,7 +36,7 @@ class BrokerMCP(MCPServer):
             return _error(request_id, -32602, "unknown broker tool")
         try:
             text = invoke(self.session, name[7:], arguments)
-        except (Refused, Conflict, ValueError, TypeError) as exc:
+        except (Refused, Conflict, ValueError, TypeError, OverflowError, ModelUnavailableError) as exc:
             return _result(request_id, {"isError": True, "content": [{"type": "text", "text": str(exc)}]})
         except Exception:
             return _error(request_id, -32603, "broker operation failed")

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.9.6b1",
+  "version": "2.9.6b2",
   "sections": {
     "": "Documentation",
     "portfolio": "Product portfolio",
@@ -11,6 +11,11 @@
     "releases": "Releases"
   },
   "pages": [
+    {
+      "slug": "releases/2.9.6b2",
+      "title": "AtMem 2.9.6b2 — Rust memory subscriptions",
+      "source": "docs/releases/v2.9.6b2.md"
+    },
     {
       "slug": "releases/2.9.6b1",
       "title": "AtMem 2.9.6b1 — Shared records between agents",

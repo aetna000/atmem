@@ -10,6 +10,7 @@ import sys
 # Only this list is reachable from an agent. Owner operations stay on the CLI.
 OPERATIONS = {
     "share": ("Share an exact JSON record with agents or a group.", ["body"], ["agents", "group", "below", "request_id"]),
+    "events": ("Read the next page of permitted shared events from a sequence cursor.", [], ["after", "query", "threshold"]),
     "pull": ("Lease the oldest pending record. Confirm it after handling.", [], []),
     "confirm": ("Acknowledge a delivered receipt.", ["receipt"], []),
     "open": ("Open a readable receipt.", ["receipt"], []),
@@ -33,8 +34,8 @@ def invoke(session, name, args):
     if not set(required) <= args.keys() <= set(required + optional):
         raise ValueError("missing or unexpected arguments")
     for field, value in args.items():
-        expected = {"below": bool, "limit": int, "agents": list}.get(field, str)
-        if field != "body" and type(value) is not expected:
+        expected = {"below": (bool,), "limit": (int,), "after": (int,), "threshold": (int, float), "agents": (list,)}.get(field, (str,))
+        if field != "body" and type(value) not in expected:
             raise ValueError(f"invalid {field}")
         if field == "agents" and not all(isinstance(item, str) for item in value):
             raise ValueError("expected agent names")
@@ -43,10 +44,11 @@ def invoke(session, name, args):
 
 def register(commands):
     parser = commands.add_parser("broker", help="Manage shared records, agent inboxes and receipts")
-    store = parser.add_mutually_exclusive_group(required=True)
+    store = parser.add_mutually_exclusive_group()
     store.add_argument("--db", type=Path, help="Dedicated unencrypted SQLite broker file")
     store.add_argument("--postgres", action="store_true", help="Use ATMEM_BROKER_DSN")
     subs = parser.add_subparsers(dest="action", required=True)
+    subs.add_parser("prepare", help="Upgrade the existing broker for streaming during a rolling deployment")
     subs.add_parser("create").add_argument("workspace")
     for action in ("enrol", "revoke"):
         sub = subs.add_parser(action)
@@ -56,6 +58,12 @@ def register(commands):
             sub.add_argument("--group")
             sub.add_argument("--rights", nargs="+", choices=["read", "write", "share", "admin"], required=True)
             sub.add_argument("--key-file", type=Path, required=True)
+    watch = subs.add_parser("watch", help="Stream authorized shared-record receipts as JSON lines")
+    watch.add_argument("--key-file", type=Path, required=True)
+    watch.add_argument("--after", type=int, default=0, help="Resume after this workspace sequence number")
+    watch.add_argument("--query", help="Filter with the installed offline semantic model")
+    watch.add_argument("--threshold", type=float, default=0.6)
+    watch.add_argument("--once", action="store_true", help="Replay available records and exit")
     sync = subs.add_parser("sync", help="Send broker metadata to the connected AtMem.ai dashboard")
     sync.add_argument("workspace")
     sync.add_argument("--credential-file", type=Path, required=True)
@@ -72,21 +80,36 @@ def register(commands):
             sub.add_argument("--stdin", action="store_true", help="Read JSON arguments from standard input")
 
 
-def run(args):
+def open_broker(path, postgres, action):
+    from contextlib import closing
+    from atmem import _engine
+    from atmem.discover import sqlite_ro
     from . import Broker, PostgresBroker
 
-    if args.postgres:
+    selected = _engine.broker_route(path, postgres, action)
+    if selected is None:
         dsn = os.environ.get("ATMEM_BROKER_DSN")
         if not dsn:
             raise ValueError("set ATMEM_BROKER_DSN")
-        broker = PostgresBroker(dsn, initialize=args.action == "create")
-    else:
-        if not args.db.exists():
-            if args.action != "create":
-                raise ValueError("create the broker store first")
-            args.db.touch(mode=0o600, exist_ok=False)
-        broker = Broker(args.db)
+        return PostgresBroker(dsn, initialize=action == "create")
+    path = Path(selected)
+    if not path.exists():
+        if action != "create":
+            raise ValueError("create the broker store first")
+        path.touch(mode=0o600, exist_ok=False)
+    elif action != "create" or path.stat().st_size:
+        with closing(sqlite_ro.connect(path)) as probe:
+            if not {"broker_workspaces", "broker_agents", "broker_records"} <= sqlite_ro.tables(probe):
+                raise ValueError("expected an existing AtMem broker database")
+    return Broker(path, read_only=action == "watch")
+
+
+def run(args):
+    from atmem import _engine
+    broker = open_broker(args.db, args.postgres, args.action)
     try:
+        if args.action == "prepare":
+            return
         if args.action == "create":
             broker.create_workspace(args.workspace)
         elif args.action == "enrol":
@@ -119,7 +142,10 @@ def run(args):
             broker.revoke(args.workspace, args.agent)
         else:
             session = broker.session(args.key_file.read_text().strip())
-            if args.action == "mcp":
+            if args.action == "watch":
+                stream = _engine.Subscription(session, args.after, args.query, args.threshold)
+                _engine.watch(stream, args.once)
+            elif args.action == "mcp":
                 from .mcp import BrokerMCP
                 BrokerMCP(session).serve()
             else:

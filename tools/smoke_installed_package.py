@@ -8,11 +8,11 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
+import sysconfig
 import tempfile
 
 
-EXPECTED_ATMEM_VERSION = "2.9.6b1"
+EXPECTED_ATMEM_VERSION = "2.9.6b2"
 
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -32,12 +32,12 @@ def main() -> None:
         if entry.group == "console_scripts"
     }
     assert scripts == {"atmem": "atmem.cli:main", "atmem-memory-study": "atmem.benchmark.memory_adaptation:main"}, scripts
-    study_executable = Path(sys.executable).with_name("atmem-memory-study.exe" if os.name == "nt" else "atmem-memory-study")
+    script_dir = Path(sysconfig.get_path("scripts"))
+    suffix = ".exe" if os.name == "nt" else ""
+    study_executable = script_dir / f"atmem-memory-study{suffix}"
     assert "explicit" in run(str(study_executable), "--help").stdout.lower() or "pilot" in run(str(study_executable), "--help").stdout.lower()
 
-    executable = Path(sys.executable).with_name(
-        "atmem.exe" if os.name == "nt" else "atmem"
-    )
+    executable = script_dir / f"atmem{suffix}"
     assert executable.is_file()
     assert EXPECTED_ATMEM_VERSION in run(str(executable), "--version").stdout
 
@@ -52,6 +52,13 @@ def main() -> None:
             "preferred editor",
         )
         assert isinstance(recalled, list) and "Vim" in recalled[0]["content"]
+        for text in ("I like black cars.", "No, I like blue cars.", "Sorry, I like the first one better."):
+            revision = json_run(str(executable), "remember", str(database), "release-smoke",
+                                text, "--session", "wheel-test")
+        assert revision["outcome"] == "updated" and revision["records"][0]["content"] == "User likes black cars."
+        ambiguous = json_run(str(executable), "remember", str(database), "release-smoke",
+                             "I prefer the first one.", "--session", "other")
+        assert ambiguous["reason"] == "ambiguous_preference" and ambiguous["clarification"]
         verification = json_run(str(executable), "verify", str(database), "--incremental")
         assert verification["valid"] is True
 

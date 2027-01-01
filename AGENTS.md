@@ -1,5 +1,9 @@
 # Repository instructions for coding agents
 
+## AtMem engine changes
+
+Follow the Rust development direction in [CONTRIBUTING.md](CONTRIBUTING.md). Implement new feature logic in Rust. Maintain the existing Python interfaces and use Python bindings for native features. Existing installations start in Classic mode.
+
 ## Release completion rule
 
 For a coordinated AtFlows + AtMem + AtMem.ai release, follow

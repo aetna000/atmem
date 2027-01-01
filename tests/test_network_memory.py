@@ -148,3 +148,56 @@ def test_broker_network_binding_is_per_join_and_revocable(host, tmp_path):
     assert call(remote)["isError"]
     assert call(connect())["isError"]
     b.close()
+
+
+def test_network_revoke_during_broker_event_scoring(host, tmp_path, monkeypatch):
+    from argparse import Namespace
+    from atmem import _engine
+    from atmem.broker import Broker
+    from atmem.broker.cli import run
+    _engine.mode(Path(os.environ["ATMEM_HOME"]), "streaming")
+    path = tmp_path / "shared.db"
+    broker = Broker(path)
+    try:
+        broker.create_workspace("lab")
+        key = tmp_path / "reader.key"
+        key.write_text(broker.enrol("lab", "reader"))
+        writer = broker.session(broker.enrol("lab", "writer"))
+        receipt = writer.share("private", agents=["reader"])
+        host.enable_broker(path, "lab")
+        link = {"address": "127.0.0.1", "port": host.server_port, "fingerprint": host.fingerprint}
+        joined = network.request(link, "/v1/join", host.agents.invite("reader"), {})
+        run(Namespace(db=path, postgres=False, action="bind", workspace="lab", agent="reader", key_file=key))
+        class Model:
+            def embed_query(self, text):
+                return [1.]
+            def embed_documents(self, texts):
+                host.agents.revoke("reader")
+                return [[1.]]
+        monkeypatch.setattr("atmem.semantic.builtin.OnnxEmbedder", Model)
+        result = network.request(link, "/v1/call", joined["key"], {"name": "broker_events", "arguments": {"query": "topic"}})
+        assert result["isError"] and receipt not in str(result) and "similarity" not in str(result)
+    finally:
+        broker.close()
+
+
+def test_network_search_revoked_before_delivery(host, monkeypatch):
+    link = {"address": "127.0.0.1", "port": host.server_port, "fingerprint": host.fingerprint}
+    joined = network.request(link, "/v1/join", host.agents.invite("reader"), {})
+
+    def call(name, **arguments):
+        return network.request(link, "/v1/call", joined["key"], {"name": name, "arguments": arguments})
+
+    call("add_memory", content="My favourite colour is zebrablue.")
+    assert "zebrablue" in str(call("search_memory", query="favourite colour"))
+    original = Memory.search
+
+    def revoke_after_search(memory, *args, **kwargs):
+        result = original(memory, *args, **kwargs)
+        host.agents.revoke("reader")
+        return result
+
+    monkeypatch.setattr(Memory, "search", revoke_after_search)
+    reply = call("search_memory", query="favourite colour")
+    assert host.agents.name_of(joined["key"]) is None
+    assert reply["isError"] and "revoked" in str(reply) and "zebrablue" not in str(reply)

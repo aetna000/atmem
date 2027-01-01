@@ -374,21 +374,15 @@ class AtBotServiceManager:
         from atmem.control.atbot_companion import AtBotCompanionClient
 
         executable = self._executable()
-        version_timeout = False
-        try:
-            installed_version = self._installed_version(executable) if executable else None
-        except subprocess.TimeoutExpired:
-            installed_version = None
-            version_timeout = True
+        from atmem import _engine
+        installed_version, version_timeout = _engine.probe(self._installed_version, executable) if executable else (None, False)
         service = self._state()
         raw_health = AtBotCompanionClient(self._endpoint()).health()
         # The private companion CSRF credential is for AtMem's process only and
         # must never be forwarded through dashboard/status surfaces.
         health = {key: value for key, value in raw_health.items() if key != "csrf_token"}
-        try:
-            owned = self._owned_process(service)
-        except subprocess.TimeoutExpired:
-            owned = False
+        owned, _ = _engine.probe(self._owned_process, service)
+        owned = bool(owned)
         compatible = installed_version == PINNED_ATBOT_VERSION
         fallback_selected = self.fallback_selected()
         actions: list[str] = []

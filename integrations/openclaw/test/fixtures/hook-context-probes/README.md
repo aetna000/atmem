@@ -336,3 +336,9 @@ Native authorization remains unchanged and missing owner signals still deny
 access. This check does not exercise an installed host.
 
 Snapshot SHA-256 `0d8db1886c778d693720d1b04b8435e5fedd6309759dd568c1dc8ced3b09da86`.
+
+## OpenClaw 2026.12.26
+
+Reviewed the declarations from the npm package with integrity `sha512-acO8vjAYGZmsyO2j4Y2nPfFZXH28qqJBVCTF6EsHTfBvVXasnVIpUAYxis35Ox9/DqdUxxCUbP/OwjrcwUZrqA==`. The version field is the only difference from the 2026.12.24 fixture. The compatibility check passed with optional identity and owner fields. This fixture covers declarations only.
+
+Snapshot SHA-256 `cbda94c965f2a42f4153cc02552284f3eca5fe9242f8a6f3aa7c476af3fc97b6`.

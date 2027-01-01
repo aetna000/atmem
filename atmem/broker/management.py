@@ -68,8 +68,9 @@ def _apply(b, space, command, current):
         b._db.execute("UPDATE broker_agents SET can_read=?,can_write=?,can_share=?,can_admin=? "
                       "WHERE workspace=? AND name=?",
                       (*(int(k in rights) for k in ("read", "write", "share", "admin")), space, agent))
-        b._db.execute("DELETE FROM broker_blocks WHERE workspace=? AND agent=?", (space, agent))
-        b._db.executemany("INSERT INTO broker_blocks VALUES (?,?,?)", [(space, agent, g) for g in blocks])
+        b._db.executemany("DELETE FROM broker_blocks WHERE workspace=? AND agent=? AND target=?",
+                          [(space, agent, g) for g in set(old["blocks"]) - set(blocks)])
+        b._db.executemany("INSERT INTO broker_blocks VALUES (?,?,?)", [(space, agent, g) for g in set(blocks) - set(old["blocks"])])
     else:
         return "refused"
     return "applied"

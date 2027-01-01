@@ -36,7 +36,7 @@ jobs:
         run: if not exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" choco install innosetup --yes --no-progress
       - name: Build the installer
         shell: bash
-        run: python packaging/windows/build.py --wheel "$(ls dist/atmem-*.whl)" --output out
+        run: python packaging/windows/build.py --wheel "$(ls dist/atmem-*-win_amd64.whl)" --output out
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -71,4 +71,4 @@ jobs:
           python-version: "3.12"
       - name: Memory reaches each agent's messages
         shell: cmd
-        run: python -m pip install --quiet . pytest && python -m pytest -q tests/test_prompt_hook.py tests/test_same_fact.py
+        run: python -m pip install --quiet -e . pytest && python -m pytest -q tests/test_prompt_hook.py tests/test_same_fact.py
