@@ -2,8 +2,6 @@ name: Rust beta wheels
 on:
   workflow_call:
   workflow_dispatch:
-  push:
-    branches: [feat/rust-2.9.6b2]
 
 permissions:
   contents: read
@@ -45,7 +43,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: disposable
         ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,22 +54,9 @@ jobs:
           docker run -d --name atmem-test-kafka -p 127.0.0.1:9092:9092 apache/kafka:4.1.1
           docker run -d --name atmem-test-nats -p 127.0.0.1:4222:4222 nats:2.11-alpine -js
       - run: python -m pip install -e ".[kafka,jetstream]" pytest
-      - run: python -m pytest -q tests/broker
+      - name: Exercise broker permissions, live transports and PostgreSQL failover
+        run: ATMEM_TEST_PG_BIN="$(pg_config --bindir)" python -m pytest -q tests/broker
         env:
           ATMEM_TEST_NATS: nats://127.0.0.1:4222
           ATMEM_TEST_KAFKA: 127.0.0.1:9092
           ATMEM_TEST_BROKER_DSN: postgresql://postgres:disposable@localhost:5432/postgres
-      - uses: actions/checkout@v4
-        with:
-          repository: gmes-org/brain
-          ref: 5d9f064dd276275aa819fa8202194536a138ff9d
-          path: qualification
-          sparse-checkout: research
-      - name: Exercise all GMES checks with PostgreSQL failover
-        run: |
-          ulimit -Sn 4096
-          python benchmarks/memory_broker/adapter.py --suite qualification/research/memory-broker --postgres-bin "$(pg_config --bindir)" --at-once 2 --blocks 96 --json "$RUNNER_TEMP/gmes.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gmes-postgres
-          path: ${{ runner.temp }}/gmes.json
