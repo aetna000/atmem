@@ -70,6 +70,13 @@ def build(suite, postgres_bin=None):
             for broker in self.brokers:
                 broker.close()
 
+        async def call(self, method, *args, **kwargs):
+            # psycopg is synchronous. A replica commit for one worker must
+            # allow the other workers to keep polling their independent inboxes.
+            if self.pair:
+                return await asyncio.to_thread(allowed, method, *args, **kwargs)
+            return allowed(method, *args, **kwargs)
+
         async def share(self, agent, record, to, key=None):
             kind, target = to
             where = {"agents": target} if kind == "to" else {"group": target, "below": kind == "tree"}
@@ -78,44 +85,44 @@ def build(suite, postgres_bin=None):
                 if self.pair.error:
                     raise self.pair.error
                 try:
-                    return allowed(self.agents[agent].share, record, request_id=str(key), **where)
+                    return await self.call(self.agents[agent].share, record, request_id=str(key), **where)
                 except psycopg.OperationalError as exc:
                     # Let the suite retry this same request ID within its own deadline.
                     raise Refused("PostgreSQL write unconfirmed") from exc
-            return allowed(self.agents[agent].share, record, request_id=None if key is None else str(key), **where)
+            return await self.call(self.agents[agent].share, record, request_id=None if key is None else str(key), **where)
 
         async def pull(self, agent):
-            return delivery(allowed(self.agents[agent].pull))
+            return delivery(await self.call(self.agents[agent].pull))
 
         async def confirm(self, agent, d):
-            allowed(self.agents[agent].confirm, d.receipt)
+            await self.call(self.agents[agent].confirm, d.receipt)
 
         async def open(self, agent, receipt):
-            return delivery(allowed(self.agents[agent].open, receipt))
+            return delivery(await self.call(self.agents[agent].open, receipt))
 
         async def search(self, agent, word):
-            return [delivery(r) for r in allowed(self.agents[agent].search, word)]
+            return [delivery(r) for r in await self.call(self.agents[agent].search, word)]
 
         async def pass_on(self, agent, receipt, name):
-            allowed(self.agents[agent].pass_on, receipt, name)
+            await self.call(self.agents[agent].pass_on, receipt, name)
 
         async def join(self, by, agent, group):
-            allowed(self.agents[by].join, agent, group)
+            await self.call(self.agents[by].join, agent, group)
 
         async def leave(self, by, agent):
-            allowed(self.agents[by].leave, agent)
+            await self.call(self.agents[by].leave, agent)
 
         async def block(self, by, agent, group):
-            allowed(self.agents[by].block, agent, group)
+            await self.call(self.agents[by].block, agent, group)
 
         async def status(self, agent, receipt):
-            return allowed(self.agents[agent].status, receipt)
+            return await self.call(self.agents[agent].status, receipt)
 
         async def failures(self, by):
-            return allowed(self.agents[by].failures)
+            return await self.call(self.agents[by].failures)
 
         async def recover(self, by, receipt, name):
-            allowed(self.agents[by].recover, receipt, name)
+            await self.call(self.agents[by].recover, receipt, name)
 
     class System:
         async def start(self, test, workers):
