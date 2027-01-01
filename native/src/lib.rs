@@ -1,6 +1,7 @@
 mod access;
 mod backend;
 mod connectors;
+mod grants;
 mod memory;
 mod owner;
 mod records;
@@ -195,21 +196,11 @@ impl Subscription {
         );
         let key = session.getattr("_key")?;
         let broker = session.getattr("_broker")?;
-        // A read-only watcher can attach to a b1 store before its first b2
-        // writer opens it. Recheck each poll so that writer's grants are live.
-        let legacy = broker.getattr("_read_only")?.is_truthy()? && broker.call_method1("_one",
-            ("SELECT 1 FROM sqlite_master WHERE type='table' AND name='broker_stream_grants'",))?.is_none();
-        let rows = if legacy {
-            let sql = format!(
-                "SELECT r.seq,r.receipt FROM broker_records r JOIN broker_agents a
-                ON r.workspace=a.workspace WHERE a.key_sha256=? AND r.seq>? AND ({})
-                ORDER BY r.seq LIMIT 64",
-                read_rule(py)?
-            );
-            broker.call_method1("_all", (sql, &key, self.cursor))?
-        } else {
-            broker.call_method1("_all", (sql, &key, self.cursor, &key, self.cursor))?
-        };
+        if broker.getattr("_read_only")?.is_truthy()? && broker.call_method1("_one",
+            ("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='broker_late_grant'",))?.is_none() {
+            return Err(PyValueError::new_err("prepare this broker for streaming with atmem broker --db PATH prepare"));
+        }
+        let rows = broker.call_method1("_all", (sql, &key, self.cursor, &key, self.cursor))?;
         let events = PyList::empty(py);
         let mut next = self.cursor;
         for item in rows.try_iter()? {
@@ -312,6 +303,7 @@ fn watch(py: Python<'_>, subscription: &Bound<'_, PyAny>, once: bool) -> PyResul
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(backend::broker_route, m)?)?;
     m.add_function(wrap_pyfunction!(backend::stream_mode, m)?)?;
+    m.add_function(wrap_pyfunction!(grants::install_grant_hooks, m)?)?;
     m.add_function(wrap_pyfunction!(memory::validate_memory_store, m)?)?;
     m.add_function(wrap_pyfunction!(backend::events, m)?)?;
     m.add_function(wrap_pyfunction!(mode, m)?)?;

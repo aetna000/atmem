@@ -48,6 +48,7 @@ def register(commands):
     store.add_argument("--db", type=Path, help="Dedicated unencrypted SQLite broker file")
     store.add_argument("--postgres", action="store_true", help="Use ATMEM_BROKER_DSN")
     subs = parser.add_subparsers(dest="action", required=True)
+    subs.add_parser("prepare", help="Upgrade the existing broker for streaming during a rolling deployment")
     subs.add_parser("create").add_argument("workspace")
     for action in ("enrol", "revoke"):
         sub = subs.add_parser(action)
@@ -107,6 +108,8 @@ def run(args):
     from atmem import _engine
     broker = open_broker(args.db, args.postgres, args.action)
     try:
+        if args.action == "prepare":
+            return
         if args.action == "create":
             broker.create_workspace(args.workspace)
         elif args.action == "enrol":

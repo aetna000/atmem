@@ -307,7 +307,10 @@ class NetworkServer(ThreadingHTTPServer):
             session = self.broker.session(path.read_text().strip(), expected_identity=(self.broker_workspace, agent))
         except OSError:
             return refusal
-        return BrokerMCP(session)._call_tool(1, name, arguments).get("result", refusal)
+        result = BrokerMCP(session)._call_tool(1, name, arguments).get("result", refusal)
+        if self.agents.name_of(token) != agent:
+            return refusal
+        return result
 
     def verify_request(self, request: Any, client_address: Any) -> bool:
         return _local_peer(client_address[0])

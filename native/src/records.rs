@@ -65,10 +65,23 @@ pub fn share(
     )?;
     let author: String = author.extract()?;
     let recipients: Vec<_> = names.iter().map(|name| (&receipt, name, &author)).collect();
-    db.call_method1(
-        "executemany",
-        ("INSERT INTO broker_recipients VALUES (?,?,?)", recipients),
-    )?;
+    if !recipients.is_empty() {
+        db.call_method1(
+            "execute",
+            ("INSERT INTO broker_initial_share VALUES (?)", (&receipt,)),
+        )?;
+        db.call_method1(
+            "executemany",
+            ("INSERT INTO broker_recipients VALUES (?,?,?)", recipients),
+        )?;
+        db.call_method1(
+            "execute",
+            (
+                "DELETE FROM broker_initial_share WHERE receipt=?",
+                (&receipt,),
+            ),
+        )?;
+    }
     Ok(receipt)
 }
 

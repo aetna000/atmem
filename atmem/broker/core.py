@@ -161,6 +161,8 @@ class Broker:
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         self._db.execute(statement)
+                from atmem import _engine
+                _engine.install_grant_hooks(self._db, False)
         except BaseException:
             self._db.close()
             raise

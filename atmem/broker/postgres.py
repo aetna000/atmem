@@ -61,14 +61,21 @@ class PostgresBroker(Broker):
                     for statement in SCHEMA.replace("last_at REAL", "last_at DOUBLE PRECISION").split(";"):
                         if statement.strip():
                             self._db.execute(statement)
-            elif self._one("SELECT to_regclass('broker_stream_grants') AS grants")["grants"] is None:
+                    self._install_hooks()
+            elif self._one("SELECT to_regclass('broker_initial_share') AS grants")["grants"] is None:
                 # Upgrade an existing b1 schema under the same interprocess lock
                 # as writes. The foreign keys require a real broker to exist.
                 with self._change():
                     self._db.execute(GRANT_SCHEMA)
+                    self._install_hooks()
         except BaseException:
             self.close()
             raise
+
+    def _install_hooks(self):
+        if self._one("SELECT to_regclass('broker_initial_share') AS hooks")["hooks"] is None:
+            from atmem import _engine
+            _engine.install_grant_hooks(self._db, True)
 
     @contextmanager
     def _change(self):

@@ -2268,7 +2268,9 @@ or input errors.""",
             with watch_connection(args.db or default_database_path()) as conn:
                 subscription = _engine.MemorySubscription(conn, args.subject, args.after, args.query, args.threshold)
                 _engine.watch(subscription, args.once)
-        except (OSError, RuntimeError, ValueError) as error:
+        except OverflowError:
+            parser.error("--after must be between 0 and 9223372036854775807")
+        except (OSError, RuntimeError, ValueError, sqlite3.DatabaseError) as error:
             parser.error(str(error))
         return
     if args.command == "mode":
@@ -2281,7 +2283,11 @@ or input errors.""",
         from atmem.semantic.builtin import ModelUnavailableError
         try:
             return run_broker(args)
-        except (OSError, ValueError, ModelUnavailableError) as error:
+        except OverflowError:
+            if args.action == "watch":
+                parser.error("--after must be between 0 and 9223372036854775807")
+            parser.error("numeric argument outside the supported range")
+        except (OSError, ValueError, sqlite3.DatabaseError, ModelUnavailableError) as error:
             parser.error(str(error))
     if args.command == "incident":
         raise SystemExit(_run_incident(args))

@@ -279,3 +279,95 @@ def test_mode_switch_and_semantic_setup_errors(tmp_path, monkeypatch, capsys):
                     operation()
     finally:
         broker.close()
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_unblock_and_legacy_writer_restore_receipts_after_checkpoint(tmp_path, monkeypatch, backend):
+    from uuid import uuid4
+
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "distributed" if backend == "postgres" else "streaming")
+    if backend == "postgres":
+        if not (dsn := os.environ.get("ATMEM_TEST_BROKER_DSN")):
+            pytest.skip("requires a disposable PostgreSQL database")
+        broker = PostgresBroker(dsn)
+    else:
+        broker = Broker(tmp_path / "broker.db")
+    try:
+        space = uuid4().hex
+        broker.create_workspace(space)
+        writer = broker.session(broker.enrol(space, "writer", rights=["admin", "share", "write", "read"]))
+        reader = broker.session(broker.enrol(space, "reader", group="team"))
+        writer.block("reader", "team")
+        hidden = [writer.share(i, group="team") for i in range(67)]
+        private = writer.share("old", agents=["writer"])
+        latest = writer.share("new", agents=["reader"])
+        page = reader.events()
+        assert [e["receipt"] for e in page["events"]] == [latest]
+        # b1's complete pass_on write, without a call to any b2 engine function.
+        with broker._change():
+            broker._db.execute("INSERT INTO broker_recipients VALUES (?,?,?) ON CONFLICT DO NOTHING",
+                               (private, "reader", "writer"))
+        writer.pass_on(private, "reader")
+        writer.unblock("reader", "team")
+        receipts = []
+        while True:
+            page = reader.events(after=page["cursor"])
+            if not page["events"]:
+                break
+            receipts.extend(e["receipt"] for e in page["events"])
+        assert receipts == [private, *hidden]
+        writer.unblock("reader", "team")
+        assert reader.events(after=page["cursor"])["events"] == []
+    finally:
+        broker.close()
+
+
+def test_owner_deletion_during_scoring_suppresses_result(tmp_path, monkeypatch):
+    from atmem import Memory
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
+    memory = Memory(tmp_path / "owner.db", auto_vectors=False)
+    try:
+        memory.add("I use Vim.", user_id="alice", infer=False)
+        class Model:
+            def embed_query(self, query):
+                return [1.]
+            def embed_documents(self, docs):
+                memory.delete_all(user_id="alice")
+                return [[1.]]
+        monkeypatch.setattr("atmem.semantic.builtin.OnnxEmbedder", Model)
+        stream = memory.subscribe("alice", query="editor")
+        assert stream.poll() == []
+        assert stream.poll()[0]["purged_record_ids"]
+    finally:
+        memory.close()
+
+
+@pytest.mark.parametrize("broker", [True, False])
+def test_watch_cli_reports_cursor_overflow_and_corruption(tmp_path, monkeypatch, capsys, broker):
+    import sys
+    from atmem import Memory
+    from atmem.cli import main
+    monkeypatch.setenv("ATMEM_HOME", str(tmp_path))
+    _engine.mode(tmp_path, "streaming")
+    path = tmp_path / "store.db"
+    if broker:
+        store = Broker(path)
+        store.create_workspace("lab")
+        key = tmp_path / "reader.key"
+        key.write_text(store.enrol("lab", "reader"))
+        args = ["broker", "--db", str(path), "watch", "--key-file", str(key)]
+    else:
+        store = Memory(path, encrypted=False, auto_vectors=False)
+        args = ["watch", "--db", str(path), "--subject", "alice"]
+    store.close()
+    for bad_db in [False, True]:
+        if bad_db:
+            path.write_bytes(b"SQLite format 3\0" + b"x" * 900)
+        monkeypatch.setattr(sys, "argv", ["atmem", *args, "--once", "--after", "0" if bad_db else str(2**63)])
+        with pytest.raises(SystemExit) as exc:
+            main()
+        message = capsys.readouterr().err
+        assert exc.value.code == 2
+        assert ("database" if bad_db else "--after") in message and "Traceback" not in message

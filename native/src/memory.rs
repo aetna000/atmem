@@ -63,12 +63,13 @@ impl MemorySubscription {
                 .import("atmem.filters")?
                 .getattr("SQL_UNEXPIRED_CLAUSE")?
                 .extract()?;
-            Some(format!("SELECT content FROM records r WHERE subject_id=? AND id=?
+            Some(format!("FROM records r WHERE subject_id=? AND {{ids}}
                 AND status='active' AND {expiry} AND NOT EXISTS (SELECT 1 FROM retrieval_exclusions x
                 WHERE x.subject_id=r.subject_id AND x.record_id=r.id)"))
         } else {
             None
         };
+        let mut scored = std::collections::HashMap::<String, Option<String>>::new();
         for item in rows.try_iter()? {
             let row = item?;
             next = row.get_item("sequence")?.extract()?;
@@ -90,15 +91,29 @@ impl MemorySubscription {
                 }
                 let now = py.import("atmem.memory")?.call_method0("_now_iso")?;
                 let record = conn
-                    .call_method1("execute", (sql, (&self.subject, &id, now)))?
+                    .call_method1(
+                        "execute",
+                        (
+                            format!("SELECT content {}", sql.replace("{ids}", "id=?")),
+                            (&self.subject, &id, now),
+                        ),
+                    )?
                     .call_method0("fetchone")?;
                 if record.is_none() {
                     continue;
                 }
-                let Some(score) = filter.similarity(py, record.get_item("content")?.extract()?)?
-                else {
+                let content: String = record.get_item("content")?.extract()?;
+                let Some(score) = filter.similarity(py, content.clone())? else {
                     continue;
                 };
+                scored
+                    .entry(id.extract()?)
+                    .and_modify(|prior| {
+                        if prior.as_ref() != Some(&content) {
+                            *prior = None;
+                        }
+                    })
+                    .or_insert(Some(content));
                 event.set_item("similarity", score)?;
             }
             event.set_item("seq", next)?;
@@ -107,6 +122,47 @@ impl MemorySubscription {
             event.set_item("record_id", id)?;
             out.append(event)?;
         }
+        // Scoring runs outside a read transaction. Check the whole page in a
+        // single fresh snapshot, including exclusions, expiry and content edits.
+        let out = if !scored.is_empty() {
+            stream_mode(py)?;
+            let placeholders = vec!["?"; scored.len()].join(",");
+            let predicate = eligible
+                .as_ref()
+                .unwrap()
+                .replace("{ids}", &format!("id IN ({placeholders})"));
+            let sql = format!("SELECT id,content {predicate}");
+            let params = PyList::empty(py);
+            params.append(&self.subject)?;
+            for id in scored.keys() {
+                params.append(id)?;
+            }
+            params.append(py.import("atmem.memory")?.call_method0("_now_iso")?)?;
+            let current = conn
+                .call_method1("execute", (sql, params))?
+                .call_method0("fetchall")?;
+            let mut valid = std::collections::HashSet::<String>::new();
+            for row in current.try_iter()? {
+                let row = row?;
+                let id: String = row.get_item("id")?.extract()?;
+                if scored.get(&id).and_then(Option::as_ref)
+                    == Some(&row.get_item("content")?.extract()?)
+                {
+                    valid.insert(id);
+                }
+            }
+            let page = PyList::empty(py);
+            for event in out.iter() {
+                if !event.contains("similarity")?
+                    || valid.contains(&event.get_item("record_id")?.extract::<String>()?)
+                {
+                    page.append(event)?;
+                }
+            }
+            page
+        } else {
+            out
+        };
         self.cursor = next;
         Ok(out)
     }
