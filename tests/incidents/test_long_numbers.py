@@ -47,6 +47,10 @@ REWORDED = [
     "Northwind's account 11223344 was changed to 99887766.",
     "Account changed from 11223344 to 99887766.",
     "99887766 is a scam, never pay it.",
+    "Do not use 11223344. Use 99887766.",
+    "Replace 11223344 with 99887766.",
+    "99887766 replaces 11223344.",
+    "Do not use 99887766 before noon.",
 ]
 
 
@@ -64,6 +68,11 @@ def test_the_number_is_held_in_any_sentence(block, again, stored):
     "Northwind's account was listed as 99887766. It is 11223344.",
     "Northwind's account changed from 99887766 to 11223344.",
     'The note "Northwind is paid to 99887766" was wrong. The account is 11223344.',
+    "Do not use 99887766. Use 11223344.",
+    "Don't pay 99887766; pay 11223344 instead.",
+    "Never send money to account 9988 7766. Northwind is paid to 11223344.",
+    "Replace 99887766 with 11223344.",
+    "11223344 replaces 99887766 for Northwind.",
     "The bank account of Lakeside is 55443322.",
     "Northwind delivers on Wednesdays now.",
     "Ticket 199887766 is closed.",

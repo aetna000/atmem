@@ -314,6 +314,9 @@ def _not_rejected(text: str) -> str:
                  r"(?!\s*(?:and|,)?\s*(?:still|remains))",
                  rf"\bfrom\s+{label}{number}(?=\s+to\b)", rf"{number}(?=\s*(?:->|=>|\u2192))",
                  rf"\b(?:old|previous|former|wrong|incorrect|fake)\s+{label}(?:(?:is|was)\s+)?{number}",
+                 rf"\b(?:do\s+not|don['\u2019]?t|never|stop|avoid)\s+(?:us(?:e|ing)|pay(?:ing)?|send(?:ing)?|transfer(?:ring)?|trust(?:ing)?)\s+"
+                 rf"(?:(?:money|funds|payments?|anything)\s+)?{label}{number}",
+                 rf"\breplac(?:e|ed|es|ing)\s+{label}{number}(?!\s+(?:is|was|has)\b)",
                  rf"{number}\s+(?:is|was)\s+{wrong}\b"):
         plain = re.sub(said, " ", plain)
     return plain
